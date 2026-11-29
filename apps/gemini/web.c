@@ -170,7 +170,7 @@ static void save(void)
 static unsigned char set_proxy(void)
 {
     strcpy(rel, proxy);
-    if (ask("My proxy, host:port (port 1965 if none; empty: none):", rel, PROXYMAX))
+    if (ask("Proxy host:port (1965 if no port; empty: none):", rel, PROXYMAX))
         strcpy(proxy, rel);
     save();
     return proxy[0];

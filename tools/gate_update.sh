@@ -79,8 +79,18 @@
 #    seconds before each file's first body byte, vrnet's XONs and
 #    packets (UP TIME ...). The emulated modem answers an XON at once
 #    and makes no TLS, so these are this side's and the line's times.
-#    ONLY=timing: these two sessions only. (V213) MODEM=real: run()'s
+#    ONLY=timing: these two sessions only; ONLY=notiming: all but these;
+#    ONLY=cuts: the power cuts only (5, below). (V213) MODEM=real: run()'s
 #    sessions through tests/zimreal.py (tools/zimreal.inc.sh), in real time.
+# 5. (V280-V284, after the fixtures) the power cuts, on a card of their
+#    own with real system files, booted from its /VERANDA (the ROM starts
+#    its AUTOBOOT.X16), the PC source: a cut in the applications' pass
+#    (the next start asks; Finish), two updates in a row (one backup
+#    left), a cut in Undo (the next start finishes it), a cut in a copy to
+#    UP.TMP (Undo: the card byte for byte), a cut between the system
+#    renames (the loader stops on the build stamp; RESCUE; Undo), a cut
+#    after VERANDA.SYS (Finish), a file missing in UPD at the swap (said;
+#    Quit asks, then BASIC; Undo), a full card. ONLY=cuts: these only.
 # Screenshots: $OUT/check.png, progress.png, done.png, lan.png.
 set -e
 cd "$(dirname "$0")/.."
@@ -118,19 +128,21 @@ def sizes(d):
     m = open(d + '/update.map').read()
     seg = {g[0]: int(g[3], 16) for g in re.findall(r'^(\w+)\s+([0-9A-F]{6})\s+([0-9A-F]{6})\s+([0-9A-F]{6})', m, re.M)}
     end = max(int(g[1], 16) for g in re.findall(r'^(CODE|RODATA|DATA|BSS)\s+[0-9A-F]{6}\s+([0-9A-F]{6})', m, re.M))
-    o = [sum(seg.get(s % n, 0) for s in ('OVERLAY%d', 'OVL%dRO', 'OVL%dDATA', 'OVL%dBSS')) for n in (1, 2, 3, 4)]
+    o = [sum(seg.get(s % n, 0) for s in ('OVERLAY%d', 'OVL%dRO', 'OVL%dDATA', 'OVL%dBSS')) for n in (1, 2, 3, 4, 5, 6)]
     return end, o
 end, o = sizes(sys.argv[1])
 tend, to = sizes(sys.argv[2])
 cvt = len(open(sys.argv[1] + '/Update.cvt', 'rb').read())
 print('ok    the sizes: Update.cvt %d bytes; main RAM $0801-$%04X (%d bytes; the C stack, 512 bytes below $8800: %d free; '
-      'the test build to $%04X, %d free); overlay 1 (Check, Update) %d bytes (%d spare), overlay 2 (the list, the '
-      'window) %d (%d spare), overlay 3 (the files, the swap, Undo) %d (%d spare), overlay 4 (V210: inflate) %d '
-      '(%d spare below its ring at $B800); RAM banks: the overlays 4, the list 2, a text 1, the CRC table 1, vrnet 2 '
-      'while the modem is on: 10'
-      % (cvt, end, end - 0x801, 0x8600 - end - 1, tend, 0x8600 - tend - 1, o[0], 8192 - o[0], o[1], 8192 - o[1], o[2],
-         8192 - o[2], o[3], 6144 - o[3]))
-if end >= 0x8600 or tend >= 0x8600 or max(o[:3] + to[:3]) > 8192 or max(o[3], to[3]) > 6144:
+      'the test build to $%04X, %d free); overlay 1 (Check, Update) %d bytes (%d spare; the test build %d), overlay 2 '
+      '(the list, the window) %d (%d spare; %d), overlay 3 (the swap) %d (%d spare; %d), overlay 4 (V210: inflate) %d '
+      '(%d spare below its ring at $B800; %d), overlay 5 (V280: the question after a cut, Undo) %d (%d spare; %d), '
+      'overlay 6 (V289: the settings, a request, the speed) %d (%d spare; %d); RAM banks: '
+      'the overlays 6, the list 2, a text 1, the CRC table 1, vrnet 2 while the modem is on: 12'
+      % (cvt, end, end - 0x801, 0x8600 - end - 1, tend, 0x8600 - tend - 1, o[0], 8192 - o[0], 8192 - to[0], o[1],
+         8192 - o[1], 8192 - to[1], o[2], 8192 - o[2], 8192 - to[2], o[3], 6144 - o[3], 6144 - to[3], o[4],
+         8192 - o[4], 8192 - to[4], o[5], 8192 - o[5], 8192 - to[5]))
+if end >= 0x8600 or tend >= 0x8600 or max(o[:3] + to[:3] + o[4:] + to[4:]) > 8192 or max(o[3], to[3]) > 6144:
     sys.exit('FAIL  out of room')
 EOF
 $PY "$SDK/tools/vpack.py" --list "$A/rel/Update.cvt" > "$A/list.txt" || fail "vpack --list"
@@ -217,9 +229,283 @@ run() {
 GH='source=github\r\ngithub=127.0.0.1:%s\r\n'
 GHOLD='source=github\r\nrepo=sandlbn/veranda-x16\r\ngithub=127.0.0.1:%s\r\n'
 
+# (V280-V284) the power cuts, on a card of their own with real system files
+# (the build's VERANDA.PRG, AUTOBOOT.X16, VERANDA.SYS, RBOOT, RESCUE), booted
+# from its own /VERANDA as BOOT does (Veranda Update's test build its
+# AUTOSTART there), updated from the PC source: P1 to P2 (the loader and
+# the kernel of another build stamp, RBOOT, an application, a help file of
+# a long name that only a copy moves, Veranda Update itself), P3 after P2.
+# (The new files are put in UPD first, as fetched and verified, so that
+# Check fetches only the list: these sessions are about the swap, and an
+# overloaded host can drop a byte of the emulated UART in a long fetch.)
+# A cut: the test build stops dead at the n-th step of a kind (cut:Kn: UP
+# CUT) and the emulator is killed there, as a power cut
+echo "== (V280) power cuts: during the applications' pass, during a copy to UP.TMP, between the system files' renames (RESCUE), during Undo; two updates in a row; a file missing at the swap; a full card"
+PC=$OUT/cut
+P1=$PC/pkgP1
+P2=$PC/pkgP2
+P3=$PC/pkgP3
+rm -rf "$PC"
+mkdir -p "$PC"
+cp -r "$FX/pkgA" "$P1"
+rm -f "$P1/VERANDA/APPS/geoWrite.cvt" "$P1/VERANDA/UPDATE.LST"
+cp build/VERANDA.PRG build/VERANDA.SYS build/RBOOT build/RESCUE "$P1/VERANDA/"
+cp build/VERANDA.PRG "$P1/VERANDA/AUTOBOOT.X16"
+LONG="VERANDA/HELP/Veranda manual 4 - Music games and BASIC.txt"
+$PY - "$P1" "$P2" "$P3" "$LONG" <<'EOF' || fail "the cut sessions' packages"
+import os, random, shutil, sys
+p1, p2, p3, long = sys.argv[1:5]
+def rnd(seed, n):
+    r = random.Random(seed)
+    return bytes(r.getrandbits(8) for _ in range(n))
+def put(pkg, path, b):
+    f = os.path.join(pkg, *path.split('/'))
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    open(f, 'wb').write(b)
+def get(pkg, path):
+    return open(os.path.join(pkg, *path.split('/')), 'rb').read()
+put(p1, long, rnd('long1', 3000))
+put(p1, 'VERANDA/APPS/Veranda Update.cvt', rnd('upd1', 2500))
+def stamped(src, dst, x):
+    """src with the build stamp (VERANDA.SYS's header, VERANDA.PRG's last two bytes) another build's"""
+    sys_ = bytearray(get(src, 'VERANDA/VERANDA.SYS'))
+    prg = bytearray(get(src, 'VERANDA/VERANDA.PRG'))
+    assert sys_[0:2] == prg[-2:], 'the build stamp of VERANDA.SYS is not VERANDA.PRG\'s'
+    for b in (sys_, ):
+        b[0] ^= x
+        b[1] ^= x
+    prg[-2] ^= x
+    prg[-1] ^= x
+    shutil.rmtree(dst, ignore_errors=True)
+    shutil.copytree(src, dst)
+    if os.path.exists(os.path.join(dst, 'VERANDA', 'UPDATE.LST')):
+        os.remove(os.path.join(dst, 'VERANDA', 'UPDATE.LST'))
+    put(dst, 'VERANDA/VERANDA.SYS', bytes(sys_))
+    put(dst, 'VERANDA/VERANDA.PRG', bytes(prg))
+    put(dst, 'VERANDA/AUTOBOOT.X16', bytes(prg))
+stamped(p1, p2, 0x5A)
+put(p2, 'VERANDA/RBOOT', get(p1, 'VERANDA/RBOOT') + b'\0')
+put(p2, 'VERANDA/APPS/Paint.cvt', rnd('paintP2', 12000))
+put(p2, long, rnd('long2', 3100))
+put(p2, 'VERANDA/APPS/Veranda Update.cvt', rnd('upd2', 2600))
+stamped(p2, p3, 0x33)
+put(p3, 'VERANDA/APPS/Paint.cvt', rnd('paintP3', 12100))
+EOF
+$PY tools/mkmanifest.py "$P1" --build p1p1p1p --date 2026-11-01 --note "P1" > /dev/null || fail "mkmanifest P1"
+$PY tools/mkmanifest.py "$P2" --build p2p2p2p --date 2026-11-02 --note "P2" > /dev/null || fail "mkmanifest P2"
+$PY tools/mkmanifest.py "$P3" --build p3p3p3p --date 2026-11-03 --note "P3" > /dev/null || fail "mkmanifest P3"
+CP0=$PC/card0
+cp -r "$FX/card0" "$CP0"
+rm -rf "$CP0/VERANDA/.SYSTEM/OLD" "$CP0/VERANDA/.SYSTEM/UPD"
+cp -r "$P1/VERANDA" "$P1/PC" "$CP0/"
+$PY tests/check_update.py snap "$CP0" "$PC/p1.json"
+CC=$PC/card
+# a session on the card booted from its /VERANDA: $1 the name, $2 the steps,
+# $3 the program (AUTOBOOT.X16 or RESCUE), $4 a line that ends it (the
+# emulator killed when the console has it), $5 the PC source's port
+runp() {
+	local s=$1 R=$PC/$1 t=0
+	mkdir -p "$R"
+	: > "$R/console.txt"
+	printf 'source=pc\r\nrepo=veranda-x16/veranda\r\npc=127.0.0.1:%s\r\n' "${5:-1}" > "$CC/VERANDA/.SYSTEM/UPDATE.CFG"
+	cp "$A/test/Update.cvt" "$CC/VERANDA/AUTOSTART.cvt"
+	echo "run $2" > "$CC/UPDATE.TST"
+	# (RESCUE from the card's top, as a user types it at READY.: the ROM
+	# starts the AUTOBOOT.X16 of the folder it starts in by itself)
+	local d=$CC/VERANDA prg=$3
+	[ "$3" = RESCUE ] && d=$CC && prg=VERANDA/RESCUE
+	(cd "$d" && SDL_VIDEODRIVER=dummy exec stdbuf -oL "$EMU_NET" -fsroot "$CC" -rom "$ROM" -prg "$prg" -run \
+		-warp -sound none -echo -uartclock 14.7456 -uart 9FE0 "modem:baud=57600,log=$R/modem.log" > "$R/console.txt" 2>&1) &
+	local pid=$!
+	while kill -0 $pid 2>/dev/null && [ $t -lt 600 ]; do
+		tr '\r' '\n' < "$R/console.txt" | grep -a -q -- "$4" && break
+		sleep 0.5
+		t=$((t + 1))
+	done
+	kill -9 $pid 2>/dev/null || true
+	wait $pid 2>/dev/null || true
+	tr '\r' '\n' < "$R/console.txt" > "$R/log.txt"
+	rm -f "$CC/VERANDA/AUTOSTART.cvt" "$CC/UPDATE.TST" "$CC/dump.bin" "$CC/VERANDA/dump.bin" "$CC"/*.RAW "$CC/VERANDA"/*.RAW
+	grep -a -q -- "$4" "$R/log.txt" || { grep -a "^UP\|^BOX\|BUILD\|PUT BACK\|READY" "$R/log.txt" | tail -20; fail "$s: no \"$4\" (${t} half seconds)"; }
+}
+plog() { grep -a -q -- "$2" "$PC/$1/log.txt" || { grep -a "^UP\|^BOX" "$PC/$1/log.txt" | tail -20; fail "$1: no \"$2\" in the log"; }; }
+nolog() { ! grep -a -q -- "$2" "$PC/$1/log.txt" || fail "$1: \"$2\" in the log"; }
+same() { $PY tests/check_update.py same "$CC" "$PC/p1.json" "$@" || fail "$1"; }
+oldonly() {
+	local got
+	got=$(cd "$CC/VERANDA/.SYSTEM/OLD" && ls | tr '\n' ' ')
+	[ "$got" = "LAST.UPD $1 " ] || fail "$2: .SYSTEM/OLD holds $got, not only $1"
+	[ -n "$3" ] || [ ! -e "$CC/VERANDA/.SYSTEM/UPD" ] || fail "$2: .SYSTEM/UPD left behind"
+}
+fresh() { rm -rf "$CC"; cp -r "$CP0" "$CC"; }
+lan "$PC/srv2" "$P2"
+G2=$GPORT
+S2=$SRVPID
+lan "$PC/srv3" "$P3"
+G3=$GPORT
+S3=$SRVPID
+
+# 1. a cut in the applications' pass (the second step); the card still
+# starts (no system file touched); the next start asks: Finish
+fresh
+$PY tests/check_update.py stage "$CC" "$P2"
+runp cuta "cut:a2 check update" AUTOBOOT.X16 "UP CUT" $G2
+runp cuta2 "" AUTOBOOT.X16 "UP END" $G2
+plog cuta2 "BOX An update is not finished"
+plog cuta2 "UP DONE p2p2p2p"
+plog cuta2 "UP RESTART"
+same "a cut in the applications' pass, then Finish" "$P2"
+oldonly p1p1p1p "cuta2"
+ok "a cut in the applications' pass: the card starts, Veranda Update asks to finish or undo before anything else; Finish puts the rest in place (the system files' new build stamp read back)"
+# 2. two updates in a row: one backup left, P2's; then Undo: back to P2
+$PY tests/check_update.py stage "$CC" "$P3"
+runp twice "check update" AUTOBOOT.X16 "UP END" $G3
+plog twice "UP DONE p3p3p3p"
+oldonly p2p2p2p "twice"
+ok "two updates in a row: P1's backup deleted when P3's update ended well, only OLD/p2p2p2p left"
+# 3. a cut in Undo (P3 back to P2): the next start finishes the Undo
+runp cutu "cut:u2 undo" AUTOBOOT.X16 "UP CUT" $G3
+runp cutu2 "" AUTOBOOT.X16 "UP END" $G3
+plog cutu2 "BOX An undo was cut short."
+plog cutu2 "UP UNDONE p2p2p2p"
+$PY - "$CC" "$P2" <<'EOF' || fail "cutu2: the card is not at P2"
+import os, sys, zlib
+sys.path.insert(0, 'tools')
+import mkmanifest
+card, pkg = sys.argv[1:3]
+_, ents = mkmanifest.parse(open(os.path.join(pkg, 'VERANDA', 'UPDATE.LST'), encoding='latin-1').read())
+for e in ents:
+    if e['kind'] == 'doc-sample':
+        continue
+    b = open(os.path.join(card, *e['path'].split('/')), 'rb').read()
+    if (len(b), zlib.crc32(b) & 0xFFFFFFFF) != (e['size'], e['crc']):
+        sys.exit('FAIL  cutu2: %s is not P2\'s' % e['path'])
+EOF
+[ ! -e "$CC/VERANDA/.SYSTEM/OLD/p2p2p2p" ] || fail "cutu2: OLD/p2p2p2p left behind"
+ok "a cut during Undo: the next start asks to finish the Undo, and the card is back at P2, every file of its list"
+# (V285) an older build (P1 offered to a card at P2): the question says so
+# (answered Cancel: nothing changes)
+lan "$PC/srv1" "$P1"
+runp older "check no update" AUTOBOOT.X16 "UP END" $GPORT
+server_end
+plog older "BOX2 This build is older than the one installed."
+plog older "Veranda restarts at the end"
+nolog older "UP SWAP START"
+ok "an older build than the card's: the question before Update says so (and that Veranda restarts); Cancel: nothing changed"
+
+# 4. a cut during a copy to UP.TMP (the long help file, which no rename
+# command can move); the next start: Cancel (Finish), OK (Undo): the card
+# as it was, byte for byte
+fresh
+$PY tests/check_update.py stage "$CC" "$P2"
+runp cutt "cut:t2 check update" AUTOBOOT.X16 "UP CUT" $G2
+ls "$CC/VERANDA/.SYSTEM/OLD/p1p1p1p/UP.TMP" > /dev/null 2>&1 || fail "cutt: the cut was not in a copy to OLD's UP.TMP"
+runp cutt2 "nos:1" AUTOBOOT.X16 "UP END" $G2
+plog cutt2 "BOX Undo the update instead?"
+plog cutt2 "UP UNDONE p1p1p1p"
+same "a cut during a copy to UP.TMP, then Undo"
+[ ! -e "$CC/VERANDA/.SYSTEM/OLD/p1p1p1p" ] && [ ! -e "$CC/VERANDA/.SYSTEM/UPD" ] || fail "cutt2: OLD or UPD left behind"
+ok "a cut during a copy to UP.TMP: the half copy never had a real name; Undo puts the card back as it was"
+
+# (V291) the loader's stamp check either way: a VERANDA.SYS whose header is
+# below the loader's stamp (its low byte, or its high byte with the low the
+# same) or above it is refused (the check's carry came from its compares,
+# so a header below the stamp started the kernel; cuts2 caught it only when
+# the two builds' stamps happened to compare that way)
+for k in lo- hi- lo+; do
+	LS=$PC/stamp$k
+	rm -rf "$LS"
+	mkdir -p "$LS/VERANDA"
+	cp build/VERANDA.PRG "$LS/VERANDA/"
+	$PY -c '
+import sys
+b = bytearray(open(sys.argv[1], "rb").read())
+i = 0 if sys.argv[3][:2] == "lo" else 1
+b[i] = (b[i] + (1 if sys.argv[3][2] == "+" else -1)) & 0xFF
+open(sys.argv[2], "wb").write(bytes(b))
+' build/VERANDA.SYS "$LS/VERANDA/VERANDA.SYS" $k || fail "the stamp check's VERANDA.SYS"
+	(cd "$LS/VERANDA" && SDL_VIDEODRIVER=dummy exec timeout 30 "$EMU_NET" -fsroot "$LS" -rom "$ROM" -prg VERANDA.PRG -run \
+		-warp -sound none -echo > "$LS/console.txt" 2>&1) &
+	lp=$!
+	t=0
+	while kill -0 $lp 2>/dev/null && [ $t -lt 50 ]; do
+		tr '\r' '\n' < "$LS/console.txt" | grep -a -q "NOT OF ONE BUILD" && break
+		sleep 0.5
+		t=$((t + 1))
+	done
+	kill -9 $lp 2>/dev/null || true
+	wait $lp 2>/dev/null || true
+	tr '\r' '\n' < "$LS/console.txt" | grep -a -q "NOT OF ONE BUILD" || fail "the loader started a VERANDA.SYS of another build stamp ($k)"
+	rm -rf "$LS"
+done
+ok "the loader refuses a VERANDA.SYS of another build stamp, its header below or above the loader's (V291)"
+
+# 5. a cut between the system files' renames (AUTOBOOT.X16 and VERANDA.PRG
+# of P2 in place, VERANDA.SYS still P1's): the loader says the two are not
+# of one build and does not start the kernel; RESCUE puts the system files
+# back; then Veranda starts, Undo: the card as it was
+fresh
+$PY tests/check_update.py stage "$CC" "$P2"
+runp cuts "cut:s3 check update" AUTOBOOT.X16 "UP CUT" $G2
+runp cuts2 "" AUTOBOOT.X16 "NOT OF ONE BUILD" $G2
+nolog cuts2 "BOX "
+runp rescue "" RESCUE "PUT BACK FROM" $G2
+plog rescue "AUTOBOOT.X16: PUT BACK."
+plog rescue "VERANDA.PRG: PUT BACK."
+for f in VERANDA.PRG AUTOBOOT.X16 VERANDA.SYS RBOOT SHELL.cvt; do
+	cmp -s "$CC/VERANDA/$f" "$P1/VERANDA/$f" || fail "rescue: $f is not P1's"
+done
+runp cuts3 "nos:1" AUTOBOOT.X16 "UP END" $G2
+plog cuts3 "UP UNDONE p1p1p1p"
+same "a cut between the system renames, RESCUE, then Undo"
+ok "a cut between the system files' renames: the loader stops and points at RESCUE; RESCUE (ROM BASIC) puts the five back; Veranda starts; Undo: the card as it was, byte for byte"
+
+# 6. a cut after VERANDA.SYS (loader and kernel of P2, RBOOT P1's): the card
+# starts; Finish
+fresh
+$PY tests/check_update.py stage "$CC" "$P2"
+runp cuts6 "cut:s6 check update" AUTOBOOT.X16 "UP CUT" $G2
+runp cuts7 "" AUTOBOOT.X16 "UP END" $G2
+plog cuts7 "UP DONE p2p2p2p"
+same "a cut after VERANDA.SYS, then Finish" "$P2"
+oldonly p1p1p1p "cuts7"
+ok "a cut later in the system files' renames: the card starts with the new loader and kernel; Finish puts the rest in place"
+
+# 7. a file missing at the swap (Veranda Update's own, gone from UPD after
+# a cut): Finish stops before Update itself and says so, nothing lost;
+# Undo: the card as it was
+fresh
+$PY tests/check_update.py stage "$CC" "$P2"
+runp cutm "cut:a1 check update" AUTOBOOT.X16 "UP CUT" $G2
+up=$($PY -c "import zlib,sys; print('%08x.bin' % (zlib.crc32(open(sys.argv[1],'rb').read()) & 0xffffffff))" "$P2/VERANDA/APPS/Veranda Update.cvt")
+[ -f "$CC/VERANDA/.SYSTEM/UPD/$up" ] || fail "cutm: no $up in UPD"
+rm "$CC/VERANDA/.SYSTEM/UPD/$up"
+# (nos:6: Finish at the start; then Quit asks again: Cancel, Cancel: to
+# BASIC, not to a desktop that may not match the kernel)
+runp cutm2 "nos:6 quit" AUTOBOOT.X16 "UP QUIT TO BASIC" $G2
+plog cutm2 "UP MISSING VERANDA/APPS/Veranda Update.cvt"
+plog cutm2 "BOX Some files could not be put in place."
+nolog cutm2 "UP DONE"
+cmp -s "$CC/VERANDA/APPS/Veranda Update.cvt" "$P1/VERANDA/APPS/Veranda Update.cvt" || fail "cutm2: Veranda Update.cvt is not P1's"
+runp cutm3 "nos:1" AUTOBOOT.X16 "UP END" $G2
+plog cutm3 "UP UNDONE p1p1p1p"
+same "a file missing at the swap, then Undo"
+ok "a file missing in UPD at the swap: the step fails, the card's file stays, the window says some files could not be put in place (no \"Updated\"); Quit then asks to finish or undo, and declined goes to BASIC; Undo: the card as it was"
+
+# 8. a full card: refused before anything is fetched
+fresh
+runp full "check free:1 update" AUTOBOOT.X16 "UP END" $G2
+plog full "UP NOROOM"
+same "a full card"
+[ ! -e "$CC/VERANDA/.SYSTEM/OLD" ] || fail "full: a backup made"
+ok "a full card: refused before anything is fetched, the card as it was"
+kill "$S2" "$S3" 2>/dev/null || true
+wait "$S2" "$S3" 2>/dev/null || true
+if [ "$ONLY" = cuts ]; then echo "GATE update: the power cuts only (ONLY=cuts)"; exit 0; fi
+
 echo "== (V210) the time of an update: build T (twelve programs and a help file more, 616 KB) through the emulated modem at 57600, GitHub's headers as long as its own; a release without a pack (as before V210), then with one"
 CARD0=$CARD
-for s in timing0 timing; do
+for s in $( [ "$ONLY" = notiming ] || echo timing0 timing ); do  # (ONLY=notiming: the rest only)
 	CARD=$OUT/card_t
 	rm -rf "$CARD"
 	cp -r "$FX/card0" "$CARD"
@@ -254,13 +540,24 @@ run $s "check" "$(printf "$GH" "$GPORT")channel=test\r\n"
 server_end
 $PY tests/check_update.py check $s "$FX" "$CARD" "$OUT/$s/log.txt" "$OUT/$s/srv/requests.log" || { grep -a "^UP\|^BOX" "$OUT/$s/log.txt" | tail -30; fail "$s"; }
 s=lan
+# (V283) two backups an older Update left (it never deleted the one before):
+# the next update that ends well deletes every OLD/<build> but its own
+for b in 0ld0001 0ld0002; do
+	mkdir -p "$CARD/VERANDA/.SYSTEM/OLD/$b"
+	printf 'VERANDA-UNDO 1\nfrom %s\nto x\nR VERANDA/APPS/Paint.cvt\n' "$b" > "$CARD/VERANDA/.SYSTEM/OLD/$b/UNDO.LST"
+	echo old > "$CARD/VERANDA/.SYSTEM/OLD/$b/Paint.cvt"
+	echo old > "$CARD/VERANDA/.SYSTEM/OLD/$b/Veranda manual 4 - Music games and BASIC.txt"
+done
 lan "$OUT/$s/srv" "$FX/pkgB2"
-run $s "check update snap:LAN" "source=pc\r\nrepo=veranda-x16/veranda\r\npc=127.0.0.1:$GPORT\r\n"
+# (V289: a file of the user's made at a new file's path after Check: backed up, not deleted)
+run $s "check mk:Wikipedia.cvt update snap:LAN" "source=pc\r\nrepo=veranda-x16/veranda\r\npc=127.0.0.1:$GPORT\r\n"
 server_end
 $PY tests/check_update.py check $s "$FX" "$CARD" "$OUT/$s/log.txt" "$OUT/$s/srv/none.log" || { grep -a "^UP\|^BOX" "$OUT/$s/log.txt" | tail -30; fail "$s"; }
 grep -q "UPDATE.LST" "$OUT/$s/srv/server.log" || fail "lan: update_server.py logged no request"
 s=undo2
 run $s "undo" "source=pc\r\nrepo=veranda-x16/veranda\r\npc=127.0.0.1:1\r\n"
+[ "$(cat "$CARD/VERANDA/APPS/Wikipedia.cvt" 2>/dev/null)" = MINE ] || fail "undo2: the user's Wikipedia.cvt (made after Check) not put back"
+rm "$CARD/VERANDA/APPS/Wikipedia.cvt"
 $PY tests/check_update.py check $s "$FX" "$CARD" "$OUT/$s/log.txt" "$OUT/$s/none.log" || { grep -a "^UP\|^BOX" "$OUT/$s/log.txt" | tail -30; fail "$s"; }
 
 echo "== (V198) Veranda Write's dictionaries: requested, a CRC mismatch, no room, English chosen, undo, the hand-off"

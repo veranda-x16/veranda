@@ -50,6 +50,8 @@ static unsigned char nbox, ndone;
 
 #define F_BTN 0x100
 #define F_KEY 0x8000
+/* (V240) a kernel box's buttons move as it fits its texts: its OK or YES is
+   pressed with Return, its CANCEL or NO with Esc */
 
 static unsigned int scr[3 * 84];
 static unsigned char ns;
@@ -525,7 +527,7 @@ static void main_steps(void)
         snap("ASIDE.RAW");
         gate("close");
         W_();
-        C(30, 256, 272);
+        Sx(30, 13, 0, F_KEY);
         go_();
         break;
     case 23:                            /* the server closed: the box */
@@ -712,7 +714,7 @@ void gt_tick(void)
                 return;
             typed(10, "\r");
             W_();
-            C(30, 256, 272);
+            Sx(30, 13, 0, F_KEY);
             go_();
             break;
         case 2:

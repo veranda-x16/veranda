@@ -149,6 +149,30 @@ ITEM_Y0, ITEM_H = 16, 16
 YES_X, YES_Y = 224 + 8 + 20, 192 + 72 + 8
 NO_X = 224 + 8 + 17 * 8 + 20
 
+
+def box_btn(texts, k=0, icons=((1, 72), (17, 72))):
+    """(V240) the middle of icon k of the kernel's box at the default place,
+    which fits its texts ((x, y, text) as the table has them: tests/boxes.py's
+    model of kernel/c/dlgfit.s): wider and taller boxes move the buttons"""
+    import boxes
+    B = boxes.layout(boxes.Font(), [(x, y, t.encode('iso8859_16')) for x, y, t in texts], icons, 0)
+    cx, iy = B.icons[k]
+    return (cx << 3) + 20, iy + 8
+
+
+def yes_at(line1, line2):
+    """shell_yes's YES (main.c's yesBox)"""
+    return box_btn([(16, 16, line1), (16, 32, line2)])
+
+
+def no_at(line1, line2):
+    return box_btn([(16, 16, line1), (16, 32, line2)], 1)
+
+
+def ok_at(m):
+    """say's, warn's OK (main.c's msgBox: its title, the text, OK)"""
+    return box_btn([(16, 16, 'Veranda shell'), (16, 48, m)], 0, ((1, 72),))
+
 END_STOP, END_DONE = 0, 1
 LIMIT = 2048                    # the shell's script buffer
 

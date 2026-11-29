@@ -51,6 +51,7 @@
 .import used, runF, runN, keep, spare, tb, TakeBank, FreeCount, k_BankFree, BankBit, GiveSpare
 .import XferIn, XferOut, kXA, kXN, kXB, kName, VramBank, kPrefs
 .import kBankBase, k_BankCopy, kMenuRect, sysFont, uiTimer, uiWake, SleepN, kAppName
+.import gT, FarGo, E_Hooks
 .import k_MainLoop, k_CallRoutine, LogStr, LogNL, IsEmu, kSndReq
 .global S_ProcOut, S_ProcIn, S_k_DoDlgBox, S_k_EnterDeskTop, S_k_SetVideoMode, S_FontSel
 .global S_k_ChDir, S_AudioReset, S_k_CloseRecordFile, S_k_FClose, S_PrReset
@@ -1234,6 +1235,10 @@ Resume:	jsr Used
 @1:	jsr Clock0	; the caller ends, as LdApplic ends a program (V76: the interrupt
 	; calls nothing of it from now on)
 	jsr IrqOff
+	lda #<E_Hooks           ; (V261) the ending program's own key hook, IRQ
+	sta gT                  ; and BRK vectors go
+	lda #BANK_S
+	jsr FarGo
 	FARCALL AudioReset
 	FARCALL PrReset
 	FARCALL k_CloseRecordFile

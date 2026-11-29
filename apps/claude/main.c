@@ -349,6 +349,8 @@ static void __fastcall__ copy7(char *d, const char *s)
     unsigned char n = 0, c;
     while (n < 51 && (c = s[n]) != 0)
         d[n++] = c >= 32 && c < 127 ? c : '?';
+    if (s[n])                           /* (V240: cut: it says so) */
+        strcpy(d + 48, "...");
     d[n] = 0;
 }
 

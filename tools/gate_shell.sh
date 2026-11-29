@@ -639,6 +639,7 @@ ok "the tiles on the plain tile desktop (V133): Docs the library's folder, AppIc
 # alike for 5 characters, in the reverse of their order; the shell logs
 # the sort's time (TIME SORT <entries> <cycles>); cc65's qsort took
 # 7,635,000 cycles (954 ms) for this folder, the insertion sort 418,000
+# (V270: in assembly 171,000; the limit 4,000 cycles an entry)
 SR=$OUT/sort
 rm -rf "$SR"
 mkdir -p "$SR"
@@ -654,7 +655,7 @@ st=$(tr -d '\r' < "$SR/console.txt" | grep -a -o 'TIME SORT [0-9]* [0-9]*' | tai
 sn=$(echo "$st" | cut -d' ' -f3)
 sc=$(echo "$st" | cut -d' ' -f4)
 [ -n "$sc" ] && [ "$sn" -ge 60 ] || fail "sort: no TIME SORT line for the folder ($st)"
-[ "$sc" -le $((sn * 13000)) ] || fail "sort: $sn entries in $sc cycles (more than 13,000 an entry: 100 ms for 60)"
+[ "$sc" -le $((sn * 4000)) ] || fail "sort: $sn entries in $sc cycles (more than 4,000 an entry: 30 ms for 60)"
 ok "the folder's sort: $sn entries in $sc cycles ($((sc / 8000)) ms; cc65's qsort took 954 ms for 60)"
 
 # the window operations' times (DECISIONS V81; tests/shell_speed_script.py):

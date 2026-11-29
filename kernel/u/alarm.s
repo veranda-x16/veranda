@@ -10,7 +10,9 @@
 ; in bold, the text, OK; DoDlgBox keeps the program's state and screen
 ; and gives them back. Its two lines go into the first 64 bytes of
 ; dbFileNames (the text drawing reads them below $A000, with bank G
-; mapped), which are kept here and put back after it. c clear.
+; mapped), and its table after them (V240: bank C's DlgFit reads it
+; there, so the box fits its text), which are kept here and put back
+; after it. c clear.
 
 .include "kernel.inc"
 
@@ -19,7 +21,8 @@
 
 LINE1   = dbFileNames           ; "Alarm  hh:mm" (bold)
 LINE2   = dbFileNames + 16      ; the text (at most 24 characters and the 0)
-KEEP    = 48
+ATAB    = dbFileNames + 48      ; (V240) the box's table
+KEEP    = 48 + 15               ; (ABOXN, below)
 TPOS    = ABoxT - AlarmT        ; where the time goes in LINE1
 
 .segment "BSS"
@@ -91,7 +94,12 @@ AlarmBox:
 @l3:	LoadW r0, logl
 	jsr k_LogText
 	LoadB kSndReq, SND_ALARM
-	LoadW r0, ABox
+	ldx #ABOXN - 1
+@a:	lda ABox,x
+	sta ATAB,x
+	dex
+	bpl @a
+	LoadW r0, ATAB
 	jsr k_DoDlgBox
 	ldx #KEEP - 1
 @b:	lda keep,x
@@ -131,3 +139,5 @@ ABox:	.byte DEF_DB_POS | 1
 	.word LINE2
 	.byte OK, DBI_X_2, DBI_Y_2
 	.byte 0
+ABOXN = * - ABox
+.assert ABOXN = 15, error, "alarm.s: KEEP"

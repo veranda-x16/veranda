@@ -50,7 +50,7 @@ unsigned char __fastcall__ dlg(const void *b);
    mapped at $A000 (a font's, its own), so all of them are copied below
    $A000 first: the box to buf, its texts to buf and msg */
 struct boxr {                   /* three lines (r5, r6, r7), OK, CANCEL */
-    unsigned char pos;
+    unsigned char pos, w;           /* (V240: DB_WIDTH, its width: from the texts) */
     unsigned char t1, x1, y1, reg1;
     unsigned char t2, x2, y2, reg2;
     unsigned char t3, x3, y3, reg3;
@@ -60,7 +60,7 @@ struct boxr {                   /* three lines (r5, r6, r7), OK, CANCEL */
     unsigned char end;
 };
 static const struct boxr runBox = {
-    DEF_DB_POS | 1,
+    DEF_DB_POS | DB_WIDTH | 1, 0,
     DBVARSTR, TXT_LN_X, TXT_LN_1_Y, 0x0C,
     DBVARSTR, TXT_LN_X, TXT_LN_2_Y, 0x0E,
     DBVARSTR, TXT_LN_X, TXT_LN_3_Y, 0x10,
@@ -260,8 +260,8 @@ void prg_log(void)
    window's plain file, another extension) */
 extern char k3buf[13];
 static const char extKey[4][13] = { "Write Image ", "*Prg        ", "*Music      ", "*Video      " };
-static const char exts[] = "cwrprgmidzsmzcmwavmodsidspv";
-static const unsigned char extK[] = { 1, 2, 3, 3, 3, 3, 3, 3, 4 };
+static const char exts[] = "cwrprgmidzsmzcmwavmodsidspvvcs";     /* (.vcs: Veranda Composer's songs, V227) */
+static const unsigned char extK[] = { 1, 2, 3, 3, 3, 3, 3, 3, 4, 3 };
 
 unsigned char ic3_ext(unsigned char w, unsigned char kind)
 {

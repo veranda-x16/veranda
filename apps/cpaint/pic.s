@@ -326,6 +326,73 @@ _urow_swap:
 	sta $00
 	rts
 
+; (V271) a freehand stroke's undo (cpaint.c's keep_lazy, keep_seg): whole
+; rows kept as the stroke reaches them, usaved a bit a row (row y: byte
+; y / 8, bit y & 7); ulazy 0: the box kept whole (keep_box)
+; urow_keep(a, b): rows a .. b (ints: a below 0 from 0, b past the last row
+;                  to it; a <= 239, b >= 0) not kept yet to undo's copy, marked
+; urow_undo():     row pa_y (pa_x, pa_n set) exchanged if it is kept
+.export _usaved, _ulazy, _urow_keep, _urow_undo
+.segment "BSS"
+_usaved: .res 30
+_ulazy:	.res 1
+kb:	.res 1
+.segment "CODE"
+
+; x = pa_y / 8, y = pa_y & 7 (rbits,y its bit)
+RowBit:	lda _pa_y
+	and #7
+	tay
+	lda _pa_y
+	lsr a
+	lsr a
+	lsr a
+	tax
+	lda rbits,y
+	rts
+rbits:	.byte 1, 2, 4, 8, 16, 32, 64, 128
+
+_urow_undo:
+	lda _ulazy
+	beq @sw
+	jsr RowBit
+	and _usaved,x
+	beq @r
+@sw:	jmp _urow_swap
+@r:	rts
+
+_urow_keep:
+	cpx #0                  ; b: at most the last row
+	bne @b
+	cmp #240
+	bcc @b1
+@b:	lda #239
+@b1:	sta kb
+	jsr popax               ; a: at least 0
+	cpx #0
+	beq @a
+	lda #0
+@a:	sta _pa_y
+	stz _pa_x
+	stz _pa_x+1
+	lda #<320
+	sta _pa_n
+	lda #>320
+	sta _pa_n+1
+@l:	jsr RowBit
+	and _usaved,x
+	bne @n
+	lda rbits,y
+	ora _usaved,x
+	sta _usaved,x
+	jsr _urow_save
+@n:	lda _pa_y
+	cmp kb
+	bcs @r
+	inc _pa_y
+	bra @l
+@r:	rts
+
 ; the whole row pa_y to buf / from buf (pa_x, pa_n set by the caller)
 .export _row_get, _row_put, _rowbuf
 _rowbuf = buf

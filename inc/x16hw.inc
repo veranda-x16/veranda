@@ -40,6 +40,7 @@ AUDIO_RATE              =       $9F3C   ; PCM: 0 holds the DAC
 AUDIO_DATA              =       $9F3D
 VERA_AFLOW              =       $08     ; IEN/ISR: the PCM FIFO under 1/4
 VERA_LINEIRQ            =       $02     ; IEN/ISR: the line interrupt (IRQ_LINE)
+VERA_SPRCOL             =       $04     ; IEN/ISR: a sprite collision
 
 VERA_FX_CTRL            =       $9F29   ; DCSEL 2 (VERA FX, firmware 0.3.1 and later)
 VERA_FX_MULT            =       $9F2C   ; DCSEL 2

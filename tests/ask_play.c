@@ -50,6 +50,8 @@ void term_dump(void);
 
 #define F_BTN 0x100
 #define F_KEY 0x8000
+/* (V240) a kernel box's buttons move as it fits its texts: its OK or YES is
+   pressed with Return, its CANCEL or NO with Esc */
 
 static unsigned int scr[3 * 64];       /* (main RAM: the player reads it from the interrupt) */
 extern char tlog[120];                  /* (main RAM: LogText, FOpen read it; main.c's, V199: room) */
@@ -147,7 +149,7 @@ static unsigned char idle(void)
 static void box_ok(unsigned int f)
 {
     Sx(f, (unsigned int)&t_box, 0, 0x1000);
-    CK(30, 256, 272);
+    Sx(30, 13, 0, F_KEY);
 }
 
 static void logn(const char *k, unsigned long v)
@@ -259,7 +261,7 @@ void gt_box(void)
     LogText(tl);
     if (rqm) {                          /* (V199: a request refused: at the start, before the first pass; or at Send) */
         ns = 0;
-        CK(60, 256, 272);
+        Sx(60, 13, 0, F_KEY);
         go_();
     }
 }

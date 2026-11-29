@@ -64,7 +64,10 @@ static unsigned char nav, navto, local, kcol, kgo;
 unsigned char redirs;
 char right[40];
 char fq[42];
-static unsigned char hl;
+unsigned char hl;
+int mv_d;                               /* (V274) a scroll: box.c's u_move */
+unsigned char mv_a, mv_b;
+static unsigned char st_at, st_on;      /* (V274) the status bar after a scroll: when it pauses */
 static unsigned int upto, tshow;
 unsigned char lastnet = 0xFF;
 static unsigned char dragging, sbf;     /* (V149) the scroll bar: held (1 the thumb, 2 3 an arrow); drawn again */
@@ -193,10 +196,14 @@ static void __fastcall__ scroll_to(long t)
         t = 0;
     if ((unsigned int)t == v_top)
         return;
+    mv_d = (unsigned int)t - v_top;     /* (V274: the rows that stay moved, the new ones drawn) */
     v_top = t;
-    page();
-    where();
-    status2();
+    ov2(u_move);
+    for (; mv_a < mv_b; ++mv_a)
+        draw_row(mv_a);
+    scrollbar();
+    st_at = ser_frames;
+    st_on = 1;
 }
 
 static void __fastcall__ scroll_by(long by)
@@ -670,6 +677,11 @@ void ui_tick(void)
         ov4(k_start);
         if (u_ret)
             go_addr();
+    }
+    if (st_on && (unsigned char)((unsigned char)ser_frames - st_at) > 6) {
+        st_on = 0;                      /* (V274) scrolling paused: the status bar */
+        where();
+        status2();
     }
     asm("sei");
     w = (signed char)mouseWheel;

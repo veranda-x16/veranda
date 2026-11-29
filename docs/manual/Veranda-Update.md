@@ -15,7 +15,8 @@ modem (see [Network setup](Network-setup.md)).
    "what's new", and every changed and new file with its size. "Up to
    date" when there is nothing to fetch.
 2. **Update** (U): it fetches the files to `/VERANDA/.SYSTEM/UPD/` and
-   checks each one. **Only when all have come and passed** are the
+   checks each one. Under the bar: the file, how much has come, the
+   download speed in KB/s and about how long is left. **Only when all have come and passed** are the
    card's files replaced. Veranda's system files go last.
 3. When a system file changed: **Restart to finish**. Veranda quits to
    BASIC, which starts Veranda again.
@@ -31,8 +32,33 @@ modem (see [Network setup](Network-setup.md)).
   where it stopped: the files that came whole are kept.
 - **Alt+Tab** puts it aside at any time; the file being fetched starts
   again when you come back.
-- If the power goes off while files are replaced, Veranda Update
-  finishes the job at its next start.
+- If the power goes off while files are replaced, or a file cannot be
+  put in place, Veranda Update asks (at its next start, and whenever you
+  choose Check or Update) whether to **finish** the update or **undo**
+  it. Until you choose, it does nothing else. If you quit while
+  Veranda's system files are half replaced, Veranda goes to BASIC
+  instead of the desktop.
+- Veranda's own system files (`VERANDA.PRG`, `AUTOBOOT.X16`,
+  `VERANDA.SYS`, `RBOOT`, `SHELL.cvt`) are replaced last, all within a
+  moment. If the power goes off in that moment, Veranda may not start:
+  see below.
+
+### If Veranda does not start after an update
+
+When `VERANDA.PRG` and `VERANDA.SYS` are not of the same build, the X16
+says so and stops at `READY.` instead of starting Veranda. Put the old
+system files back with **RESCUE**, a small BASIC program in `/VERANDA`
+that does not need Veranda. At the `READY.` prompt type:
+
+    DOS"CD:/VERANDA"
+    LOAD"RESCUE"
+    RUN
+
+RESCUE reads `/VERANDA/.SYSTEM/OLD/LAST.UPD`, which names the build the
+last update replaced, and puts back each of the five system files kept
+in `/VERANDA/.SYSTEM/OLD/<build>/`. It lists what it put back. Then type
+`BOOT`. Veranda starts with its old system files; open Veranda Update
+and choose **Undo** when it asks, so that the other files go back too.
 
 ### Undo
 

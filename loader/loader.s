@@ -96,7 +96,12 @@ Start:
 	ldx #<$A000
 	ldy #>$A000
 	jsr k_load
-	bcs @err
+	bcc @ld
+	jmp @err
+@ld:	jsr Stamped           ; (V280) VERANDA.SYS of this VERANDA.PRG's build?
+	bcc @ok
+	jmp @stamp
+@ok:
 	lda base                ; BASIC's zero page into bank T (V73: before
 	clc                     ; the copy, which keeps it)
 	adc #BANK_T
@@ -136,23 +141,64 @@ Start:
 	jsr k_memtop
 	lda #0                  ; (not the resume from BASIC, V64)
 	FARCALL k_Init          ; the kernel: does not return
-@err:	ldx #0
-@1:	lda MsgErr,x
+@err:	LoadW kPtr, MsgErr
+	bra @say
+@stamp:	LoadW kPtr, MsgStamp
+@say:	ldy #0
+@1:	lda (kPtr),y
 	beq @2
 	jsr k_chrout
-	inx
+	iny
 	bne @1
 @2:	rts
+
+; (V280) VERANDA.SYS's build stamp, its two header bytes (LOAD skips
+; them), against this VERANDA.PRG's (tools/kbuild.py writes both): an
+; update cut short between the two leaves one of each build, and the
+; kernel is not started then. Carry set: not the same
+Stamped:
+	lda #SysNameEnd - SysName
+	ldx #<SysName
+	ldy #>SysName
+	jsr k_setnam
+	lda #2
+	ldx #8
+	ldy #2
+	jsr k_setlfs
+	jsr k_open
+	ldx #2
+	jsr k_chkin
+	jsr k_chrin
+	sta hdr
+	jsr k_chrin
+	sta hdr+1
+	jsr k_clrchn
+	lda #2
+	jsr k_close
+	lda hdr                 ; (V291: carry set after the compares, not
+	cmp Stamp               ; before: cmp sets it from the bytes' order,
+	bne @no                 ; and a header byte below the stamp's read
+	lda hdr+1               ; as the same)
+	cmp Stamp+1
+	bne @no
+	clc
+	rts
+@no:	sec
+	rts
 
 banks:	.byte 0
 topX:	.byte 0
 topY:	.byte 0
 base:	.byte 0
 bzp:	.res BZP_LEN
+hdr:	.res 2
 
 SysName:	.byte "VERANDA.SYS"
 SysNameEnd:
 MsgErr:		.byte "VERANDA.SYS NOT FOUND", 13, 0
+MsgStamp:	.byte 13, "VERANDA.PRG AND VERANDA.SYS ARE NOT OF ONE BUILD", 13
+		.byte "(AN UPDATE CUT SHORT?). TO PUT THE OLD SYSTEM FILES BACK:", 13
+		.byte "LOAD", $22, "RESCUE", $22, " AND RUN, IN THIS FOLDER.", 13, 0
 
 .assert ImageEnd - Image <= RESIDENT_SIZE, error, "the resident core is too big"
 
@@ -160,3 +206,9 @@ MsgErr:		.byte "VERANDA.SYS NOT FOUND", 13, 0
 Image:
 	.incbin "resident.bin"
 ImageEnd:
+
+; (V280) the build stamp, VERANDA.PRG's last two bytes (tools/kbuild.py:
+; the CRC-32 of the resident core and the kernel banks, its low 16 bits;
+; VERANDA.SYS's header bytes are the same)
+.segment "STAMP"
+Stamp:	.word STAMP

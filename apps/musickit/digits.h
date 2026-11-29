@@ -1,4 +1,4 @@
-/* MIDI Player's big digits: written by apps/midiplay/mkpics.py (do not edit):
+/* The music kit's big digits: written by apps/musickit/mkkit.py (do not edit):
    the Calculator's 0-9 (apps/calc/mkglyphs.py) and a colon */
 #define BIG_H 20
 #define BIG_COLON 10

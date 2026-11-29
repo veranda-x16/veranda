@@ -12,6 +12,7 @@
 .export k_GetFile, k_LdApplic, k_LoadOverlay
 .import CvtName, CvtOpen, CvtClose, CvtSeek, CvtRead, CvtEntryName, k_FindFile, k_GetFHdrInfo
 .import k_LdFile, k_CloseRecordFile, RecTable, recTab, RecN, RecLenL, RecLenH, RecT
+.import gA, gT, FarGo, E_Short, E_Hooks
 .import kXA, kXN, kXB, kVolume, k_StartAppl, k_BankCopy, k_ChDir, CallerBank, CloseAll, DocMap
 .global S_k_BankAlloc, S_BanksInit, S_AppReset, S_DaRun, S_AudioReset, S_k_EnterDeskTop, S_k_TaskCtl
 .export LdVars, LdVarsEnd       ; (the switcher keeps them per task: V83)
@@ -30,9 +31,6 @@ ovH:	.res MAXREC
 ovLL:	.res MAXREC             ; length (ovLH $FF: empty)
 ovLH:	.res MAXREC
 heap:	.res 3
-len:	.res 1                  ; Short: the long name's length,
-ext:	.res 1                  ; its extension's (with the dot),
-pre:	.res 1                  ; the characters kept before "~"
 LdVarsEnd:
 
 .segment "CODE"
@@ -61,7 +59,12 @@ k_GetFile:
 	beq @c2
 	iny
 	bra @c
-@c2:	jsr Short               ; (y its length)
+@c2:	tya                     ; Short (bank C's since V260, for room)
+	ldy #<E_Short
+	sta gA
+	sty gT
+	lda #BANK_C
+	jsr FarGo
 @1:	jsr k_FindFile
 	bne @r
 	lda dirEntryBuf + 22
@@ -78,82 +81,6 @@ k_GetFile:
 	rts
 @inc:	ldx #INCOMPATIBLE
 @r:	rts
-
-; dataFileName = dataLongName (its length y), or when it is longer than
-; 16 its short form (DECISIONS V82): the first 11 characters less the
-; extension's, "~", the CRC-16 of the whole name (the ROM's memory_crc) in
-; four hexadecimal digits, the extension (a dot and 1-4 characters at the
-; end; none for a GEOS document's name without one) and a 0
-Short:	cpy #17
-	bcs @long
-@s:	lda dataLongName,y      ; (16 at most: as it is)
-	sta dataFileName,y
-	dey
-	bpl @s
-	rts
-@long:	sty len
-	ldx #0                  ; the extension's length with its dot
-@e:	dey
-	inx
-	lda dataLongName,y
-	cmp #'.'
-	beq @dot
-	cpx #5
-	bne @e
-@no:	ldx #0
-@dot:	cpx #1                  ; (a dot at the end: none)
-	beq @no
-	stx ext
-	lda #11
-	sec
-	sbc ext
-	tax
-	stx pre
-@p:	dex
-	lda dataLongName,x
-	sta dataFileName,x
-	txa
-	bne @p
-	ldx pre
-	lda #'~'
-	sta dataFileName,x
-	LoadW r0, dataLongName
-	lda len
-	sta r1L
-	stz r1H
-	jsr k_memory_crc        ; r2 = the CRC-16 (r0-r2, x, y used)
-	ldx pre
-	inx
-	lda r2H
-	jsr Hex2
-	lda r2L
-	jsr Hex2
-	lda len                 ; the extension and the 0
-	sec
-	sbc ext
-	tay
-@x:	lda dataLongName,y
-	sta dataFileName,x
-	inx
-	iny
-	cmp #0
-	bne @x
-	rts
-Hex2:	pha
-	lsr
-	lsr
-	lsr
-	lsr
-	jsr @h
-	pla
-	and #$0F
-@h:	cmp #10
-	bcc @d
-	adc #6                  ; ('A' - '0' - 10 - the carry)
-@d:	adc #'0'
-	sta dataFileName,x
-	inx
-	rts
 
 ; r9 directory entry, r0L options
 k_LdApplic:
@@ -184,6 +111,10 @@ k_LdApplic:
 	stz intBotVector+1
 	stz mouseSource
 	stz mouseSource+1
+	lda #<E_Hooks           ; (V261) the key hook, IRQ and BRK vectors the
+	sta gT                  ; kernel's (a program's own are loaded over)
+	lda #BANK_S
+	jsr FarGo
 	plp
 	FARCALL AudioReset      ; (V52: the old program's audio routine goes)
 	jsr k_CloseRecordFile
@@ -235,7 +166,8 @@ Vlir:	lda r9L
 	sta kXB
 	lda #<254
 	ldx #>254
-	jsr CvtRead
+	jsr Rd                  ; (V268: a short file is refused)
+	bne @bad
 	jsr RecTable
 	lda RecN
 	sta ovN
@@ -273,13 +205,26 @@ Vlir:	lda r9L
 	ldx #STRUCT_MISMAT
 	rts
 @got:	sta ovFirst
+	; (V268) record 0 ends at $8800 at most (the resident core's): the
+	; load address + its length - 1 below $8800
+	lda fileHeader + O_GHST_ADDR
+	clc
+	adc RecLenL
+	tax
+	lda fileHeader + O_GHST_ADDR + 1
+	adc RecLenH
+	bcs @bad
+	cpx #1                  ; (c clear: the low byte 0, one less)
+	sbc #$88
+	bcs @bad
 	; record 0: its bytes to the load address, its padding to the banks
 	MoveW fileHeader + O_GHST_ADDR, kXA
 	stz kXB
 	lda RecLenL
 	ldx RecLenH
 	jsr CvtRead
-	jsr Pad0
+	jsr Pad0                ; (V268: z clear, the file was short)
+	bne @bad
 	; the overlays, one after the other (flags bit 0: each in a bank of
 	; its own, from its $A000: record y in bank ovFirst + y)
 	stz heap
@@ -304,14 +249,14 @@ Vlir:	lda r9L
 	lsr
 	lsr
 	sta heap+2
-	lda RecLenH,y
-	cmp #>8193
-	bcc @pk
+	lda RecLenH,y           ; (V268: 8192 bytes at most, a whole bank)
 	cmp #$FF
 	beq @pk
-	jsr CvtClose
-	ldx #STRUCT_MISMAT
-	rts
+	cmp #>8192
+	bcc @pk
+	bne @bad
+	lda RecLenL,y
+	bne @bad
 @pk:	lda RecLenH,y
 	sta ovLH,y
 	cmp #$FF
@@ -329,7 +274,8 @@ Vlir:	lda r9L
 	ply
 	phy
 	jsr Padded              ; a/x = its bytes in whole blocks
-	jsr CvtRead
+	jsr Rd
+	bne @short              ; (V268: a short file is refused)
 	ply
 	lda heap
 	clc
@@ -340,11 +286,63 @@ Vlir:	lda r9L
 	sta heap+1
 	bcc @on
 	inc heap+2
-@on:	iny
+@on:	jsr Clr                 ; (V260: banked, its bank's rest zeroed)
+	iny
 	bra @o
 @done:	jsr CvtClose
 	ldx #0
 	rts
+@short:	ply
+	jmp @bad
+
+; (V260) banked: record y's bank zeroed after its bytes, from $A000 + its
+; length to $BFFF (all of it for an empty record), so that an overlay's
+; BSS starts at 0 (on a real X16, or the program started again, a bank
+; holds what was there before): a 0 at the first byte, then BankCopy,
+; forward and in order, from it to the next byte carries it to the end.
+; Only here: LoadOverlay and the switcher keep a bank as it is. y kept
+Clr:	lda fileHeader + 143
+	lsr
+	bcc @r
+	tya
+	clc
+	adc ovFirst
+	sta r3L
+	sta r3H
+	lda RecLenL,y
+	ldx RecLenH,y
+	inx                     ; (empty, $FF: from $A000)
+	bne @1
+	txa
+	inx
+@1:	dex
+	sta r1L
+	txa
+	clc
+	adc #$A0
+	cmp #$C0                ; (8192 bytes: nothing left)
+	beq @r
+	sta r1H
+	stz kTmp
+	lda #kTmp
+	sta r0L
+	stz r0H
+	lda #1
+	sta r2L
+	stz r2H
+	jsr k_BankCopy          ; the 0
+	MoveW r1, r0
+	inc r1L
+	bne @2
+	inc r1H
+@2:	lda r0L                 ; $BFFF - r0 bytes after it
+	eor #$FF
+	sta r2L
+	lda r0H
+	eor #$BF
+	sta r2H
+	jmp k_BankCopy
+@r:	rts
 
 ; record 0's padding into the overlay banks (overwritten later)
 Pad0:	lda #$A0
@@ -361,7 +359,10 @@ Pad0:	lda #$A0
 	sbc RecLenH
 	tax
 	pla
-	jmp CvtRead
+Rd:	jsr CvtRead             ; (V268) CvtRead -> a, z: the bytes not read
+	lda kXN                 ; (0 unless the file ended)
+	ora kXN+1
+	rts
 
 ; record y's length rounded up to whole 254-byte blocks -> a/x
 Padded:	lda RecLenL,y

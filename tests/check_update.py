@@ -453,9 +453,21 @@ def check(session, fx, card, logf, reqf):
         if 'UPDATE.LST' not in sw[-1]:
             fail('lan: the manifest was not put in place last: %s' % sw[-1])
         nsys = sum(kinds)
+        # (V289) the user's file made at a new file's path after Check
+        # (mk:Wikipedia.cvt): backed up as a replaced one
+        undo = open(os.path.join(card, 'VERANDA', '.SYSTEM', 'OLD', A, 'UNDO.LST')).read()
+        if 'R VERANDA/APPS/Wikipedia.cvt\n' not in undo or \
+                open(os.path.join(card, 'VERANDA', '.SYSTEM', 'OLD', A, 'Wikipedia.cvt'), 'rb').read() != b'MINE':
+            fail('lan: the user\'s Wikipedia.cvt, made after Check, not backed up')
+        # (V283) the backups an older Update left (the gate puts two there
+        # first, one with a long name in it) deleted: only this update's
+        old = sorted(os.listdir(os.path.join(card, 'VERANDA', '.SYSTEM', 'OLD')))
+        if old != sorted([A, 'LAST.UPD']):
+            fail('lan: .SYSTEM/OLD holds %s, not only the backup of build %s and LAST.UPD' % (old, A))
         print('ok    the PC source (PC/update_server.py on localhost: the full package, geoWrite.cvt too): %d changed, '
               '%d new (a new file in PC/), the doc-sample not written; %d files swapped, the %d system files last, '
-              'the manifest after them; Restart to finish' % (num(log, 'CHANGED'), num(log, 'NEW'), len(sw), nsys))
+              'the manifest after them; Restart to finish; (V283) the two backups an older Update left in '
+              '.SYSTEM/OLD deleted, only OLD/%s kept' % (num(log, 'CHANGED'), num(log, 'NEW'), len(sw), nsys, A))
     elif session == 'dcrc':
         need(log, 'UP REQUEST dict', session)
         dict_reqs(reqs, session)
@@ -544,8 +556,59 @@ def num_t(log, key):
     return int(v[-1].split()[-1])
 
 
+# ------------------------------------------------------------------ (V280) the power cuts
+# the card of the cut sessions has real system files (the build's), so
+# that it is booted from its own /VERANDA; these compare it whole
+
+CUT_IGNORE = ('VERANDA/.SYSTEM/UPD/', 'VERANDA/.SYSTEM/OLD/', 'VERANDA/.SYSTEM/UPDATE.CFG', 'VERANDA/AUTOSTART.cvt',
+              'VERANDA/.SYSTEM/LAYOUT.LOG')
+
+
+def cut_snap(card, out):
+    json.dump(snapshot(card), open(out, 'w'), indent=0)
+
+
+def cut_same(card, ref, what, pkg=None):
+    """the card as ref (a cut_snap), or as ref with package pkg's files of
+    its list in place; no file of the list missing or half there"""
+    exp = {p: tuple(v) for p, v in json.load(open(ref)).items()}
+    if pkg:
+        man = os.path.join(pkg, 'VERANDA', 'UPDATE.LST')
+        _, ents = mkmanifest.parse(open(man, encoding='latin-1').read())
+        for e in ents:
+            if e['kind'] != 'doc-sample':
+                exp[e['path']] = (e['size'], e['crc'])
+        b = open(man, 'rb').read()
+        exp['VERANDA/UPDATE.LST'] = (len(b), zlib.crc32(b) & 0xFFFFFFFF)
+    compare(card, exp, what, CUT_IGNORE)
+    print('ok    %s: the card %s, byte for byte' % (what, 'at %s' % os.path.basename(pkg) if pkg else 'as it was'))
+
+
+def cut_stage(card, pkg):
+    """the files of pkg's list the card does not have put in its UPD under
+    their assets' names, as Update leaves them fetched and verified: the
+    cut sessions are about the swap, not the line (an overloaded host can
+    drop a byte of the emulated UART in a long fetch)"""
+    _, ents = mkmanifest.parse(open(os.path.join(pkg, 'VERANDA', 'UPDATE.LST'), encoding='latin-1').read())
+    upd = os.path.join(card, 'VERANDA', '.SYSTEM', 'UPD')
+    os.makedirs(upd, exist_ok=True)
+    for e in ents:
+        if e['kind'] == 'doc-sample':
+            continue
+        src = os.path.join(pkg, *e['path'].split('/'))
+        dst = os.path.join(card, *e['path'].split('/'))
+        if not os.path.exists(dst) or open(dst, 'rb').read() != open(src, 'rb').read():
+            shutil.copy(src, os.path.join(upd, e['asset']))
+
+
 def main():
-    if sys.argv[1] == 'fixture':
+    if sys.argv[1] == 'stage':
+        cut_stage(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == 'snap':
+        cut_snap(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == 'same':
+        cut_same(*sys.argv[2:6])
+    elif sys.argv[1] == 'fixture':
         fixture(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == 'check':
         check(*sys.argv[2:7])

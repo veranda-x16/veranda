@@ -184,6 +184,7 @@ PgUp/PgDn scroll, End or Esc newest, Ctrl+V paste, Ctrl+Q quit.
 |---|---|
 | [MOD Player](MOD-Player.md) | Space play/pause, Left/Right previous/next, Esc stop, Alt+O open, Alt+Q quit, Backspace up a folder |
 | [MIDI Player](MIDI-Player.md) | Space play/pause, Left/Right previous/next, Esc stop, + and - volume, N play next, R repeat, Backspace up a folder, Ctrl+Q or Alt+Q quit |
+| [Veranda Composer](Veranda-Composer.md) | Space play/stop, Home rewind, L cycle, + and - tempo, ] and [ length, Tab or F1-F6 the views (Tracks, Notes, Drums, Sounds, Samples, Mixer), M mute, S solo; Ctrl+R record (armed: A-K and W E T Y U play, Z/X the octave, Shift an accent; a kit's rows on A-K and Q-I), Ctrl+Z undo, Ctrl+Y or Ctrl+Shift+Z redo; Tracks: Up/Down the track, Enter edit, Delete the region, Ctrl+D a linked copy after it, A-K Try it; piano roll: D draw, S select, E erase, R ramp, G snap, Delete, Esc, Ctrl+A, the arrows move the selected notes (a semitone, a step) or scroll, Page Up/Page Down scroll, Ctrl+X/C/V cut, copy, paste; Drums: Left/Right the bar, Up/Down the rows; Ctrl+N new, Ctrl+O open, Ctrl+S save, Ctrl+Q quit |
 | [VIDKIT Player](VIDKIT-Player.md) | Return or Space play, Left/Right previous/next, Backspace up a folder, Alt+Q quit; while it plays: Esc stop, Space pause, Up/Down volume, F5 again |
 | [SID Player](SID-Player.md) | Space, Left/P, Right/N, Esc/S, +/-, 1-9 song, A auto-advance, R repeat, T tracker, Alt+O, Q |
 | [Solitaire](Solitaire.md) | Alt+N new deal, Alt+R restart, Alt+D deal number, Alt+Z undo, Alt+Y redo |

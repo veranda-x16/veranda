@@ -130,7 +130,7 @@ static unsigned char dht(void)
     for (code = 0; code < total; ++code)
         tb[51 + code] = rawb();
     o = t & 16 ? HT_AC0 + (t & 1) * 307 : (t & 1) * HT_DC1;
-    TO7(jsx.htab + o, tb, 51 + total);
+    TO7(jsx.htab + o, tb, 51 + total);    /* ovl-ok: TO7 copies into its bank */
     hseen |= 1 << ((t >> 3) | (t & 1)); /* (bits: DC 0, 1, AC 0, 1) */
     return 0;
 }
@@ -175,8 +175,8 @@ unsigned char jpg_open(void)
                     tb[i] = (unsigned char)q;
                     tb[64 + i] = (unsigned char)(q >> 8);
                 }
-                TO7(jsx.qlo + ((t & 3) << 6), tb, 64);
-                TO7(jsx.qhi + ((t & 3) << 6), tb + 64, 64);
+                TO7(jsx.qlo + ((t & 3) << 6), tb, 64);    /* ovl-ok */
+                TO7(jsx.qhi + ((t & 3) << 6), tb + 64, 64);   /* ovl-ok */
                 qseen |= 1 << (t & 3);
                 n -= t & 16 ? 129 : 65;
             }
@@ -272,8 +272,8 @@ void jpg_start(void)
             for (bx = 0; bx < h; ++bx, ++b) {
                 jc.bt[b] = c;
                 jc.bq[b] = ctq[c];
-                jc.bdc[b] = (unsigned int)jsx.htab + (k >> 4 & 1) * HT_DC1;
-                jc.bac[b] = (unsigned int)jsx.htab + HT_AC0 + (k & 1) * 307;
+                jc.bdc[b] = (unsigned int)jsx.htab + (k >> 4 & 1) * HT_DC1;    /* ovl-ok: an address */
+                jc.bac[b] = (unsigned int)jsx.htab + HT_AC0 + (k & 1) * 307;  /* ovl-ok */
                 if (!c) {
                     jc.bd0[b] = by * bs * ys + bx * bs;
                     jc.bstep[b] = hmax * bs;
@@ -288,7 +288,7 @@ void jpg_start(void)
             }
     }
     jc.nblk = b;                        /* (at most 4 + 1 + 1: the samplings are checked) */
-    TO7(&jsx.c, &jc, sizeof jc);
+    TO7(&jsx.c, &jc, sizeof jc);                       /* ovl-ok */
 }
 
 #ifndef JPEG_BENCH

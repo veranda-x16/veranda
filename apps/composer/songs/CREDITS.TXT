@@ -1,0 +1,5 @@
+Music from BLAST GRID by Marcin Spoczynski
+
+These Veranda Composer songs are the music of BLAST GRID, the author's own
+Commander X16 game, converted by tools/bg2vcs.py (DECISIONS V225). What each
+one loses against the game's own playback is in LOSSES.TXT.

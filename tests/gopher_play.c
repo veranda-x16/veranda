@@ -52,6 +52,8 @@ void __fastcall__ t_ui(void (*f)(void));
 
 #define F_BTN 0x100
 #define F_KEY 0x8000
+/* (V240) a kernel box's buttons move as it fits its texts: its OK or YES is
+   pressed with Return, its CANCEL or NO with Esc */
 #define NONE 0xFFFF
 
 static unsigned int scr[3 * 96];
@@ -378,7 +380,7 @@ void gt_tick(void)
                 return;
             type_root(10);
             W();
-            C(30, 256, 272);
+            S(30, 13, 0, F_KEY);
             go_();
             break;
         case 2:
@@ -636,7 +638,7 @@ void gt_tick(void)
             return;
         click(10, "The web");
         W();
-        C(30, 256, 272);
+        S(30, 13, 0, F_KEY);
         go_();
         break;
     case 14:                            /* an error line: its box */
@@ -644,7 +646,7 @@ void gt_tick(void)
             return;
         click(10, "An error line: this item is gone");
         W();
-        C(30, 256, 272);
+        S(30, 13, 0, F_KEY);
         go_();
         break;
     case 15:                            /* a refused connection: its box */
@@ -652,7 +654,7 @@ void gt_tick(void)
             return;
         click(10, "A closed port");
         W();
-        C(30, 256, 272);
+        S(30, 13, 0, F_KEY);
         go_();
         break;
     case 16:                            /* a menu that stalls */
@@ -681,7 +683,7 @@ void gt_tick(void)
             return;
         click(10, "A binary file");
         W();
-        C(30, 256, 272);
+        S(30, 13, 0, F_KEY);
         go_();
         break;
     case 20:                            /* 20,000 bytes: the screen, Alt+Tab */
@@ -724,7 +726,7 @@ void gt_tick(void)
         snap("MARKS.RAW");
         M(down_to(10, "Bitreich") + 10, 3, 2);
         W();
-        C(30, 256, 272);
+        S(30, 13, 0, F_KEY);
         go_();
         break;
     case 26:

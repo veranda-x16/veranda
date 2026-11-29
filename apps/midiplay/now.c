@@ -21,7 +21,7 @@
 #pragma rodata-name ("OVL6RO")
 #pragma data-name ("OVL6DATA")
 #pragma bss-name ("OVL6BSS")
-#include "digits.h"
+#include "../musickit/digits.h"
                      /* (after the pragmas: its tables in the overlay) */
 
 /* (V208) one layout whatever the song has: the title, the second line and
@@ -380,8 +380,9 @@ void now_tick(void)
     }
 }
 
-/* where vis_x is on the progress bar: the time there, into sb */
-unsigned int vis_x;
+/* where vis_x is on the progress bar: the time there, into sb (vis_x in
+   main RAM, main.c: ui.c, overlay 1, sets it; in this overlay's BSS its
+   store changed overlay 1's own bytes at that address, V266) */
 
 void now_where(void)
 {

@@ -329,6 +329,9 @@ void u_retry(void);                     /* (V138) GE_NET: u_ret 1 tried again a 
 
 /*--------------------------------------------------------------- box.c (overlay 2) */
 void u_lines(void);                     /* the status bar's right (right, lastnet: ui.c's) */
+void u_move(void);                      /* (V274) a scroll by mv_d rows: what stays moved; mv_a .. mv_b - 1 to draw */
+extern int mv_d;
+extern unsigned char mv_a, mv_b, hl;
 extern char right[40];
 extern unsigned char lastnet;
 void u_named(void);                     /* the page's name (its first heading) */

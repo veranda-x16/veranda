@@ -15,6 +15,10 @@
      aside:KB        Alt+Tab (TaskCtl TASK_ASIDE) when a file has KB
                      kilobytes (the test desktop brings it back)
      prog:KB         the screen to PROG.RAW once KB kilobytes have come
+     mk:NAME         (V289) a file of the user's, /VERANDA/APPS/NAME, made
+                     (as between Check and Update)
+     cut:Kn          (V280) the power cut at the n-th step of kind K
+                     (up.h's CUT): "UP CUT", then nothing more
    Boxes are logged ("BOX ...") and answered at once (up_confirm,
    up_message); Restart to finish logs "UP RESTART". The session ends with
    "UP END" and dump.bin (the screen).
@@ -36,8 +40,19 @@ void up_quit(void);
 unsigned char t_aside_at;
 unsigned int t_free;
 static unsigned int t_prog;
-static unsigned char pos, wait_;
+static unsigned char pos, wait_, t_ck, t_cn;
 static char w[24];
+static unsigned char word(void);
+static unsigned int __fastcall__ num(const char *s);
+
+void __fastcall__ t_cut(unsigned char k)
+{
+    if (k == t_ck && !--t_cn) {
+        t_say("UP CUT");
+        for (;;)
+            ;
+    }
+}
 
 /* (V210) the C stack's deepest: its 512 bytes below $8800 filled at the start,
    what is still as it was counted at the end (UP CSTACK: bytes used) */
@@ -50,6 +65,10 @@ void up_test_start(void)
     t_read("UPDATE.TST");
     t_say(t_session);
     t_say(t_arg);
+    /* (V284) a first nos:N answers the boxes at the start too (the
+       question after a swap cut short comes before the steps) */
+    if (!memcmp(t_arg, "nos:", 4) && word())
+        t_no = (unsigned char)num(w + 4);
 }
 
 /* the next word of t_arg into w: 0 at the end */
@@ -130,6 +149,17 @@ void up_test_tick(void)
         snap(w + 5);
     } else if (!memcmp(w, "aside:", 6))
         t_aside_at = num(w + 6);
-    else if (!memcmp(w, "prog:", 5))
+    else if (!memcmp(w, "mk:", 3)) {
+        unsigned char h;
+        ChDir("/VERANDA/APPS");
+        h = FOpen(w + 3, 'w');
+        if (h >= 2 && h <= 4) {
+            FWrite(h, "MINE", 4);
+            FClose(h);
+        }
+    } else if (!memcmp(w, "cut:", 4)) {
+        t_ck = w[4];
+        t_cn = (unsigned char)num(w + 5);
+    } else if (!memcmp(w, "prog:", 5))
         t_prog = num(w + 5);
 }

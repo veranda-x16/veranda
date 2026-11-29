@@ -14,7 +14,8 @@
 # 1. the kernel and the SDK (vrser, vrnet in lib/veranda.lib; vrnet.h,
 #    vrser.h; docs/NET.md); the test application built against it
 # 2. main (57600): the emulated modem starts at 38400 (as if a program left
-#    it there): vrnet tries AT at 115200 and 57600 (noise), 38400 answers,
+#    it there): vrnet tries AT at 57600 (the rate wanted first, V272) and
+#    115200 (noise), 38400 answers,
 #    ATB57600, its OK at 57600; Packet16's profile (ATE0V1X1Q0&M&D,
 #    ATS40=254S45=0S0=0, ATF3, ATH0); two sockets at once: the echo
 #    server gets 16,384 bytes (every byte value, "+++", "NO CARRIER 1",
@@ -27,7 +28,8 @@
 #    main loop never blocked (the longest gap between its passes < 20
 #    frames, the busy pointer's 1/3 s), the modem asked again until it
 #    answers; a closed port: NET_ERR; the echo again
-# 3. main at 115200 (the modem's own rate: no ATB; 16 polls a frame)
+# 3. main with the modem at 115200 (its rate at power-on: ATB57600), and
+#    (V272) at 57600, the rate wanted: AT answered at once, no ATB
 # 4. nomodem: nothing on the line (-uart 9FE0 file:): the five rates
 #    tried, NET_FAULT with NET_ENOMODEM, the main loop running
 # 5. nocard: no UART: net_start returns NET_ENOCARD
@@ -182,7 +184,7 @@ main_session() {
 	ff = net.get('NET FILE FRAMES', 1)
 	print('ok    the modem\'s rate: %s; Packet16\'s profile, then every command at %d' %
 	      ('AT at %d answered, no ATB' % rate if rate == mrate else
-	       'the modem found at %d (AT from 115200 down; noise at the rates above it), ATB%d, its OK at the new rate' % (mrate, rate), rate))
+	       'the modem found at %d (AT at the rate wanted, then from 115200 down; noise at the others), ATB%d, its OK at the new rate' % (mrate, rate), rate))
 	print('ok    two sockets at once: the echo server got all %d bytes sent (every byte value, "+++", "NO CARRIER 1", XON, XOFF, a header) '
 	      'and the program got them back, equal; the file, 65,536 bytes, equal, then NET_ECLOSED' % len(sent))
 	print('ok    %d frames for both (%.1f s; the file alone %.1f s: %d bytes/s); %d XONs, %d packets, %d empty, %d ATT, %d XON retries; '
@@ -198,6 +200,7 @@ main_session() {
 main_session main 57600 38400
 $PY tools/vram2png.py --color "$OUT/main/dump.bin" "$OUT/net.png" 2>/dev/null || true
 main_session main2 57600 115200
+main_session main3 57600 57600
 
 echo "== nomodem: nothing on the line"
 R=$OUT/nomodem

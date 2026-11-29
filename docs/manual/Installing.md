@@ -19,7 +19,7 @@ level** of the card:
 
 | Folder | What is in it |
 |---|---|
-| `/VERANDA` | the system: `VERANDA.PRG`, `AUTOBOOT.X16` (the same program, for `BOOT`), `VERANDA.SYS`, `RBOOT`, `SHELL.cvt` (the desktop), Veranda Setup, `README.txt`, `UPDATE.LST` |
+| `/VERANDA` | the system: `VERANDA.PRG`, `AUTOBOOT.X16` (the same program, for `BOOT`), `VERANDA.SYS`, `RBOOT`, `SHELL.cvt` (the desktop), Veranda Setup, `RESCUE` (see [Veranda Update](Veranda-Update.md#if-veranda-does-not-start-after-an-update)), `README.txt`, `UPDATE.LST` |
 | `/VERANDA/APPS` | the programs and desk accessories |
 | `/VERANDA/FONTS` | the fonts: Gate Sans, Gate Mono 10 and 12 |
 | `/VERANDA/WALLPAPERS` | desktop pictures: Dusk, Still Water, Low Hills and Sunroom Tiles |

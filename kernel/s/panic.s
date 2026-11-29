@@ -12,8 +12,8 @@
 .include "kernel.inc"
 
 .export CrashInit
-.import ClearVars, k_BankCopy, kBankBase, SysLoad, SysInit, StateReset, InstallIrq, uiTimer, uiWake, AudioReset
-.import kCrashPC, kCrashBank, kCrashWhy, kAppName, k_Beep, LogStr, LogNL, IsEmu
+.import ClearVars, k_BankCopy, kBankBase, SysLoad, SysInit, StateReset, InstallIrq, uiTimer, uiWake, AudioReset, Hooks, Silence
+.import kBlanked, kCrashPC, kCrashBank, kCrashWhy, kAppName, k_Beep, LogStr, LogNL, IsEmu
 .global S_k_DoDlgBox, S_k_EnterDeskTop
 
 BOX     = $0801                 ; the dialog box's table
@@ -38,6 +38,7 @@ CrashInit:
 	jsr k_BankCopy
 	jsr AudioReset          ; (V52: the PCM stopped, the FIFO emptied; Crash
 				; left only VSYNC in IEN)
+	jsr Silence             ; (V267) the PSG's and the YM2151's notes
 	lda graphMode           ; the mode (as the crash left it, if it is one)
 	cmp #3
 	bcc @m
@@ -45,12 +46,23 @@ CrashInit:
 @m:	pha
 	jsr ClearVars           ; the system variables but the shell's path
 	FARCALL BanksInit
-	jsr InstallIrq
+	jsr Hooks               ; (V261: not the crashed program's; InstallIrq
+	jsr InstallIrq          ; keeps the ROM's)
 	LoadW blankDelay, 600
 	pla
 	sec                     ; the screens kept
 	jsr SysInit
-	jsr StateReset
+	lda kBlanked            ; (V263) blanked when it crashed: the output on
+	bpl @nb                 ; again, so the box is seen
+	stz VERA_CTRL
+	lda VERA_DC_VIDEO
+	bit #%00000011
+	bne @nb0
+	lda kBlanked
+	and #%00000011
+	tsb VERA_DC_VIDEO
+@nb0:	stz kBlanked
+@nb:	jsr StateReset
 	stz uiTimer
 	stz uiWake
 	cli

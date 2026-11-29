@@ -86,7 +86,7 @@ def main():
     if what == 'subst':
         p.dbl(*S.cell(root.index('Mystery.cvt')))
         p.wait(40)
-        p.click(S.YES_X, S.YES_Y)               # the box's OK
+        p.click(*S.ok_at('No application opens this document.'))   # the box's OK
         p.wait(40)
     p.end(S.END_DONE)
     parts.append(p)

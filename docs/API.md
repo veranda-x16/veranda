@@ -215,6 +215,7 @@ Registers r0-r15 are the words at `$02-$21` (rNL/rNH the bytes). A "wide" call i
 | `FontFlush` | `$8AD2` | r0 name (ptr) | - | forget the sizes of a font that LoadFont loaded (their RAM banks freed; the current font stays), so that the next LoadFont reads its file again: after a program wrote it (the Font Editor); r0-r3 kept (API 3) |
 | `PlaySound` | `$8AD5` | a id (u8) | - | a system sound on VERA's PSG voices 14 and 15, played by the interrupt (the call returns at once; DECISIONS V69): SND_ERROR (Beep's), SND_WARNING, SND_ALARM, SND_STARTUP, SND_EXIT, SND_APP, SND_OPEN, SND_CLOSE, SND_MENU, SND_TRASH; a new sound replaces the one playing, but nothing replaces the alarm; silent with the settings' sounds off (PREFS_NOSOUND) but the alarm, SND_MENU only with PREFS_MENUTICK; the volume the settings' (PREFS_VOLUME); the kernel plays them at its own events (start-up, an application's start, a desk accessory's, a question's dialog box, a menu, the alarm, the way to BASIC); a, x, y: a changed (API 4) |
 | `TaskCtl` | `$8AD8` | a op (u8), x task (u8), r0 buffer (ptr) | x error (u8) | the switcher: applications put aside whole into RAM banks (their RAM, zero page, system variables, the menus' and dialog boxes' state, their open record file and overlays, VRAM with both screens and the colour map, packed) and brought back exactly as they were; one full-screen application runs at a time (DECISIONS V83). a = TASK_INFO: task x (0 .. TASK_MAX - 1) to r0, TASK_REC bytes (TR_STATE: 0 free, TASK_ASIDE; TR_BANKS the RAM banks it holds; TR_NAME its GEOS name, 17 bytes; TR_NOTE the note it was started with, TASK_NOTE_LEN bytes), a = its state; x = $FF: the summary to r0, TASK_SUM bytes (TS_COUNT tasks put aside, TS_FREE free RAM banks, TS_BANKS RAM banks there are for programs, TS_ERR the error of the last start that failed and sent the desktop instead (NO_BANKS ...), cleared by this read, TS_NAME its name, 17 bytes); TASK_RESUME: task x comes back, where it was, and the caller ends (as by GetFile: its streams closed, its banks freed; returns only on an error); TASK_END: task x is dropped, its banks freed (what it had not saved is lost); TASK_NOTE: r0's text (up to TASK_NOTE_LEN bytes with its 0, below $A000) goes with the next application that starts and stays with it while it is aside (the shell: the program's path); TASK_ASIDE: switchReq = SWITCH_ASIDE (the caller is put aside at its main loop's next pass); TASK_ROOM: a = the RAM banks the caller may still take (API 7; DECISIONS V145: in Roomy mode a program that does not fit in the free banks is put aside onto the card); x = 0, else the error (INV_RECORD: no such task or op); r0-r3 changed (API 6) |
+| `TextWrap` | `$8ADB` | r0 text (ptr), r11 x (u16), r12 y (u16), r13 right (u16), a lines (u8) | a lines (u8) | a text in lines (DECISIONS V240): r0 (below $A000) from x r11 at baseline r12, wrapped at its spaces (a word wider than a line at any character, CR a line of its own) so that no line passes r13 (the first pixel it may not reach), the lines curHeight + 1 apart, at most a of them (0: 255): when text is left after the last, that line ends with "..."; in the current font and style (currentMode, which the text's style codes change as PutString's do; GOTOX and the like are not for it); r12 = 0: nothing drawn, the lines only counted. Returns a = the lines, r14 the widest's width, r12 the baseline after the last (0 if counted); r0, r11, r13 changed (API 8) |
 
 ## GEOS calls not on Veranda
 
@@ -396,7 +397,7 @@ Registers r0-r15 are the words at `$02-$21` (rNL/rNH the bytes). A "wide" call i
 |---|---|---|
 | `CLASSIC_BASE` | `$8800` | the classic jump table (GEOS 64 address - $3900) |
 | `NEW_BASE` | `$8A00` | the table of wide and new calls |
-| `API_LEVEL` | `$7` | GetVersion returns it; an application may ask for at most this |
+| `API_LEVEL` | `$8` | GetVersion returns it; an application may ask for at most this |
 | `DN_CLOCK` | `$1` | deskNote: the menu bar's clock was clicked (Preferences: the date and time) |
 | `DN_VOLUME` | `$2` | deskNote: the menu bar's sound was clicked (Preferences: the volume pop-up) |
 | `KEY_F1` | `$1` | key code |
@@ -452,6 +453,7 @@ Registers r0-r15 are the words at `$02-$21` (rNL/rNH the bytes). A "wide" call i
 | `WIDE_ICONS` | `$80` | icon table count byte: the pointer y is a word (header 5 bytes) and each icon 10 bytes, the high bytes of y and height last |
 | `WIDE_DB` | `$20` | dialog box's first byte: its own position has word Y fields (bits 0-4: shadow) |
 | `DEF_DB_POS` | `$80` | dialog box at the default position |
+| `DB_WIDTH` | `$40` | dialog box's first byte, with DEF_DB_POS: the next byte is the box's width in cards (0: from its texts; DECISIONS V240) and the items follow it; such a box may have a DB_USR_ROUT and still fit its texts (the routine draws where r0-r3 say the box is) (API 8) |
 | `SET_DB_POS` | `$0` | dialog box at its own position |
 | `OK` | `$1` | dialog icon and result |
 | `CANCEL` | `$2` | dialog icon and result |
@@ -470,7 +472,7 @@ Registers r0-r15 are the words at `$02-$21` (rNL/rNH the bytes). A "wide" call i
 | `LONG_MAX` | `$3F` | the longest name the file calls take (longNames, dataLongName) |
 | `DBOPVEC` | `$11` | dialog item: user vector on a click |
 | `DBUSRICON` | `$12` | dialog item: user icon |
-| `DB_USR_ROUT` | `$13` | dialog item: user routine |
+| `DB_USR_ROUT` | `$13` | dialog item: user routine (called with r0 top, r1 bottom, r2 left, r3 right of the box: DECISIONS V240) |
 | `EOF` | `$0` | string end |
 | `BACKSPACE` | `$8` | string code |
 | `FORWARDSPACE` | `$9` | string code |

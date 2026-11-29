@@ -87,6 +87,8 @@ void ent_get2(unsigned char w, unsigned char i)
 void ent_put(unsigned char w, unsigned char i)
 {
     unsigned char s = RAMBANK;
+    if (sortK[w] == S_TYPE)                     /* (V270: an entry's type changed) */
+        sortK[w] = 0xFF;
     RAMBANK = wins[w].bank;
     memcpy((char *)0xA000 + ((unsigned int)i << 6), &E, sizeof E);
     RAMBANK = s;
@@ -192,19 +194,6 @@ void shown(const struct ent *e, char *out)
         out[strlen(out) - 4] = 0;
 }
 
-static int cmpName(const char *a, const char *b)
-{
-    unsigned char x, y;
-    for (;;) {
-        x = lower(*a++);
-        y = lower(*b++);
-        if (x != y)
-            return x < y ? -1 : 1;
-        if (!x)
-            return 0;
-    }
-}
-
 /* num(n, out): clip.s (powers of ten subtracted: V81) */
 
 static const char *const tname[] = {
@@ -243,13 +232,21 @@ void type_str(const struct ent *e, char *out)
    pointer, the names compared in place (the entries' bank mapped for the
    whole sort). The order is the one before: the parent first, then the
    folders, then the files; within them the key, then the name, case
-   ignored; entries equal in all that keep the folder's order. */
-static unsigned char sortKey;
+   ignored; entries equal in all that keep the folder's order. The
+   comparison is sort.s's after (V270: in assembly); sortK[w] the key
+   window w's order has (V270: $FF none), so a view or a sort chosen again
+   with the same key and entries does not sort again. */
+unsigned char sortKey;
+unsigned char sortK[NWIN] = { 0xFF, 0xFF };
 static char ta[24], tb[24];
-static const struct ent *sx, *sy;
-static const unsigned char *pa, *pb;
-
-#define ENT(i) ((const struct ent *)(0xA000 + ((unsigned int)(i) << 6)))
+extern const struct ent *sx, *sy;
+#pragma zpsym ("sx")
+#pragma zpsym ("sy")
+extern unsigned char *sortO;
+#pragma zpsym ("sortO")
+extern unsigned char sortN;
+void sort_ins(void);
+signed char __fastcall__ cmp_low(const char *a, const char *b);
 
 /* the emulator's cycle counter (a read of $9FB8 latches it); only in the
    gates (V101: real hardware's expansion cards answer at $9FB0-$9FBF) */
@@ -266,77 +263,29 @@ static unsigned long cycles(void)
     return c;
 }
 
-/* the strings at pa and pb, case ignored: -1, 0, 1 */
-static signed char cmpLow(void)
+/* after's S_TYPE: the type strings of sx and sy: -1, 0, 1 */
+signed char type_cmp(void)
 {
-    static unsigned char x, y;
-    for (;;) {
-        x = *pa++;
-        if ((unsigned char)(x - 'A') < 26)
-            x += 32;
-        y = *pb++;
-        if ((unsigned char)(y - 'A') < 26)
-            y += 32;
-        if (x != y)
-            return x > y ? 1 : -1;
-        if (!x)
-            return 0;
-    }
-}
-
-/* 1 if sx goes after sy */
-static unsigned char after(void)
-{
-    static unsigned char i, t, u;
-    t = sx->type;
-    u = sy->type;
-    if (t != u)
-        return !(t == 'U' || (t == 'D' && u == 'F'));
-    if (sortKey == S_SIZE) {
-        if (sx->size != sy->size)
-            return sx->size < sy->size;             /* the largest first */
-    } else if (sortKey == S_DATE) {
-        for (i = 0; i < 5; ++i)
-            if (sx->date[i] != sy->date[i])
-                return sx->date[i] < sy->date[i];   /* the newest first */
-    } else if (sortKey == S_TYPE) {
-        type_str(sx, ta);
-        type_str(sy, tb);
-        pa = (const unsigned char *)ta;
-        pb = (const unsigned char *)tb;
-        t = cmpLow();
-        if (t)
-            return t == 1;
-    }
-    pa = (const unsigned char *)sx->name;
-    pb = (const unsigned char *)sy->name;
-    return cmpLow() == 1;
+    type_str(sx, ta);
+    type_str(sy, tb);
+    return cmp_low(ta, tb);
 }
 
 /* window w's order: by name, or (the list) its sort */
 void sort_win(unsigned char w)
 {
     struct win *p = &wins[w];
-    unsigned char i, lo, hi, mid, s = RAMBANK;
-    unsigned char *o = p->order;
-    unsigned long c = cycles();                 /* (the time: the gates) */
+    unsigned char s = RAMBANK;
+    unsigned long c;
     sortKey = p->view == V_LIST ? p->sort : S_NAME;
+    if (sortK[w] == sortKey)
+        return;
+    sortK[w] = sortKey;
+    c = cycles();                               /* (the time: the gates) */
     RAMBANK = p->bank;
-    for (i = 0; i < p->n; ++i) {
-        sy = ENT(i);            /* entry i into order[0 .. i-1] (sorted), */
-        lo = 0;                 /* after the ones it does not go before */
-        hi = i;
-        while (lo < hi) {
-            mid = (lo + hi) >> 1;
-            sx = ENT(o[mid]);
-            if (after())
-                hi = mid;
-            else
-                lo = mid + 1;
-        }
-        memmove(o + lo + 1, o + lo, i - lo);
-        o[lo] = i;
-    }
+    sortO = p->order;
+    sortN = p->n;
+    sort_ins();
     RAMBANK = s;
     if (testing) {
         c = cycles() - c;
@@ -357,7 +306,7 @@ void boxPlain(void);
 unsigned char __fastcall__ dlg(const void *b);
 
 struct box1 {                   /* text, a line through r5, OK */
-    unsigned char pos;
+    unsigned char pos, w;           /* (V240: DB_WIDTH, its width: from the texts) */
     unsigned char t1, x1, y1; const char *s1;
     unsigned char t2, x2, y2, reg2;
     unsigned char usr; void (*fn)(void);
@@ -365,7 +314,7 @@ struct box1 {                   /* text, a line through r5, OK */
     unsigned char end;
 };
 static const struct box1 msgBox = {
-    DEF_DB_POS | 1,
+    DEF_DB_POS | DB_WIDTH | 1, 0,
     DBTXTSTR, TXT_LN_X, TXT_LN_1_Y, "Veranda shell",
     DBVARSTR, TXT_LN_X, TXT_LN_3_Y, 0x0C,
     DB_USR_ROUT, boxBand,
@@ -374,7 +323,7 @@ static const struct box1 msgBox = {
 };
 
 struct box3 {                   /* text, an input through r5, OK, CANCEL */
-    unsigned char pos;
+    unsigned char pos, w;           /* (V240: DB_WIDTH, its width: from the texts) */
     unsigned char t1, x1, y1; const char *s1;
     unsigned char t2, x2, y2, reg2, max2;
     unsigned char usr; void (*fn)(void);
@@ -383,7 +332,7 @@ struct box3 {                   /* text, an input through r5, OK, CANCEL */
     unsigned char end;
 };
 static struct box3 nameBox = {
-    DEF_DB_POS | 1,
+    DEF_DB_POS | DB_WIDTH | 1, 0,
     DBTXTSTR, TXT_LN_X, TXT_LN_1_Y, "New name:",
     DBGETSTRING, TXT_LN_X, TXT_LN_2_Y, 0x0C, 16,
     DB_USR_ROUT, boxPlain,
@@ -408,7 +357,7 @@ static const struct box4 deskBox = {
 };
 
 struct box5 {                   /* two lines through r5 and r6, YES, NO */
-    unsigned char pos;
+    unsigned char pos, w;           /* (V240: DB_WIDTH, its width: from the texts) */
     unsigned char t1, x1, y1, reg1;
     unsigned char t2, x2, y2, reg2;
     unsigned char usr; void (*fn)(void);
@@ -417,7 +366,7 @@ struct box5 {                   /* two lines through r5 and r6, YES, NO */
     unsigned char end;
 };
 static const struct box5 yesBox = {
-    DEF_DB_POS | 1,
+    DEF_DB_POS | DB_WIDTH | 1, 0,
     DBVARSTR, TXT_LN_X, TXT_LN_1_Y, 0x0C,
     DBVARSTR, TXT_LN_X, TXT_LN_2_Y, 0x0E,
     DB_USR_ROUT, boxPlain,
@@ -442,7 +391,7 @@ static void say(const char *m)
 /* About: its text on two lines (V132: "A desktop for the Commander
    X16." on one ran past the box's right edge) */
 struct box2 {                   /* three lines of text, OK */
-    unsigned char pos;
+    unsigned char pos, w;           /* (V240: DB_WIDTH, its width: from the texts) */
     unsigned char t1, x1, y1; const char *s1;
     unsigned char t2, x2, y2; const char *s2;
     unsigned char t3, x3, y3; const char *s3;
@@ -451,7 +400,7 @@ struct box2 {                   /* three lines of text, OK */
     unsigned char end;
 };
 static const struct box2 aboutBox = {
-    DEF_DB_POS | 1,
+    DEF_DB_POS | DB_WIDTH | 1, 0,
     DBTXTSTR, TXT_LN_X, TXT_LN_1_Y, "Veranda shell",
     DBTXTSTR, TXT_LN_X, TXT_LN_2_Y + 2, "A desktop for the",
     DBTXTSTR, TXT_LN_X, TXT_LN_3_Y + 2, "Commander X16.",

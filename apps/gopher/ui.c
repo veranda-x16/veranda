@@ -64,6 +64,7 @@ static unsigned char wasbusy;
 unsigned char rows = MROWS, rowh = MROWH;
 
 #define LINES() (doc_lines + (doc_full && doc_done ? 2 : 0))
+static unsigned char st_on;             /* (V274) a scroll's status bar: when scrolling pauses */
 
 /*---------------------------------------------------------------- drawing */
 
@@ -183,8 +184,7 @@ static void __fastcall__ scroll_to(long t)
         return;
     v_top = t;
     page();
-    where();
-    status2();
+    st_on = ser_frames | 1;             /* (V274: the status bar when scrolling pauses, ui_tick) */
 }
 
 /* the selection shown (scrolled to it) */
@@ -688,6 +688,11 @@ void ui_tick(void)
     signed char w;
     unsigned char r;
     char *p;
+    if (st_on && (unsigned char)(ser_frames - st_on) > 6) {
+        st_on = 0;
+        where();
+        status2();
+    }
     asm("sei");
     w = (signed char)mouseWheel;
     mouseWheel = 0;

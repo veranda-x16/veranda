@@ -41,7 +41,17 @@ import sys
 import wave
 
 FRAME_CYC = 8000000 / 59.94     # a frame's cycles at 8 MHz
-GAP_MAX = 1.03                  # (frames) the latest a tick may come after the one before
+# (frames) the latest a tick may come after the one before. (V293: 1.03
+# before. The tick runs in the interrupt after the ROM's handler, so it
+# comes late by whatever held the interrupt off when VSYNC came and by
+# the ROM handler's own I2C work for the keyboard and the mouse. The ROM
+# turns the interrupt off for each whole I2C byte: one RTC byte through
+# i2c_read_byte is 2,512 cycles, and the menu bar's clock reads 8 of them
+# a second (ClockRead). Gaps of 1.019 to 1.023 frames, clean or dirty
+# banks, depending on where the clock's read falls; once 1.035 (4,688
+# cycles late) in gate dirty. A missed tick is 2 frames; 1.06 still
+# catches anything holding the interrupt off for over 1 ms.)
+GAP_MAX = 1.06
 
 
 def lines(path):

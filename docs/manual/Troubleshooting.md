@@ -89,10 +89,14 @@ puts back the files the last update replaced, from
 `/VERANDA/.SYSTEM/OLD/<build>/`, and removes the files it added. Only the
 last update can be undone.
 
-If Veranda does not start any more after an update: put the card in a
-PC and copy the files from `/VERANDA/.SYSTEM/OLD/<build>/` back to their
-places (the file `UNDO.LST` in that folder lists where each one
-belongs), or copy a whole package's `VERANDA` folder over the card's.
+If Veranda does not start any more after an update: at the `READY.`
+prompt type `DOS"CD:/VERANDA"`, then `LOAD"RESCUE"` and `RUN`. RESCUE
+puts the old system files back from `/VERANDA/.SYSTEM/OLD/<build>/`
+(see [Veranda Update](Veranda-Update.md#if-veranda-does-not-start-after-an-update)).
+Or put the card in a PC and copy the files from
+`/VERANDA/.SYSTEM/OLD/<build>/` back to their places (the file
+`UNDO.LST` in that folder lists where each one belongs), or copy a whole
+package's `VERANDA` folder over the card's.
 
 ## How to report a bug
 

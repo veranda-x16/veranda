@@ -28,8 +28,14 @@
             /VERANDA/APPS current and in curDirName): the folder it shows,
             then ".." twice (/VERANDA, the card's top "/", no ".." there)
             and once more (still "/"); quit
-     soak   (by hand) MUSIC's first song, 20 s at most, then quit: the
-            tick's cycles with a real song
+     vzsm   (V233, gate composer) Veranda Composer's exports in /MUSIC:
+            ENG1.ZSM, ENG4.ZSM, ENG5.ZSM, ZSMS.ZSM, each 300 frames (into
+            its loop's second round) and stopped; quit
+     vwav   (V233, gate composer, real time) SMP.ZSM (a sampled kick, nothing
+            else) 5 s for the emulator's recording, stopped 5 s; quit
+     soak   (by hand, built with TESTFLAGS=-DMP_SOAK) MUSIC's first
+            song, 20 s at most, then quit: the tick's cycles with a real
+            song
    Every engine event is logged ("MP EV kind channel note frame", the frame
    in 4 hexadecimal digits: 1 a note,
    2 a drum, 3 a release (MIDI, the engine's ROM calls); 4 a key-on
@@ -140,7 +146,7 @@ void mp_test_start(void)
 {
     t_read("MP.TST");
     t_say2("MP SESSION ", t_session);
-    wav = !strcmp(t_session, "wav");
+    wav = !strcmp(t_session, "wav") || !strcmp(t_session, "vwav");
     tail = t_log_head;
     t0 = now();
 }
@@ -448,6 +454,7 @@ static void wavrun(void)
     }
 }
 
+#ifdef MP_SOAK                          /* (V233: by hand only, make test TESTFLAGS=-DMP_SOAK: the room went to vzsm) */
 /* soak: the folder MUSIC's first song, 20 s at most, then quit: the
    tick's cycles with a real song (by hand: the gate's songs are small) */
 static char soak_name[64];
@@ -476,6 +483,34 @@ static void soak(void)
         t_quit();
         return;
     }
+}
+
+#endif
+
+/* (V233) Veranda Composer's ZSM exports, by gate composer: vzsm the
+   first four 300 frames each, vwav (wav set) the last 5 s, then 5 s
+   stopped */
+static const char vz[] = "ENG1.ZSM\0ENG4.ZSM\0ENG5.ZSM\0ZSMS.ZSM\0SMP.ZSM";
+static void vzsm(void)
+{
+    if (!after(step ? 300 : 20))
+        return;
+    if (!step) {
+        t_enter("MUSIC");
+        t_toggle_next();                /* (off: each song as the script says) */
+    } else {
+        t_stop();
+        t_saynum("MP T STOP ", now());
+    }
+    if (step == 5) {
+        t_quit();
+        return;
+    }
+    if (step < 4 && !(wav && step)) {
+        play(vz + (wav ? 36 : step * 9));
+        t_saynum("MP T PLAY ", now());
+    }
+    next(wav && step ? 5 : step + 1);
 }
 
 /* dock: started by tests/midiplay_desk.c as the dock starts a program
@@ -524,9 +559,16 @@ void mp_test_tick(void)
         docrun();
         return;
     }
+#ifdef MP_SOAK
     if (!strcmp(t_session, "soak")) {
         tail = t_log_head;              /* (the events not logged) */
         soak();
+        return;
+    }
+#endif
+    if (t_session[0] == 'v') {
+        drain();
+        vzsm();
         return;
     }
     drain();

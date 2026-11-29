@@ -243,7 +243,8 @@ void oval_draw(void)
   thousands of short spans, in a patterned area, took seconds): the
   foreground at $00000, the back screen at $09600, 80 bytes a row (640 x
   480); then the pattern where the back screen has more ink than the
-  foreground, on both screens
+  foreground, on both screens (V273: fill.s's fill_pat, a card row at a
+  time; the cards' colours here)
  ---------------------------------------------------------------*/
 #define VERA_ADDR_L (*(volatile unsigned char *)0x9F20)
 #define VERA_ADDR_M (*(volatile unsigned char *)0x9F21)
@@ -263,6 +264,10 @@ void oval_draw(void)
 extern unsigned char fx_k, fx_j;
 extern unsigned int fy;
 void fill_scan(void);
+extern unsigned int fp_y;               /* (V273) fill.s's pattern pass: the 8 rows from fp_y */
+extern const unsigned char *fp_pat;
+extern unsigned char fp_any;
+void fill_pat(void);
 
 /* port 0 (stepping 1) at byte k of the area's row y; back: the back screen */
 static void __fastcall__ at(unsigned char back, unsigned int y, unsigned char k)
@@ -281,8 +286,8 @@ static void __fastcall__ at(unsigned char back, unsigned int y, unsigned char k)
 
 void __fastcall__ fill_at(unsigned int x, unsigned int y)
 {
-    unsigned int i, a, py;
-    unsigned char m, p, k, n, j, any;
+    unsigned int i, a;
+    unsigned char k, n, any;
     x -= CX;
     y -= CY;
     for (i = 0, a = 0x9600 + CY * 80 + CCARD; i <= AH; ++i, a += 80) {
@@ -299,36 +304,11 @@ void __fastcall__ fill_at(unsigned int x, unsigned int y)
     fx_j = x & 7;
     fy = y;
     fill_scan();
+    fp_pat = pats[pat];
     for (i = 0; i <= AH; i += 8) {
-        any = 0;
-        for (k = 0; k < MW; ++k)
-            cards[k] = 0;
-        for (j = 0; j < 8; ++j) {
-            py = i + j;
-            if (lo[py] > hi[py])
-                continue;
-            n = hi[py] - lo[py] + 1;
-            at(0, py, lo[py]);
-            for (k = 0; k < n; ++k)
-                band[k] = VERA_DATA0;
-            at(1, py, lo[py]);
-            for (k = 0; k < n; ++k)
-                band[80 + k] = VERA_DATA0;
-            p = pats[pat][(CY + py) & 7];
-            for (k = 0; k < n; ++k) {
-                m = band[k] ^ band[80 + k];
-                if (m) {
-                    band[k] |= m & p;
-                    cards[lo[py] + k] = any = 1;
-                }
-            }
-            at(0, py, lo[py]);
-            for (k = 0; k < n; ++k)
-                VERA_DATA0 = band[k];
-            at(1, py, lo[py]);
-            for (k = 0; k < n; ++k)
-                VERA_DATA0 = band[k];
-        }
+        fp_y = i;
+        fill_pat();
+        any = fp_any;
         for (k = 0; any && k < MW; ) {
             if (!cards[k]) {
                 ++k;

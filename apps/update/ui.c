@@ -30,7 +30,7 @@
 #define Y_BAR   (Y_ROW0 + ROWS * 16 + 8)
 #define Y_PTXT  (Y_BAR + 16)
 
-static char v[100];
+static char v[108];                     /* (V289: the progress line, 104 at most) */
 
 static void source_line(void)
 {
@@ -153,13 +153,18 @@ void ui_list_o(void)
    by 34 pixels, while a packet came overran the UART's FIFO now and then:
    a byte lost, the connection failed. So nothing wide is cleared then.) */
 static unsigned int barw;
-static char pname[40];
+static char pname[24];
 
 void __fastcall__ ui_progress_o(const char *name)
 {
-    unsigned long t = tfetch ? tfetch : 1;
-    unsigned int w = (unsigned int)((tdone > t ? t : tdone) * 604UL / t);
+    unsigned long t = tfetch ? tfetch : 1, d = tdone > t ? t : tdone;
+    unsigned int w;
     char *p;
+    if (t >= 0x10000UL) {               /* (V289: d * 604 past 32 bits from 7.1 MB) */
+        d >>= 8;
+        t >>= 8;
+    }
+    w = (unsigned int)(d * 604UL / t);
     if (name) {
         SetPattern(0);
         WRectangle(0, Y_BAR - 2, 639, Y_PTXT + 15);
@@ -168,6 +173,9 @@ void __fastcall__ ui_progress_o(const char *name)
         ui_rframe(16, Y_BAR, 623, Y_BAR + 11);
         barw = 0;
         strncpy(pname, name, sizeof pname - 1);
+        pname[sizeof pname - 1] = 0;    /* (V260: not left to the BSS) */
+        if (strlen(name) > sizeof pname - 1)
+            strcpy(pname + sizeof pname - 4, "..."); /* (V241: room for the speed) */
     }
     if (w > barw) {
         SetPattern(1);
@@ -178,17 +186,18 @@ void __fastcall__ ui_progress_o(const char *name)
     if (!name)
         return;
 #endif
-    strcpy(v, "Fetching ");
-    strcat(v, pname);
-    strcat(v, ": ");
+    strcpy(v, pname);                   /* name: done of all, file i of n, */
+    strcat(v, ": ");                    /* the speed and the time left (V241) */
     p = ui_size(v + strlen(v), tdone);
     strcpy(p, " of ");
     p = ui_size(p + 4, tfetch);
-    strcpy(p, " (file ");
+    strcpy(p, ", file ");
     p = ui_num(p + 7, ifetch);
     strcpy(p, " of ");
     p = ui_num(p + 4, nfetch);
-    strcpy(p, "); Esc stops  ");
+    strcpy(p, dl_spd);                  /* (job.c: ", 5.1 KB/s, 4 min left" or "") */
+    p += strlen(p);
+    strcpy(p, ". Esc stops     ");
     ui_text(16, Y_PTXT, v, 0);
 }
 
@@ -213,81 +222,10 @@ void ui_source_o(void)
         C.src = SRC_PC;
         ui_ask("The PC's address and port (192.168.1.20:8644):", C.pc, sizeof C.pc - 1);
     }
-    cfg_save();
-    checked = 0;
+    checked = cfg_save();
     nbuild[0] = 0;
     nnotes = 0;
     ui_all_o();
-    say("Saved in /VERANDA/.SYSTEM/UPDATE.CFG; Check asks it.");
-}
-
-/*---------------------------------------------------------------- the settings */
-/* (main.c's until V198; overlay 2's) UPDATE.CFG in /VERANDA/.SYSTEM. The public
-   repository (DECISIONS V139): the organisation's; a card that saved the
-   one before (sandlbn/veranda-x16, before the organisation) reads the new
-   one, and the next save writes it */
-#define DEF_REPO "veranda-x16/veranda"
-static const char oldRepo[] = "sandlbn/veranda-x16";
-static unsigned char cfh;
-
-void cfg_load_o(void)
-{
-    char *b = (char *)iobuf;
-    unsigned char n, k;
-    char *p, *e;
-    C.src = SRC_GITHUB;
-    strcpy(C.repo, DEF_REPO);
-    C.pc[0] = 0;
-    strcpy(C.gh, "github.com");
-    if (ChDir(K(VR_DATADIR)))
-        return;
-    cfh = FOpen(K("UPDATE.CFG"), 'r');
-    if (cfh < 2 || cfh > 9 || dosStatus >= 20)
-        return;
-    n = FRead(cfh, b, 200);
-    FClose(cfh);
-    b[n] = 0;
-    for (p = b; *p; p = e) {
-        for (e = p; *e && *e != '\n' && *e != '\r'; ++e)
-            ;
-        k = e - p;
-        if (*e)
-            *e++ = 0;
-        if (!memcmp(p, "source=", 7))
-            C.src = !strcmp(p + 7, "pc") ? SRC_PC : SRC_GITHUB;
-        else if (!memcmp(p, "repo=", 5) && k - 5 < sizeof C.repo && k > 5 && strcmp(p + 5, oldRepo))
-            strcpy(C.repo, p + 5);
-        else if (!memcmp(p, "pc=", 3) && k - 3 < sizeof C.pc)
-            strcpy(C.pc, p + 3);
-        else if (!memcmp(p, "github=", 7) && k - 7 < sizeof C.gh && k > 7)
-            strcpy(C.gh, p + 7);
-        else if (!memcmp(p, "channel=", 8))
-            C.test = !strcmp(p + 8, "test");
-    }
-}
-
-void cfg_save_o(void)
-{
-    char *b = (char *)iobuf;
-    strcpy(b, "source=");
-    strcat(b, C.src == SRC_PC ? "pc" : "github");
-    strcat(b, "\r\nrepo=");
-    strcat(b, C.repo);
-    strcat(b, "\r\npc=");
-    strcat(b, C.pc);
-    strcat(b, C.test ? "\r\nchannel=test\r\n" : "\r\nchannel=stable\r\n");
-    if (strcmp(C.gh, "github.com")) {
-        strcat(b, "github=");
-        strcat(b, C.gh);
-        strcat(b, "\r\n");
-    }
-    ChDir(K("/VERANDA"));
-    MkDir(K(".SYSTEM"));
-    if (ChDir(K(VR_DATADIR)))
-        return;
-    cfh = FOpen(K("UPDATE.CFG"), 'w');
-    if (cfh < 2 || cfh > 9 || dosStatus >= 20)
-        return;
-    FWrite(cfh, b, strlen(b));
-    FClose(cfh);
+    say(checked ? "Saved in /VERANDA/.SYSTEM/UPDATE.CFG; Check asks it." : "/VERANDA/.SYSTEM/UPDATE.CFG could not be written.");
+    checked = 0;
 }

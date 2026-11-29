@@ -42,7 +42,7 @@
 
 /* (hurl: overlay 1's, job.c: http_poll runs with it mapped) */
 unsigned int hstatus;
-unsigned long hgot, hlen;
+unsigned long hlen;
 unsigned char hredir, hchunked;
 signed char hnet;
 unsigned char __fastcall__ (*hsink)(const unsigned char *b, unsigned int n);
@@ -157,7 +157,7 @@ static void open_(void)
     hln = 0;
     firstline = 1;
     loc = hasloc = hclose = reused = 0;
-    tlast = ser_frames;
+    tlast = ser_now();          /* (V286: ser_frames read whole, as vrnet does since V213) */
     if (!net_on || net_state() == NET_FAULT)
         net_restart();
     if (!net_on)
@@ -185,7 +185,6 @@ static void go(void)
 void http_get(void)
 {
     hredir = 0;
-    hgot = 0;
     hnet = 0;
     hh = 0;
     if (!parse()) {
@@ -325,7 +324,6 @@ static unsigned char __fastcall__ give(const unsigned char *b, unsigned int n)
 {
     if (!n)
         return 1;
-    hgot += n;
     if (!hsink(b, n)) {
         fin(H_ELOCAL);
         return 0;
@@ -488,9 +486,9 @@ unsigned char http_poll(void)
                 hs = HS_SEND;
                 pi = 0;
                 pp = "";
-                tlast = ser_frames;
+                tlast = ser_now();
             }
-        } else if (ser_frames - tlast > T_IDLE)
+        } else if (ser_now() - tlast > T_IDLE)
             fin(H_EMODEM);
         return H_RUN;
     }
@@ -509,17 +507,17 @@ unsigned char http_poll(void)
     if (hs == HS_SEND)
         push();
     if (d == NET_OPENING || d == NET_DIAL) {
-        tlast = ser_frames;
+        tlast = ser_now();
         return H_RUN;
     }
     if (hs == HS_SEND) {
-        if (ser_frames - tlast > T_IDLE)
+        if (ser_now() - tlast > T_IDLE)
             fin(H_ETIMEOUT);
         return H_RUN;
     }
     n = net_read(sk, rb, sizeof rb);
     if (n > 0) {
-        tlast = ser_frames;
+        tlast = ser_now();
         feed(n);
     } else if (n == NET_ECLOSED) {
         if (hs == HS_BODY && hlen == 0xFFFFFFFFUL)
@@ -529,7 +527,7 @@ unsigned char http_poll(void)
     } else if (n < 0) {
         hnet = n;
         fin(H_EDROP);
-    } else if (ser_frames - tlast > T_IDLE)
+    } else if (ser_now() - tlast > T_IDLE)
         fin(H_ETIMEOUT);
     return H_RUN;
 }

@@ -504,8 +504,13 @@ def screen(args):
         check_window(vram, font, vt.rows, (vt.x, vt.y), 'the end')
     elif stop == 'menu':        # file's sub menu: x 0-~130, y 14-85 (rows 0-7 of the window)
         check_window(vram, font, vt.rows, (vt.x, vt.y), 'the menu open', (0, 0, 17, 8))
-    elif stop == 'dlg':         # the default box 224-415, 192-287, and its shadow
-        check_window(vram, font, vt.rows, (vt.x, vt.y), 'the box open', (28, 21, 52, 33))
+    elif stop == 'dlg':         # the session's box at the default place and its shadow (V240: as
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import boxes            # wide as its texts: tests/boxes.py's model of the kernel's)
+        B = boxes.layout(boxes.Font(), [(16, 16, b'Session: a letter and Return'),
+                                        (16, 32, b'D hang up  X download  C capture  Q quit')], ((17, 72),), None)
+        check_window(vram, font, vt.rows, (vt.x, vt.y), 'the box open',
+                     (B.left // 8, B.top // 8 - TROW, (B.right + 8) // 8, (B.bot + 8) // 8 - TROW))
     on = video & 0x70 == 0x70
     shown, own = card_colours(vram, on)
     want = {(c, r + TROW): vt.rows[r][c][1] & A_COL for r in range(ROWS) for c in range(COLS)}

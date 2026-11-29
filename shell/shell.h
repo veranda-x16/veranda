@@ -101,6 +101,7 @@ struct win {
     char find[FINDLEN + 1];             /* the search: names holding it */
     char path[PATHMAX + 1];
     unsigned char order[MAXE];
+    unsigned char pad[256 - 225];       /* (V270: 256 bytes, so wins[w] is a shift, not a multiply) */
 };
 #define HISTAT  (MAXE * 64)             /* the history in the window's bank: */
 #define HISTN   8                       /* 8 paths of 64 bytes */
@@ -157,6 +158,7 @@ void ent_put(unsigned char w, unsigned char i);     /* entry i = E */
 const unsigned char *icon_get(unsigned char w, unsigned char n, unsigned char docs);
 void icon_put(unsigned char w, unsigned char n, const unsigned char *icon, const unsigned char *docs);
 void sort_win(unsigned char w);
+extern unsigned char sortK[NWIN];          /* the key each window's order has ($FF: none; V270) */
 void type_str(const struct ent *e, char *out);      /* the list's type column */
 void shown(const struct ent *e, char *out);         /* a GEOS file's name without ".cvt" */
 unsigned char shell_is_cvt(const char *n);

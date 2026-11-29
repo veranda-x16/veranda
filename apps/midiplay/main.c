@@ -29,6 +29,7 @@ char sb[80];
 #define ENT_BANKS  2
 static unsigned char ent_bank;
 unsigned char n_ent, top, sel, n_songs;
+unsigned int vis_x;                     /* (now.c's question, set by ui.c: main RAM, V266) */
 static unsigned char ent[3 + 64];       /* DirNext's entry */
 char cur[64];
 static unsigned char order[ENT_MAX];    /* the entries sorted: their slots */

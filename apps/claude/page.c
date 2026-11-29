@@ -150,6 +150,7 @@ static void parse(void)
                 C.model = i;
     } else if (is("host")) {
         strncpy(ahost, v, HOSTMAX - 1);
+        ahost[HOSTMAX - 1] = 0;         /* (V260: not left to the BSS) */
     } else if (is("port")) {
         if ((p = num(v)) != 0)
             aport = p;

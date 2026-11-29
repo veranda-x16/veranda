@@ -30,7 +30,7 @@
 #pragma rodata-name ("OVL4RO")
 #pragma data-name ("OVL4DATA")
 #pragma bss-name ("OVL4BSS")
-#include "notes.h"
+#include "../musickit/notes.h"
                       /* (after the pragmas: its tables in the overlay) */
 
 /*---------------------------------------------------------------

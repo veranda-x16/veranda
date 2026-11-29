@@ -12,6 +12,29 @@
 #pragma rodata-name ("OVL2RO")
 #pragma bss-name ("OVL2BSS")
 
+/* (V274) a scroll by mv_d rows (ui.c's scroll_to): the rows that stay
+   moved, their pixels by ScrollRect (cards 1-77: card 0 has none) and in
+   gemtext with the theme their colour map's rows (rows.s); mv_a .. mv_b
+   - 1 the rows to draw (all of them for a page or more) */
+void __fastcall__ cmap_move(signed char k);
+
+void u_move(void)
+{
+    unsigned char n;
+    mv_a = 0;
+    mv_b = rows;
+    if (mv_d >= (int)rows || mv_d <= -(int)rows)
+        return;
+    n = mv_d < 0 ? -mv_d : mv_d;
+    ScrollRect(1, SBX - 1, BODYY, BODYY + rows * rowh - 1, -mv_d * rowh, 0);
+    if (hl && doc_mode == M_GEM)
+        cmap_move(mv_d << 1);
+    if (mv_d > 0)
+        mv_a = rows - n;
+    else
+        mv_b = n;
+}
+
 /* the status bar's right: the modem, or the rows shown */
 void u_lines(void)
 {

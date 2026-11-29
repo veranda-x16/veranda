@@ -17,6 +17,20 @@ extern unsigned char vr_ferr;
    result. */
 unsigned char __fastcall__ vr_dlgbox(const void *box);
 
+/* (DECISIONS V240) the width of the next box that vr_alert (vralert.h)
+   or sysui's ui_message, ui_confirm, ui_ask opens, in cards: 0 (as at
+   the start) the box measures its texts and is as wide as they need,
+   from its usual width up to 70 cards, then wraps them and grows down;
+   another value: that width (in its limits), the texts wrapped to it and
+   the box as tall as they need. Only when they need more than the
+   tallest box does the last line end with "...". The box sets it back
+   to 0, so set it just before the call:
+       vr_box_width = 40;
+       vr_alert(VA_OK, "Copied", text);
+   A table of one's own for DoDlgBox: DEF_DB_POS | DB_WIDTH and the
+   width's byte (veranda.h). */
+extern unsigned char vr_box_width;
+
 /* a routine for the kernel to call (a vector, a dialog box's
    DB_USR_ROUT) that may be in a banked overlay: the address of a
    trampoline (slot 0-3) that maps the RAM bank mapped now, calls f and

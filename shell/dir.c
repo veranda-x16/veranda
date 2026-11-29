@@ -83,7 +83,7 @@ static void header(const char *t)
 static unsigned char line(char *t)
 {
     char *q = strchr(t, '"'), *n;
-    unsigned char l, i;
+    unsigned char l, i, s;
     if (!q) {
         freeSpace(de[1] | de[2] << 8, t);
         return 0;
@@ -122,7 +122,13 @@ static unsigned char line(char *t)
     if (q[0] && q[1] && q[2] == ' ') {
         q += 3;
         for (i = 0; i < 8 && q[i] > ' '; ++i)
-            E.size = E.size << 4 | hex(q[i]);
+            ;
+        for (l = 0; i; ++l) {           /* (V270: a byte at a time from the last digit, no long shifts) */
+            s = hex(q[--i]);
+            if (i)
+                s |= hex(q[--i]) << 4;
+            ((unsigned char *)&E.size)[l] = s;
+        }
     } else
         E.size = (unsigned long)(de[1] | de[2] << 8) << (t[0] == 'M' ? 20 : 10);
     if (E.type == 'D')
@@ -189,6 +195,7 @@ void dir_read(unsigned char w)
     p->nfiles = 0;
     p->used = 0;
     p->sel = 0xFF;
+    sortK[w] = 0xFF;                    /* (V270: new entries, sorted again) */
     if (ChDir(p->path) == 0) {
         if (p->path[1]) {
             memset(&E, 0, sizeof E);

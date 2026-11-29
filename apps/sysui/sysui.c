@@ -1,6 +1,7 @@
 /* sysui: the window, its toolbar, lines and buttons of the body, the
    boxes, numbers as text (sysui.h; DECISIONS V119). MIT licence (see
-   LICENSE). */
+   LICENSE). SYSUI_LEAN leaves out the window, the hot spots, the toolbar
+   and the numbers other than ui_num, for a program short of main RAM. */
 #include <veranda.h>
 #include <vr.h>
 #include <vrwin.h>
@@ -8,6 +9,7 @@
 #include <string.h>
 #include "sysui.h"
 
+#ifndef SYSUI_LEAN
 static const struct vrwin win = { 0, 2, 80, 58, 2, 2, 0 };
 
 void __fastcall__ ui_window(const char *title)
@@ -25,6 +27,7 @@ void __fastcall__ ui_status(const char *left, const char *right)
     RAMBANK = k;
 }
 
+#endif
 /*---------------------------------------------------------------- text */
 unsigned int __fastcall__ ui_width(const char *s, unsigned char bold)
 {
@@ -49,6 +52,7 @@ unsigned int __fastcall__ ui_text(unsigned int x, unsigned int y, const char *s,
     return w;
 }
 
+#ifndef SYSUI_LEAN
 #define NHOT 24
 static unsigned int hl[NHOT], ht[NHOT], hr[NHOT], hb[NHOT];
 static unsigned char hid[NHOT], nhot;
@@ -90,6 +94,7 @@ unsigned char __fastcall__ ui_hot(unsigned int x, unsigned int y)
 }
 
 /* a rounded frame (the shell's look, radius 3) */
+#endif
 void __fastcall__ ui_rframe(unsigned int l, unsigned int t, unsigned int r, unsigned int b)
 {
     WHorizontalLine(0xFF, l + 2, r - 2, t);
@@ -102,6 +107,7 @@ void __fastcall__ ui_rframe(unsigned int l, unsigned int t, unsigned int r, unsi
     WHorizontalLine(0xFF, r - 1, r - 1, b - 1);
 }
 
+#ifndef SYSUI_LEAN
 unsigned int __fastcall__ ui_button(unsigned int x, unsigned int y, const char *t, unsigned char id)
 {
     unsigned int w = ui_width(t, 1) + 20, r = x + w - 1;
@@ -142,6 +148,7 @@ unsigned char __fastcall__ ui_tool_at(const struct btn *b, unsigned char n, unsi
     return 0xFF;
 }
 
+#endif
 /*---------------------------------------------------------------- the menus */
 void __fastcall__ ui_menus(const char *const *names, unsigned char n, unsigned int **lefts,
                            unsigned int **rights, const char *const *longest, unsigned int *barright,
@@ -161,23 +168,26 @@ void __fastcall__ ui_menus(const char *const *names, unsigned char n, unsigned i
 }
 
 /*---------------------------------------------------------------- boxes */
+/* (V240) the kernel's box at the default position fits its texts (bank
+   C: as wide as they need up to 70 cards, wrapped, taller); its width
+   in cards from vr_box_width (vr.h; 0: from the texts) */
 struct msgdlg {
-    unsigned char pos;
+    unsigned char pos, w;
     unsigned char t1, x1, y1, reg1;
     unsigned char t2, x2, y2, reg2;
     unsigned char ok, okx, oky;
     unsigned char b2, b2x, b2y;
     unsigned char end;
 };
-static const struct msgdlg msgbox = {
-    DEF_DB_POS | 1,
+static struct msgdlg msgbox = {
+    DEF_DB_POS | DB_WIDTH | 1, 0,
     DBVARSTR, TXT_LN_X, TXT_LN_2_Y, 0x0C,
     DBVARSTR, TXT_LN_X, TXT_LN_3_Y, 0x0E,
     OK, DBI_X_0, DBI_Y_2,
     0
 };
-static const struct msgdlg okbox = {
-    DEF_DB_POS | 1,
+static struct msgdlg okbox = {
+    DEF_DB_POS | DB_WIDTH | 1, 0,
     DBVARSTR, TXT_LN_X, TXT_LN_2_Y, 0x0C,
     DBVARSTR, TXT_LN_X, TXT_LN_3_Y, 0x0E,
     OK, DBI_X_0, DBI_Y_2,
@@ -185,7 +195,7 @@ static const struct msgdlg okbox = {
     0
 };
 struct askdlg {
-    unsigned char pos;
+    unsigned char pos, w;
     unsigned char t1, x1, y1, reg1;
     unsigned char t2, x2, y2, reg2, max;
     unsigned char ok, okx, oky;
@@ -193,7 +203,7 @@ struct askdlg {
     unsigned char end;
 };
 static struct askdlg askbox = {
-    DEF_DB_POS | 1,
+    DEF_DB_POS | DB_WIDTH | 1, 0,
     DBVARSTR, TXT_LN_X, TXT_LN_2_Y, 0x0E,
     DBGETSTRING, TXT_LN_X, TXT_LN_3_Y, 0x0C, 16,
     OK, DBI_X_0, DBI_Y_2,
@@ -201,15 +211,21 @@ static struct askdlg askbox = {
     0
 };
 
-static char ma[56], mb[56];
+static char mb[100];
 
-/* (a box's font: characters 32-126) */
-static void __fastcall__ cp(char *d, const char *s)
+/* a text for the kernel, which reads it below $A000: one in a RAM bank
+   (an overlay's) copied to d (100 bytes; longer: its first 96 and
+   "...") */
+static const char *__fastcall__ cp(char *d, const char *s)
 {
-    unsigned char n = 0, c;
-    while (n < 55 && (c = s[n]) != 0)
-        d[n++] = c >= 32 && c < 127 ? c : '?';
-    d[n] = 0;
+    unsigned char n = 0;
+    if ((unsigned int)s < 0xA000)
+        return s;
+    while (n < 96 && (d[n] = s[n]) != 0)
+        ++n;
+    if (n == 96)
+        strcpy(d + n, "...");
+    return d;
 }
 
 #ifdef SYSUI_TEST
@@ -217,31 +233,31 @@ unsigned char ui_box_open;              /* the test's player waits for it */
 unsigned char ui_boxes;
 char ui_tl[140];                       /* (the test's log line; About's too) */
 #define tl ui_tl
-static void logbox(void)
+static void __fastcall__ logbox(const char *a)
 {
     ui_box_open = 1;
     ++ui_boxes;
     strcpy(tl, "BOX ");
-    strcat(tl, ma);
+    strncat(tl, a, 67);
     strcat(tl, "|");
-    strcat(tl, mb);
+    strncat(tl, (const char *)r6, 67);
     LogText(tl);
 }
-#define LOGBOX() logbox()
+#define LOGBOX(a) logbox(a)
 #define BOXED() (ui_box_open = 0)
 #else
-#define LOGBOX()
+#define LOGBOX(a)
 #define BOXED()
 #endif
 
-static unsigned char __fastcall__ box(const void *t, const char *a, const char *b)
+static unsigned char __fastcall__ box(struct msgdlg *t, const char *a, const char *b)
 {
     unsigned char r;
-    cp(ma, a);
-    cp(mb, b);
-    r5 = (unsigned int)ma;
-    r6 = (unsigned int)mb;
-    LOGBOX();
+    t->w = vr_box_width;
+    vr_box_width = 0;
+    r5 = (unsigned int)cp(tbuf, a);
+    r6 = (unsigned int)cp(mb, b);
+    LOGBOX((const char *)r5);
     r = DoDlgBox((void *)t);
     BOXED();
     return r;
@@ -261,11 +277,11 @@ unsigned char __fastcall__ ui_ask(const char *prompt, char *buf, unsigned char m
 {
     unsigned char r;
     askbox.max = max;
-    cp(mb, prompt);
-    ma[0] = 0;
-    r6 = (unsigned int)mb;
+    askbox.w = vr_box_width;
+    vr_box_width = 0;
+    r6 = (unsigned int)cp(mb, prompt);
+    LOGBOX("");
     r5 = (unsigned int)buf;
-    LOGBOX();
     r = DoDlgBox((void *)&askbox);
     BOXED();
     return r == OK || r == DBGETSTRING;
@@ -286,6 +302,7 @@ char *__fastcall__ ui_num(char *p, unsigned long v)
     return p;
 }
 
+#ifndef SYSUI_LEAN
 /* v / 2^sh with one decimal */
 static char *__fastcall__ tenths(char *p, unsigned long v, unsigned char sh, const char *unit)
 {
@@ -360,3 +377,4 @@ unsigned long __fastcall__ le32(const unsigned char *p)
 {
     return le16(p) | (unsigned long)le16(p + 2) << 16;
 }
+#endif

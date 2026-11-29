@@ -49,6 +49,17 @@ Start:
 	lda #13
 	jsr k_kbdbuf_put
 .endif
+.ifdef BLANK
+	; (gate hooks, V263) the blanking a second away, the BRK once VERA's
+	; output is off
+	LoadW blankDelay, 1
+@bl:	stz VERA_CTRL
+	lda VERA_DC_VIDEO
+	and #%00000011
+	bne @bl
+	LoadW r0, MsgBlank
+	jsr LogText
+.endif
 .if KIND = 1
 Crash:	brk
 	.byte 0
@@ -89,6 +100,7 @@ Crash:	jmp $7000
 .segment "RODATA"
 Msg:	.byte 10, "CRASH ", '0' + KIND, " START", 0
 MsgBad:	.byte 10, "CRASH DID NOT", 0
+MsgBlank: .byte 10, "CRASH BLANKED", 0
 FName:	.byte "CRASH.TXT", 0
 FText:	.byte "written before the crash", 10
 FTextEnd:

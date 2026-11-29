@@ -297,11 +297,15 @@ static void palette_out(void)
 }
 
 /*---------------------------------------------------------------
-  undo: the box about to change, kept; Undo exchanges it
+  undo: the box about to change, kept; Undo exchanges it. (V271) A
+  freehand stroke (the pencil, the eraser, the brush, the spray) keeps
+  whole rows as it reaches them, not the picture at its press: usaved
+  marks them, ut .. ub their span, Undo exchanges only those
  ---------------------------------------------------------------*/
 void keep_box(int l, int t, int r, int b)
 {
     unsigned char y;
+    ulazy = 0;
     if (l < 0) l = 0;
     if (t < 0) t = 0;
     if (r > PW - 1) r = PW - 1;
@@ -324,6 +328,32 @@ static void keep_all(void)
     keep_box(0, 0, PW - 1, PH - 1);
 }
 
+/* (V271) a stroke's press: nothing kept yet (Undo: the whole picture's
+   box, the rows kept exchanged) */
+static void keep_lazy(void)
+{
+    memset(usaved, 0, sizeof usaved);
+    ulazy = 1;
+    ul = ut = 0;
+    ur = PW - 1;
+    ub = PH - 1;
+}
+
+/* (V271) a stroke's rows a .. b (either way) about to change, as the tool
+   reaches (the eraser 7 rows below its sample, the brush 2 around it, the
+   spray 8): those not kept yet to undo's copy, whole */
+static void keep_seg(int a, int b)
+{
+    int t;
+    if (a > b) {
+        t = a;
+        a = b;
+        b = t;
+    }
+    t = tool == T_BRUSH ? 2 : tool == T_SPRAY ? 8 : 0;
+    urow_keep(a - t, b + (tool == T_ERASER ? 7 : t));
+}
+
 static void menus_off(void);
 
 static void m_undo(void)
@@ -336,7 +366,7 @@ static void m_undo(void)
     pa_n = ur - ul + 1;
     for (y = ut; ; ++y) {
         pa_y = y;
-        urow_swap();
+        urow_undo();
         if (y == ub)
             break;
     }
@@ -1127,16 +1157,6 @@ static void change_show(void)
     }
 }
 
-/* the eraser from the last sample to (x, y) in steps of 4 */
-static void erase_to(int x, int y)
-{
-    int dx = x - lx, dy = y - ly;
-    int n = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
-    int i, s = n / 4;
-    for (i = 1; i <= s; ++i)
-        OV5(d_erase(lx + (long)dx * i / s, ly + (long)dy * i / s));
-    OV5(d_erase(x, y));
-}
 
 /*---------------------------------------------------------------
   (V171) the text tool: the kernel's GetString types into the 1 bpp
@@ -1326,16 +1346,23 @@ static void start(int x, int y)
     change_begin();
     switch (tool) {
     case T_PENCIL:
-        keep_all();
-        SAMPLE(x, y);
-        OV5(d_line(x, y, x, y));
-        change_show();
-        break;
     case T_ERASER:
-        keep_all();
+    case T_BRUSH:
+    case T_SPRAY:
+        CLOCK0();
+        keep_lazy();
+        keep_seg(y, y);
         SAMPLE(x, y);
-        OV5(d_erase(x, y));
+        if (tool == T_PENCIL)
+            OV5(d_line(x, y, x, y));
+        else if (tool == T_ERASER)
+            OV5(d_erase(x, y));
+        else if (tool == T_BRUSH)
+            OV4(t4_brush(x, y, x, y));
+        else
+            OV4(t4_spray(x, y));
         change_show();
+        CLOCK("press");
         break;
     case T_FILL:
         keep_all();
@@ -1359,18 +1386,6 @@ static void start(int x, int y)
         set_cola(pget(x, y));
         LogText("CPAINT PICKED");
         return;
-    case T_BRUSH:
-        keep_all();
-        SAMPLE(x, y);
-        OV4(t4_brush(x, y, x, y));
-        change_show();
-        break;
-    case T_SPRAY:
-        keep_all();
-        SAMPLE(x, y);
-        OV4(t4_spray(x, y));
-        change_show();
-        break;
     case T_TEXT:
         text_start(x, y);
         return;
@@ -1483,6 +1498,7 @@ static void poll(void)
     }
     if (tool == T_SPRAY) {              /* (while the button is down, moved or not) */
         change_begin();
+        keep_seg(y, y);
         SAMPLE(x, y);
         OV4(t4_spray(x, y));
         change_show();
@@ -1492,6 +1508,8 @@ static void poll(void)
     }
     if (x == lx && y == ly)
         return;
+    if (tool == T_PENCIL || tool == T_ERASER || tool == T_BRUSH)
+        keep_seg(ly, y);
     switch (tool) {
     case T_PENCIL:
         change_begin();
@@ -1504,7 +1522,7 @@ static void poll(void)
     case T_ERASER:
         change_begin();
         SAMPLE(x, y);
-        erase_to(x, y);
+        OV5(d_erase_to(lx, ly, x, y));
         change_show();
         break;
     case T_BRUSH:

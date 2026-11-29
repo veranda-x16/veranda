@@ -283,9 +283,8 @@ removes stores to its stack pointer.)
 
 **An alert with the program's icon** (`vralert.h`, Veranda Look 3
 "Sunroom"): `vr_alert(kind, headline, explanation)` shows the program's
-icon at the left, the headline in bold (two lines at most), a plain
-explanation under it (two lines, wrapped at spaces) and the buttons at
-the bottom right: `VA_OK`, `VA_YESNO` (No, Yes), `VA_YNC` (No at the
+icon at the left, the headline in bold, a plain explanation under it
+(both wrapped at spaces) and the buttons at the bottom right: `VA_OK`, `VA_YESNO` (No, Yes), `VA_YNC` (No at the
 left, Cancel, Yes) or `VA_OKCANCEL`. The default button (OK, Yes) has a
 double frame; Return chooses it, Esc cancels. It returns `OK`, `YES`,
 `NO` or `CANCEL`. The icon is a 32 x 32 one-bit picture made from your
@@ -308,6 +307,31 @@ if (vr_alert(VA_YNC, "Save the changes to \"Letter\"?",
 
 Write the headline as the question or the fact, and the explanation as
 what it means or what to do, rather than one sentence split in two.
+
+**Boxes fit their texts.** A box at the default position (`DEF_DB_POS`)
+whose items are texts (`DBTXTSTR`, `DBVARSTR`), a text input, icons and
+the system buttons is as wide as its longest line needs (from GEOS's 24
+cards up to 70), its texts are wrapped at their spaces to that width and
+it grows down for the extra lines; the buttons stay at the bottom, those
+at the right move with its right edge. `vr_alert` does the same from its
+38 cards. Only when a text needs more lines than the tallest box has
+does its last line end with "...". To choose the width yourself, set
+`vr_box_width` (`vr.h`, in cards) just before `vr_alert`, `ui_message`,
+`ui_confirm` or `ui_ask`; the texts are then wrapped to it and the box
+grows down; it goes back to 0 (from the texts) after the box. A table of
+your own takes `DEF_DB_POS | DB_WIDTH` and the width's byte (0: from the
+texts) before its items; such a table may also have a `DB_USR_ROUT`,
+which is then called with the box in `r0` (top), `r1` (bottom), `r2`
+(left), `r3` (right), so it draws where the box is. A table at its own
+position (`SET_DB_POS`) keeps its size. The texts must be below `$A000`.
+
+```c
+vr_box_width = 40;                              /* this box: 40 cards */
+ui_message("Copied", "The file is in the folder you chose.");
+```
+
+`TextWrap(text, x, y, right, lines)` draws a text the same way anywhere
+(or only counts its lines, with `y` 0), in the current font and style.
 
 ## 6. Files
 
@@ -515,14 +539,17 @@ A larger program can be split into **overlays**:
   `app.hdr`, each overlay is kept at `$A000` of a RAM bank of its own and
   runs there: nothing is copied. Link the program with
   `cfg/app-c-ovl.cfg` (each overlay n from the segments OVERLAYn,
-  OVLnRO, OVLnDATA and OVLnBSS, at most 8191 bytes; cl65 writes it to
+  OVLnRO, OVLnDATA and OVLnBSS, at most 8192 bytes; cl65 writes it to
   `<output>.n`), ask for the bank with `LoadOverlay(n, 0)` (the bank in
   `r1L`) and map it with a store to address `$00`; then call its
   functions as any others. Three rules: the kernel maps its own banks at
   `$A000` during a call, so a pointer handed to the kernel (a string for
   `LogText`, a dialog box) must be below `$A000`; resident code that maps
   another bank (a heap) puts the caller's bank back; an overlay's BSS is
-  not cleared. The configuration also puts cc65's zero page at `$50`,
+  0 when the program starts (the loader clears the rest of each
+  overlay's bank), as cc65 clears main RAM's, but only then:
+  `LoadOverlay` again and a return from Alt+Tab leave it as the program
+  left it. The configuration also puts cc65's zero page at `$50`,
   which leaves `$A9-$D3` to the X16 ROM's maths library (ROM bank 4), so
   a program may call it: map ROM bank 4 at `$01` with the interrupt off
   (that bank has no interrupt vectors), call its jump table at `$FE00`,

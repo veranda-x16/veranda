@@ -48,6 +48,8 @@ static unsigned long tbytes;
 
 #define F_BTN 0x100
 #define F_KEY 0x8000
+/* (V240) a kernel box's buttons move as it fits its texts: its OK or YES is
+   pressed with Return, its CANCEL or NO with Esc */
 #define F_END 0x2000
 #define F_WAIT 0x1000
 
@@ -550,7 +552,7 @@ static void test_tick(void)
             S(40, (unsigned int)&test_box, 0, F_WAIT);  /* the box is open */
             if (tstop == 'd')
                 S(30, 0, 0, F_END);
-            C(30, 256, 272);            /* YES */
+            S(30, 13, 0, F_KEY);       /* YES (V240: Return: the box's buttons move as it fits its texts) */
             C(200, 256, 272);           /* (again: nothing there now: V40) */
             C(260, 100, 300);           /* (and in the window) */
             go();

@@ -68,7 +68,7 @@ static unsigned char upped = 0;                 /* VRAM holds its tiles */
 static unsigned char v3;                        /* it is of version 3: the colour chrome (V102) */
 static unsigned char isPlain = 0;               /* (V133) the one shown is the plain desktop */
 static unsigned char fell;                      /* (V162) the plain desktop for a picture not read */
-typedef char winSize[sizeof (struct win) == 225 ? 1 : -1];     /* (gui.s's WINSZ) */
+typedef char winSize[sizeof (struct win) == 256 ? 1 : -1];     /* (gui.s's WINSZ) */
 static unsigned int tileLen;                    /* its tiles' bytes */
 unsigned char wRows[2];                         /* its palette rows: the first, how many (look3.c */
 #define row0 wRows[0]                           /* reads them from this bank: V153) */

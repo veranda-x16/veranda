@@ -353,6 +353,19 @@ def subjects():
         ic.d(E(12.5 + 5.3 * math.cos(math.radians(a)), 14.5 - 5.3 * math.sin(math.radians(a)), 1.6, 1.6), 'white')
     ic.s(U(E(23.5, 26.5, 4.6, 3.5), R(25.8, 9, 2.4, 17), P((25.8, 9), (31.5, 13), (31.5, 18), (25.8, 14))), 'green', shade='round')
 
+    # (V218) Veranda Composer: a piano roll: a sheet with its keys at the
+    # left, the bars' lines, three notes in their tracks' colours
+    ic = new('Veranda Composer', 'VerandaComp', 'app:composer')
+    ic.s(RR(2, 4, 28, 24, 2), 'paper')
+    ic.s(R(3, 5, 7, 22), 'white', shade='flat')
+    for y in (7, 11, 15, 19, 23):
+        ic.d(R(3, y, 5, 2), 'dark')
+    for x in (16, 23):
+        ic.d(R(x, 5, 1, 22), 'pale')
+    ic.s(R(11, 7, 9, 3), 'orange', shade='round')
+    ic.s(R(17, 14, 11, 3), 'blue', shade='round')
+    ic.s(R(12, 21, 7, 3), 'green', shade='round')
+
     ic = new('Document', '*Document', 'lib')
     ic.s(P((6, 2), (19, 2), (26, 9), (26, 30), (6, 30)), 'paper')
     ic.s(P((19, 2), (19, 9), (26, 9)), 'metal')
@@ -647,7 +660,7 @@ def subjects():
 
     # (V207) the documents of the players, plain files the shell knows by
     # their extension (prg.c's ic3_ext): music and sound (.MID .MIDI .ZSM
-    # .ZCM .WAV .MOD .SID: a page with two notes) and video (.SPV: a page
+    # .ZCM .WAV .MOD .SID, and V227 Veranda Composer's .VCS: a page with two notes) and video (.SPV: a page
     # with a film frame and a play mark)
     ic = new('Music document', '*Music', 'lib')
     ic.s(P((5, 2), (18, 2), (25, 9), (25, 30), (5, 30)), 'paper')
@@ -977,6 +990,17 @@ def small_subjects():
     ic.d(pix(['..#..', '#...#', '.....', '#...#'], 4, 4), 'white')
     ic.d(R(6, 9, 1, 1), 'pale')
     ic.s(U(E(11.6, 13.4, 2.3, 1.7), R(12.7, 4.5, 1.3, 8.8), P((12.7, 4.5), (15.6, 6.3), (15.6, 8.6), (12.7, 6.8))), 'green', shade='flat')
+    # (V259) Veranda Composer: its piano roll small: the keys at the left,
+    # three notes in their tracks' colours
+    ic = new('Veranda Composer', 'VerandaComp')
+    ic.s(RR(1, 2, 14, 12, 1), 'paper')
+    ic.s(R(2, 3, 4, 10), 'white', outline=False, shade='flat')
+    for y in (4, 7, 10):
+        ic.d(R(2, y, 2, 1), 'dark')
+    ic.d(R(6, 3, 1, 10), 'K')
+    ic.d(R(8, 4, 4, 2), 'orange')
+    ic.d(R(10, 7, 4, 2), 'blue')
+    ic.d(R(8, 10, 4, 2), 'green')
     ic = new('VIDKIT Player', 'VIDKITPlay')
     clap = rot(R(1, 3, 14, 3), 1, 6, 14)
     ic.s(clap, 'paper', shade='flat')

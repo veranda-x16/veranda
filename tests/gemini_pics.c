@@ -50,6 +50,9 @@ extern unsigned char t_pics_done, t_pics_prog;  /* (main.c's: gemini_play.c read
 
 #define F_BTN 0x100
 #define F_KEY 0x8000
+/* (V240) a kernel box's buttons move as it fits its texts: its OK or YES is
+   pressed with Return, its CANCEL or NO with Esc (in a box with both, NO,
+   the middle one, stays where it was: a click) */
 #define NONE 0xFFFF
 #define YESX 256
 #define NOX 336
@@ -315,7 +318,7 @@ void t_pics(void)
         click(pl);
         if (pk >= P_SHOWN) {
             W();
-            C(tlen + 30, pk != P_BIG ? YESX : CANCELX, 272);    /* (a box's OK; Yes/No's No) */
+            S(tlen + 30, pk != P_BIG ? 13 : 0x1B, 0, F_KEY);    /* (a box's OK; Yes/No's No) */
         }
         go_();
         break;
@@ -360,7 +363,7 @@ void t_pics(void)
             S(10 + i * 20, 0x09, 0, F_KEY);
         S(30 + n * 20, 13, 0, F_KEY);
         W();
-        C(tlen + 30, NOX, 272);
+        C(tlen + 30, NOX, 272);         /* (V240: the middle button stays where it was as the box grows) */
         go_();
         break;
     case 11:                            /* (saved) rgb.png shown, the toolbar's Save */
@@ -505,7 +508,7 @@ void t_pics(void)
         click(gl[gk]);
         if (gk >= G_SHOWN) {
             W();
-            C(tlen + 30, YESX, 272);    /* (the box's OK) */
+            S(tlen + 30, 13, 0, F_KEY);    /* (the box's OK) */
         }
         go_();
         break;
@@ -701,7 +704,7 @@ void t_timing(void)
         tlog("GE TLINES ", "", doc_lines);
         turl("/t/big.bin");
         W();
-        C(tlen + 30, YESX, 272);
+        S(tlen + 30, 13, 0, F_KEY);
         go_();
         break;
     case 2:

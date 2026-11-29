@@ -1,8 +1,9 @@
 /* Veranda SDK: an alert in Veranda Look 3 "Sunroom" (vralert.h;
-   DECISIONS V148). A DoDlgBox table made here: the position (38 cards
-   wide, 13 card rows high, card aligned, centred), a DB_USR_ROUT that
-   draws the icon and the texts and takes Return and Esc, the kernel's
-   system icons for the buttons. MIT licence (see LICENSE). */
+   DECISIONS V148, V240). A DoDlgBox table made here: the position (38
+   cards wide, 13 card rows high, or as wide and tall as the texts need,
+   card aligned, centred), a DB_USR_ROUT that draws the icon and the texts
+   and takes Return and Esc, the kernel's system icons for the buttons.
+   MIT licence (see LICENSE). */
 #include <veranda.h>
 #include "vralert.h"
 #include "vr.h"
@@ -10,15 +11,19 @@
 
 const unsigned char *vr_alert_icon;
 
-#define BW      38              /* the box: cards */
-#define BH      13              /* card rows */
+#define BW0     38              /* the box: cards (V148) */
+#define BWMAX   70              /* (V240) at most */
+#define BH0     13              /* card rows */
 #define TX      64              /* the texts' left with an icon */
-#define TW      (BW * 8 - 16)   /* their right */
+#define LH      13              /* a line */
+#define NH      3               /* the headline's lines at most */
+#define NT      14              /* the explanation's (the buttons' row a byte) */
 
 static const char *hd, *tx;
-static unsigned char dflt, esc;
-static unsigned int L, T;
-static char ln[72];
+static unsigned char dflt, esc, BW, nh, nt;
+static unsigned char bwm, ntm;          /* (V265) the screen's: the widest box, the explanation's lines */
+static unsigned int L, T, X;
+static char ln[160];                    /* (V240) a text for TextWrap, below $A000 */
 static struct {
     unsigned char pos;
     unsigned int top, bot, left, right;
@@ -33,53 +38,45 @@ static const unsigned char btn[4][3] = {
     { OK, 0, 0 }, { NO, YES, 0 }, { NO, CANCEL, YES }, { CANCEL, OK, 0 }
 };
 
-static void put(const char *s, unsigned char n, unsigned int x, unsigned int y)
-{
-    unsigned char i;
-    for (i = 0; i < n && i < sizeof ln - 1; ++i)
-        ln[i] = s[i];
-    ln[i] = 0;
-    WPutString(ln, x, y);
-}
+static unsigned int y, w;
+static unsigned char k;
 
-/* p's first n lines at x, baseline y, b: bold; wrapped at spaces to
-   the box's right (the last line cut); the next line's baseline */
-static unsigned int lines(const char *p, unsigned char n, unsigned int x, unsigned int y, unsigned char b)
+/* the headline (h: bold, NH lines at most) or the explanation (NT) in
+   lines of the box's width from x (L + X), baseline y (0: only counted;
+   else nh, nt of them, and y the next baseline): the kernel's TextWrap
+   (V240: wrapped at the spaces, the last line ending with "..." if more
+   is left); the text copied below $A000 for it (its first 155
+   characters and "..." if longer). The lines. */
+static unsigned char __fastcall__ text(unsigned char h)
 {
-    unsigned char i, sp;
-    unsigned int w;
-    currentMode = b ? SET_BOLD : 0;
-    while (p && *p && n--) {
-        i = sp = 0;
-        w = 0;
-        while (p[i] && (w += GetCharWidth(p[i]) + b) <= L + TW - x) {
-            if (p[i] == ' ')
-                sp = i;
-            ++i;
-        }
-        if (p[i] && sp)
-            i = sp;
-        put(p, i, x, y);
-        p += i;
-        while (*p == ' ')
-            ++p;
-        y += 13;
+    const char *p = h ? hd : tx;
+    if (!p || !*p)
+        return 0;
+    for (k = 0; k < sizeof ln - 4 && (ln[k] = p[k]) != 0; ++k)
+        ;
+    if (k == sizeof ln - 4) {
+        ln[k] = p[k] ? '.' : 0;
+        ln[k + 1] = ln[k + 2] = '.';
+        ln[k + 3] = 0;
     }
+    currentMode = h ? SET_BOLD : 0;
+    k = TextWrap(ln, L + X, y, L + (BW << 3) - 16, h ? (y ? nh : NH) : (y ? nt : ntm));
+    y = r12;
     currentMode = 0;
-    return y;
+    return k;
 }
 
 static void draw(void)
 {
-    unsigned int x = L + 16;
     UseFont(FONT_UI);
-    if (vr_alert_icon) {
+    if (vr_alert_icon)
         WBitmapUp((void *)vr_alert_icon, (L >> 3) + 2, 4, T + 14, 0x8000 | 32);
-        x = L + TX;
-    }
-    /* the headline (two lines at most; alone: beside the icon's middle),
-       then the explanation */
-    lines(tx, 2, x, lines(hd, 2, x, T + (tx && *tx ? 25 : 33), 1) + 4, 0);
+    /* the headline (alone: beside the icon's middle), then the
+       explanation */
+    y = T + (nt ? 25 : 33);
+    text(1);
+    y += 4;
+    text(0);
 }
 
 static void key(void)
@@ -101,28 +98,66 @@ static void rout(void)
     keyVector = (unsigned int)vr_tramp(1, key);
 }
 
+/* the lines at width BW (measured in the UI font; the system font after
+   it, as sysui's ui_text leaves it) */
+static void fit(void)
+{
+    UseFont(FONT_UI);
+    y = 0;
+    nh = text(1);
+    /* (V265) the explanation's lines: at 240 lines 10, so that with the
+       headline's 3 the box is at most the screen less 16 (52 + 13 * 13) */
+    ntm = screenHeight > 240 ? NT : NT - 4;
+    nt = text(0);
+    UseSystemFont();
+}
+
 unsigned char __fastcall__ vr_alert(unsigned char kind, const char *head, const char *text)
 {
-    const unsigned char *b = btn[kind & 3];
-    unsigned char i, c = BW - 8, k = 0;
+    static const unsigned char *b;
+    static unsigned char j, d;
+    b = btn[kind & 3];
     hd = head;
     tx = text;
-    L = ((screenWidth >> 3) - BW) >> 1 << 3;
-    T = ((screenHeight >> 3) - BH) >> 1 << 3;
+    X = vr_alert_icon ? TX : 16;
+    /* (V240) the width: vr_box_width, or 38 cards, wider (4 at a time, up
+       to 70) while the headline takes more than two lines or the
+       explanation more than three; the height: the lines' */
+    /* (V265) at most the screen less 2 cards: 38 at 320 pixels */
+    bwm = screenWidth > 320 ? BWMAX : BW0;
+    BW = vr_box_width & 0xFE;
+    vr_box_width = 0;
+    if (BW >= 24 && BW <= bwm)
+        fit();
+    else
+        for (BW = BW0 - 4; BW += 4, fit(), (nh > 2 || nt > 3) && BW < bwm;)
+            ;
+    /* the height: the last baseline and the buttons' room (36), 13 cards
+       at least */
+    for (j = nh + nt, y = nt ? 25 + 4 + 36 - LH : 33 + 36 - LH; j; --j)
+        y += LH;
+    y = (y + 7) & 0xFFF8;
+    if (y < BH0 * 8)
+        y = BH0 * 8;
+    w = BW << 3;
+    L = (screenWidth - w) >> 1;
+    T = ((screenHeight - y) >> 1) & 0xFFF8;
     tab.pos = SET_DB_POS | WIDE_DB | (theme.dark ? 0 : 1);  /* a solid shadow, as the system's boxes;
                                            none in dark mode (theme_load done: it would glow) */
     tab.top = T;
-    tab.bot = T + BH * 8 - 1;
+    tab.bot = T + y - 1;
     tab.left = L;
-    tab.right = L + BW * 8 - 1;
+    tab.right = L + w - 1;
     tab.usr = DB_USR_ROUT;
     tab.rout = vr_tramp(0, rout);
-    for (i = 3; i--;)                   /* right to left: the default first */
-        if (b[i]) {
-            tab.b[k][0] = b[i];
-            tab.b[k][1] = b[i] == NO && kind == VA_YNC ? 2 : c;
-            tab.b[k][2] = BH * 8 - 26;
-            c -= 7;
+    d = BW - 8;
+    k = 0;
+    for (j = 3; j--;)                   /* right to left: the default first */
+        if (b[j]) {
+            tab.b[k][0] = b[j];
+            tab.b[k][1] = b[j] == NO && kind == VA_YNC ? 2 : d;
+            tab.b[k][2] = (unsigned char)y - 26;
+            d -= 7;
             ++k;
         }
     if (k < 3)

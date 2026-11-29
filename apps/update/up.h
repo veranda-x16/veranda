@@ -16,9 +16,9 @@ struct cfg {
     unsigned char test;         /* GitHub's channel: 0 Stable (the latest release), 1 Test (the release "test") */
 };
 extern struct cfg C;
-void cfg_save(void);
-void cfg_load_o(void), cfg_save_o(void);   /* (ui.c, overlay 2: V198) */
-void back_o(void);              /* (swap.c, overlay 3: V198) */
+void cfg_load_o(void);          /* (cfg.c, overlay 6: V289) */
+unsigned char cfg_save(void), cfg_save_o(void); /*   1 if written whole (V287) */
+void back_o(void);              /* (cfg.c, overlay 6: V289) */
 
 /*---------------------------------------------------------------- the dictionaries (V198) */
 /* Veranda Write's spelling dictionaries are not in Veranda's releases:
@@ -42,7 +42,6 @@ unsigned char req_load_o(void);
 #define URLMAX 1100             /* GitHub's signed asset addresses are near 1 KB */
 extern char hurl[URLMAX];       /* the address asked for (then a redirect's): overlay 1's BSS */
 extern unsigned int hstatus;    /* the last reply's status */
-extern unsigned long hgot;      /* body bytes delivered */
 extern unsigned long hlen;      /* Content-Length, 0xFFFFFFFF none (chunked or until closed) */
 extern unsigned char hredir, hchunked;
 extern signed char hnet;        /* vrnet's error */
@@ -108,7 +107,7 @@ void __fastcall__ ent_put(unsigned char i);
 extern char nbuild[16], ndate[11], ntag[48];
 extern char npack[14];          /* (V210) the release's pack (the list's pack line), "" none */
 extern char nver[16], iver[16];  /* the manifest's and the card's "version" line (0.N.M), "" none */
-#define NOTES 8
+#define NOTES 4                 /* (the window shows 4: V287, 308 bytes of overlay 2 kept for room; a list's others not read) */
 extern char notes[NOTES][77];
 extern unsigned char nnotes;
 extern char ibuild[16], idate[11];      /* the card's (VERANDA/UPDATE.LST) */
@@ -125,10 +124,11 @@ extern unsigned char checked;   /* a manifest is loaded and the card compared */
 extern unsigned char nchanged, nnew, nready, nsys, nskip;
 extern unsigned long tchanged;  /* bytes of what is to come */
 extern unsigned long tfetch, tdone;     /* bytes to fetch, fetched so far */
+extern unsigned long dl_el;             /* (V241) frames spent fetching */
+extern char dl_spd[28];                 /* (V241) the speed and the time left, for the progress line */
 extern unsigned char ifetch, nfetch;    /* the file being fetched (1-based), of */
 extern unsigned char cur;       /* the entry being worked on */
 extern unsigned char slept;     /* put aside while a file was open */
-extern unsigned char refused;   /* (why the last update stopped: test builds) */
 void job_check(void);
 void job_dict(void);            /* (V198) Check, the dictionaries' list */
 void job_update(void);
@@ -156,11 +156,11 @@ unsigned char __fastcall__ sink_z(const unsigned char *b, unsigned int n);
 #define SYS_UPD "VERANDA/.SYSTEM/UPD/"
 #define SYS_OLD "VERANDA/.SYSTEM/OLD/"
 
-/*---------------------------------------------------------------- the card (swap.c, overlay 3) */
+/*---------------------------------------------------------------- the card (swap.c, overlay 3; undo.c, overlay 5: V280) */
 unsigned char job_resume_swap(void);    /* a swap cut short finished: 1 if there was one */
-unsigned char undo_ready(void); /* an update to undo */
+extern unsigned char pend;              /* (V284) a swap or an undo not finished: 1; 2 the system files' renames may have run */
+unsigned char pend_ask(void);           /* (V284) pend: Finish or Undo asked again, 1 */
 void swap_go(void);             /* every file verified in UPD: the swap */
-unsigned char __fastcall__ exists(const char *p);
 void __fastcall__ del(const char *p);
 void __fastcall__ mkdirs(const char *p);
 /* file p of size bytes against crc: 0 not there, 1 equal, 2 not */
@@ -168,7 +168,10 @@ unsigned char __fastcall__ fcheck(const char *p, unsigned long size, unsigned lo
 unsigned char job_resume_swap_o(void);
 unsigned char undo_ready_o(void);
 void job_undo_o(void);
+void spd_text(void), spd_text_o(void);  /* (V285, undo.c) dl_spd from tdone, tfetch, dl_el */
 void swap_go_o(void);
+void __fastcall__ swap_fin(unsigned char ph);    /* (V280) the swap run (swap.c) and ended; ph 'd': its files in place already */
+void __fastcall__ swap_fin_o(unsigned char ph);
 unsigned char __fastcall__ exists_o(const char *p);
 void __fastcall__ del_o(const char *p);
 void __fastcall__ mkdirs_o(const char *p);
@@ -181,7 +184,7 @@ unsigned char __fastcall__ fcheck_o(const char *p, unsigned long size, unsigned 
    mapped again after. A pointer handed from one overlay to another, or to
    the kernel, must be below $A000: K(s) copies a string there (two
    buffers in turn) */
-extern unsigned char bOv2, bOv3;
+extern unsigned char bOv2, bOv3, bOv5, bOv6;
 char *__fastcall__ K(const char *s);
 
 /*---------------------------------------------------------------- the window (ui.c) */
@@ -202,7 +205,25 @@ extern unsigned char iobuf[IOBUF];      /* (main RAM: the file calls' buffer, sh
 unsigned char __fastcall__ up_confirm(const char *a, const char *b);
 void __fastcall__ up_message(const char *a, const char *b);
 void __fastcall__ up_log(const char *a, const char *b);
+/* (V289) the test build's log; nothing (not even its strings) in a
+   release build */
+#ifdef UP_TEST
+#define UPLOG(a, b) up_log(a, b)
+#else
+#define UPLOG(a, b)
+#endif
 void up_restart(void);
+
+#ifdef UP_TEST
+/* (V280) the power cut of gate update's cut sessions: at the n-th step of
+   a kind ('a' a file of a pass, 's' a system rename, 't' a copy's block,
+   'm' a copy renamed, 'u' an Undo step) the program stops dead (UP CUT)
+   and the gate kills the emulator */
+void __fastcall__ t_cut(unsigned char k);
+#define CUT(k) t_cut(k)
+#else
+#define CUT(k)
+#endif
 
 #ifdef UP_TEST
 extern unsigned int t_free;             /* the card's free KB as the test says (0: CalcBlksFree's) */

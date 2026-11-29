@@ -1,4 +1,4 @@
-/* MIDI Player's note names' letters: written by apps/midiplay/mkpics.py (do not edit) */
+/* The music kit's note names' letters: written by apps/musickit/mkkit.py (do not edit) */
 #define NOTE_CHARS "CDEFGAB#0123456789-"
 static const unsigned char note_w[19] = { 5, 5, 5, 5, 5, 5, 5, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5 };
 static const unsigned char note_rows[19][7] = {

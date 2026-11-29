@@ -30,6 +30,7 @@
 .import IconOK, IconCancel, IconYes, IconNo, IconOpen, IconDisk
 .import menuState, menuStateEnd, strState, strStateEnd, k_DoIcons, k_WGetString, fState, iconBusy, uiTimer, uiWake
 .import UnderPush, UnderPop, UnderSpill, uX, uW, uTop, uBot, k_Beep, kSndReq
+.import gA, gT, FarGo, E_DlgFit, E_DlgY, E_DlgX, E_DlgStr
 .global S_k_SetPattern, S_k_WRectangle, S_k_WFrameRectangle, S_k_UseSystemFont, S_k_WPutString
 .global S_k_WRecoverRectangle, S_k_WStartMouseMode, S_k_GraphicsString, S_ProcSave, S_ProcRestore
 .global S_DlgKeyOK, S_DlgStrDone, S_DlgSysOpv
@@ -70,6 +71,8 @@ sSpr:	.res 7                  ; sprites 1-7: z-depth bytes
 sPtr:	.res 1                  ; pointerShape (V51: the arrow in the box)
 sUi:	.res 2                  ; uiTimer, uiWake: a flash the box came in (V68)
 dlgOn:	.res 1                  ; $80: a box is open (a press outside it beeps)
+dRet:	.res 1                  ; (V240) Return's button (OK, YES), Esc's (CANCEL, NO)
+dEsc:	.res 1
 ; the dialog's icon table (WIDE_ICONS): count, x (0: the pointer stays), y
 icons:	.res 5 + 10 * DB_ICONS
 ; the file list (DBGETFILES): fN 0 when there is none
@@ -102,14 +105,14 @@ k_DoDlgBox:
 	jsr Keep
 	jsr Fresh
 	stz sysDBData
+	jsr UiFont              ; (V240: before Geometry, which measures the texts)
+	stz currentMode
 	jsr Geometry
 	LoadB dlgOn, $80
 	jsr Draw
 	; the pointer on, where it is
 	lda #0
 	FARCALL k_WStartMouseMode
-	jsr UiFont
-	stz currentMode
 	; the items
 @item:	jsr Regs
 	jsr Byte
@@ -330,62 +333,31 @@ Fresh:	stz currentMode
 	stz icons+2
 	stz items
 	stz fN
+	stz dRet
+	stz dEsc
 	rts
 
-; the box from the table; items = its first item
+; the box from the table; items = its first item. The default position:
+; bank C's DlgFit (V240: GEOS's box, or one that fits its texts)
 Geometry:
-	jsr Byte
-	sta kTmp+2
+	jsr Regs                ; (the caller's r5-r10: DBVARSTR's texts)
+	jsr Byte                ; (a = byte 0, kPtr = the table)
+	ldy #<E_DlgFit
+	jsr GoC                 ; c set: r0-r3 the box, a the first item
+	stx kTmp+2
+	pha
+	txa
 	and #%00011111
 	sta pat
-	bit kTmp+2
-	bmi @def
-	jmp @own
-@def:	; the default box: GEOS's (64-255, 32-127) at 320 wide, else centred
-	lda screenWidth+1
-	cmp #>320
-	bne @c
-	lda screenWidth
-	cmp #<320
-	bne @c
-	LoadW bLeft, DEF_DB_LEFT
-	LoadW bRight, DEF_DB_RIGHT
-	LoadW bTop, DEF_DB_TOP
-	LoadW bBot, DEF_DB_BOT
-	jmp @card
-@c:	lda screenWidth         ; left = (width - 192) / 2
-	sec
-	sbc #192
-	sta bLeft
-	lda screenWidth+1
-	sbc #0
-	lsr
-	sta bLeft+1
-	ror bLeft
-	lda screenHeight        ; top = (height - 96) / 2
-	sec
-	sbc #96
-	sta bTop
-	lda screenHeight+1
-	sbc #0
-	lsr
-	sta bTop+1
-	ror bTop
-	lda bLeft
-	clc
-	adc #191
-	sta bRight
-	lda bLeft+1
-	adc #0
-	sta bRight+1
-	lda bTop
-	clc
-	adc #95
-	sta bBot
-	lda bTop+1
-	adc #0
-	sta bBot+1
-	jmp @card
+	pla
+	bcc @own
+	sta items
+	ldx #7
+@cp:	lda r0,x                ; (bTop, bBot, bLeft, bRight)
+	sta bTop,x
+	dex
+	bpl @cp
+	bra @card
 @own:	stz bTop+1
 	stz bBot+1
 	jsr Byte
@@ -522,6 +494,7 @@ XY:	jsr Byte
 	adc #0
 	sta r11+1
 	jsr Byte
+	jsr DbY
 	clc
 	adc bTop
 	sta r12
@@ -529,6 +502,16 @@ XY:	jsr Byte
 	adc #0
 	sta r12+1
 	rts
+
+; (V240) a = an item's y, x (an icon's) in the table -> in the box (bank
+; C: the texts' growth); x kept. GoC: bank C's entry y, a as given
+DbY:	ldy #<E_DlgY
+	bra GoC
+DbX:	ldy #<E_DlgX
+GoC:	sta gA
+	sty gT
+	lda #BANK_C
+	jmp FarGo
 
 ; a word from the table into r0
 Word:	jsr Byte
@@ -541,8 +524,8 @@ Word:	jsr Byte
 
 TxtStr:	jsr XY
 	jsr Word
-Str:	FARCALL k_WPutString
-	rts
+Str:	ldy #<E_DlgStr          ; (V240: bank C wraps it)
+	jmp GoC
 
 VarStr:	jsr XY
 	jsr Byte                ; a zero page pointer
@@ -931,6 +914,11 @@ OpVec:	jsr Word
 UsrRout:
 	jsr Word
 	MoveW r0, kAppVec
+	ldx #7                  ; (V240) r0 top, r1 bottom, r2 left, r3 right:
+@b:	lda bTop,x              ; the box, which may have grown
+	sta r0,x
+	dex
+	bpl @b
 	jmp AppJsr
 
 ; a system icon: a = its number (1-6) was the command
@@ -946,13 +934,8 @@ SysIcon:
 	bcs @0
 	ldx #SND_WARNING
 	stx kSndReq
-@0:	cmp #OK
-	bne @1
-	lda keyVector           ; OK: Return ends the box too
-	ora keyVector+1
-	bne @1
-	LoadW keyVector, S_DlgKeyOK
-@1:	pla
+@0:	jsr DKey
+	pla
 	tax
 	lda SysPicL - 1,x
 	sta r0L
@@ -1024,10 +1007,12 @@ Add:	lda icons
 	lda r0H
 	sta icons + 6,x
 	jsr Byte
+	jsr DbX
 	clc
 	adc card
 	sta icons + 7,x
 	jsr Byte
+	jsr DbY
 	clc
 	adc bTop
 	sta icons + 8,x
@@ -1050,12 +1035,39 @@ Add:	lda icons
 ;---------------------------------------------------------------
 ; the handlers (resident stubs in the vectors) and the end
 ;---------------------------------------------------------------
+; (V240, Sunroom's keys in every box: a box's buttons move when it grows)
+; Return: OK or YES, Esc: CANCEL, else NO
 DlgKeyOK:
 	lda keyData
 	cmp #CR
+	bne @e
+	lda dRet
+	bra @x
+@e:	cmp #KEY_ESC
 	bne @r
-	lda #OK
-	bra End
+	lda dEsc
+@x:	bne End
+@r:	rts
+
+; a system icon a (kept): its key, and DlgKeyOK in keyVector if it is free
+DKey:	cmp #OK
+	beq @d
+	cmp #YES
+	beq @d
+	cmp #CANCEL
+	beq @e
+	cmp #NO
+	bne @r
+	ldx dEsc                ; (NO: only without CANCEL)
+	bne @r
+@e:	sta dEsc
+	bra @k
+@d:	sta dRet
+@k:	ldx keyVector
+	bne @r
+	ldx keyVector+1
+	bne @r
+	LoadW keyVector, S_DlgKeyOK
 @r:	rts
 
 DlgStrDone:

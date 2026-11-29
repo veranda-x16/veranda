@@ -62,13 +62,12 @@ DDOCK   = DYN + 20              ; the dock's DDOCK + q,
 DBOX    = DYN + 24              ; the message box's DBOX + q
 GROW    = 13                    ; the shell's palette row
 .assert DBOX + 4 <= 992, error, "gui.s: the pool is tiles 608-991"
-BOXX0   = 28                    ; the kernel's default box at 640 x 480 (kernel/u/dlg.s:
-BOXX1   = 51                    ; 224-415 by 192-287, its shadow 8 down and right;
-BOXY0   = 24                    ; covered: cards 28-52, rows 24-36)
-BOXY1   = 35
-BANDH   = 3                     ; its title band: card rows 24-26
-NSAVE   = BANDH * (BOXX1 - BOXX0 + 1) + 2
-WINSZ   = 225                   ; sizeof (struct win) (shell.h; wall.c checks it)
+BANDH   = 3                     ; the message box's title band: its first 3 card rows
+BOXWBAND = 44                   ; (V240) the widest box with a band (cards; the
+NSAVE   = BANDH * BOXWBAND + 2  ; kernel's are up to 70: a wider one is plain, as
+                                ; bSave and overlay 11 have room for no more)
+.assert NSAVE <= 255, error, "gui.s: bSave's index is a byte"
+WINSZ   = 256                   ; sizeof (struct win) (shell.h; wall.c checks it)
 WOPEN   = 0                     ; its fields: open, x, w (cards), y, h (words, pixels)
 WX      = 1
 WW      = 2
@@ -114,8 +113,13 @@ kX:	.res 24                 ; each composed tile's card, art and palette
 kY:	.res 24                 ; row (its picture's) as made: the same again
 kA:	.res 24                 ; is not composed again ($FF: none)
 kR:	.res 24
-bSave:	.res 2 * NSAVE          ; the box's cards' entries before it (tile, attribute)
+bSave:	.res NSAVE              ; the box's cards' entries before it: tile,
+bSaveA:	.res NSAVE              ; attribute
 bN:	.res 1                  ; bSave's next
+bx0:	.res 1                  ; (V240) the box: its cards (left, right) and card
+bx1:	.res 1                  ; rows (top, bottom), from the kernel (r0-r3 in its
+by0:	.res 1                  ; DB_USR_ROUT): the default place, or wider and
+by1:	.res 1                  ; taller for its texts
 bOn:	.res 1                  ; the box: $40 drawing it, 1 up, $80 putting back, 0 none
 
 .segment "OVERLAY11"
@@ -595,19 +599,14 @@ OnPic:	ldx #0
 NWIN = 2
 
 ; ptr1 = &wins[x]
-WinPtr:	lda #<_wins
+WinPtr:	lda #<_wins             ; (V270: WINSZ 256)
 	sta ptr1
-	lda #>_wins
-	sta ptr1+1
 	txa
-	beq @r
-	lda ptr1
 	clc
-	adc #<WINSZ
-	sta ptr1
-	bcc @r
-	inc ptr1+1
-@r:	rts
+	adc #>_wins
+	sta ptr1+1
+	rts
+.assert WINSZ = 256, error, "WinPtr: WINSZ is not 256"
 
 ; a = the word at (ptr1),y / 8
 Card:	lda (ptr1),y
@@ -991,8 +990,9 @@ incsp3:	lda c_sp
 ;---------------------------------------------------------------- the message box
 
 ; void gui_box(band): the shell's message boxes (main.c: DB_USR_ROUT, so
-; in the kernel's DoDlgBox after the box is drawn; the default place at
-; 640 x 480, its cards covered): its corners rounded (composed on what the
+; in the kernel's DoDlgBox after the box is drawn; r0 its top, r1 its
+; bottom, r2 its left, r3 its right (V240: the default place at 640 x 480,
+; or as wide and tall as its texts need), its cards covered): its corners rounded (composed on what the
 ; card shows under the cover; the bottom right one on the shadow: ink);
 ; band: its first three card rows a title band (the gradient), a line
 ; under it; the shadow's two ends show what is under them, not the paper.
@@ -1005,31 +1005,56 @@ _gui_box:
 	lda _guiOn
 	bne @on
 	rts
-@on:	lda #$40
+@on:	ldx #6                  ; the box's cards from r0-r3 (pixels / 8)
+@bx:	lda r0L,x
+	lsr
+	lsr
+	lsr
+	sta tmp1
+	lda r0H,x
+	asl
+	asl
+	asl
+	asl
+	asl
+	ora tmp1
+	pha
+	dex
+	dex
+	bpl @bx
+	pla
+	sta by0
+	pla
+	sta by1
+	pla
+	sta bx0
+	pla
+	sta bx1
+	sec                     ; wider than BOXWBAND: no band
+	sbc bx0
+	cmp #BOXWBAND
+	bcc @wb
+	stz gB
+@wb:	lda #$40
 	sta bOn
 	jsr Cards
 	lda #1
 	sta bOn
-	lda #52                 ; the shadow's ends
-	sta gX
-	lda #BOXY0
+	ldx bx1                 ; the shadow's ends
+	inx
+	stx gX
+	lda by0
 	sta gY
 	jsr Uncov
-	lda #BOXX0
+	lda bx0
 	sta gX
-	lda #BOXY1 + 1
-	sta gY
+	ldx by1
+	inx
+	stx gY
 	jsr Uncov
 	lda #3                  ; the ink: corners round, the bottom right on the shadow
 	sta gWh
-	lda #BOXX0
-	sta x0
-	lda #BOXX1
-	sta x1
-	lda #BOXY0
-	sta y0
-	lda #BOXY1
-	sta y1
+	jsr Ends
 	stz gQ
 @q:	jsr Corner
 	ldx gQ
@@ -1040,23 +1065,55 @@ _gui_box:
 	lda gQ
 	cmp #4
 	bne @q
-	lda gB                  ; the band's line
-	beq @r
-	lda #<(BOXX0 * 8 + 1)
+	lda gB                  ; the band's line: bx0 * 8 + 1 .. bx1 * 8 + 6 at
+	beq @r                  ; (by0 + BANDH) * 8 - 1
+	lda bx0
+	jsr Px
+	inc a
 	sta r3L
-	lda #>(BOXX0 * 8 + 1)
-	sta r3H
-	lda #<(BOXX1 * 8 + 6)
+	stx r3H
+	lda bx1
+	jsr Px
+	clc
+	adc #6
 	sta r4L
-	lda #>(BOXX1 * 8 + 6)
-	sta r4H
-	lda #<((BOXY0 + BANDH) * 8 - 1)
+	stx r4H
+	lda by0
+	clc
+	adc #BANDH
+	jsr Px
+	sec
+	sbc #1
 	sta r11L
-	lda #>((BOXY0 + BANDH) * 8 - 1)
+	txa
+	sbc #0
 	sta r11H
 	lda #$FF
 	jmp WHorizontalLine
 @r:	rts
+
+; a = a card -> a/x its pixel (* 8)
+Px:	ldx #0
+	stx tmp1
+	asl
+	rol tmp1
+	asl
+	rol tmp1
+	asl
+	rol tmp1
+	ldx tmp1
+	rts
+
+; x0, x1, y0, y1 = the box's cards
+Ends:	lda bx0
+	sta x0
+	lda bx1
+	sta x1
+	lda by0
+	sta y0
+	lda by1
+	sta y1
+	rts
 
 ; void gui_unbox(void): the cards gui_box changed as they were (after the
 ; box: their rows are back)
@@ -1075,31 +1132,34 @@ _gui_unbox:
 ; the box's cards: drawn (bOn 1) or put back (bOn $80), in the same order
 Cards:	lda gB
 	beq @c
-	lda #BOXY0
+	lda by0
 	sta gY
-@row:	ldx #BOXX0 - 1
+@row:	ldx bx0
+	dex
 @col:	inx
-	cpx #BOXX1 + 1
+	txa
+	dec a
+	cmp bx1
 	beq @nr
 	stx gX
 	lda gY                  ; (the first row's ends: the corners, below)
-	cmp #BOXY0
+	cmp by0
 	bne @k
-	cpx #BOXX0
+	cpx bx0
 	beq @n
-	cpx #BOXX1
+	cpx bx1
 	beq @n
 @k:	jsr Keep
 	bcs @n
 	lda gY
 	sec
-	sbc #BOXY0
+	sbc by0
 	cmp #2
 	lda #$80 | 13           ; (its third row the darkest shade)
 	bcs @a
 	lda gY
 	sec
-	sbc #BOXY0
+	sbc by0
 	clc
 	adc #GUI_GRAD
 @a:	jsr ArtE
@@ -1108,16 +1168,11 @@ Cards:	lda gB
 	bra @col
 @nr:	inc gY
 	lda gY
-	cmp #BOXY0 + BANDH
+	sec
+	sbc by0
+	cmp #BANDH
 	bne @row
-@c:	lda #BOXX0
-	sta x0
-	lda #BOXX1
-	sta x1
-	lda #BOXY0
-	sta y0
-	lda #BOXY1
-	sta y1
+@c:	jsr Ends
 	stz gQ
 @q:	jsr Corner
 	lda gQ
@@ -1175,16 +1230,14 @@ Keep:	lda gX
 	asl
 	ldy #^MAP | VERA_INC1
 	jsr At
-	lda bN
-	asl
-	tax
+	ldx bN
 	inc bN
 	bit bOn
 	bmi @back
 	lda VERA_DATA0
 	sta bSave,x
 	lda VERA_DATA0
-	sta bSave+1,x
+	sta bSaveA,x
 	clc
 	rts
 @back:	lda bSave,x
@@ -1196,7 +1249,7 @@ Keep:	lda gX
 	sta tmp1
 	pla
 	sta VERA_ADDR_L
-	lda bSave+1,x
+	lda bSaveA,x
 	and #$0F
 	ora tmp1
 	sta VERA_DATA0

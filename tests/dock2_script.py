@@ -156,7 +156,7 @@ def main():
     elif run == 'full':
         p.drag(S.cell(o.index('PinK.cvt')), right(9, 10))
         p.wait(30)
-        p.click(S.YES_X, S.YES_Y)       # the box's OK
+        p.click(*S.ok_at('The dock is full: unpin a program first.'))   # the box's OK
         p.wait(60)
     elif run == 'prefs':
         p.dbl(*S.cell(o.index('Preferences.cvt')))

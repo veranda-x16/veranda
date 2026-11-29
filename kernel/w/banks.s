@@ -12,7 +12,7 @@
 
 .export k_BankAlloc, k_BankFree, BanksInit, used, runF, runN, keep, spare, tb, FontBanks
 .export TakeBank, FreeCount, BankBit, GiveSpare
-.import kBankBase, Roomy, EvictAny, CardOff, CardOn, daOn
+.import kBankBase, k_BankCopy, Roomy, EvictAny, CardOff, CardOn, daOn
 
 RUNS = 24
 
@@ -52,6 +52,39 @@ BanksInit:
 @2:	stz runF,x
 	dex
 	bpl @2
+.ifdef DIRTY_BANKS
+	; (V260, gate dirty's test kernel) every free bank filled with $FF, as
+	; a real X16's or a program's before: what a program reads before it
+	; writes is not 0
+	ldx #2
+@d:	txa
+	clc
+	adc #KCOPY_BANKS
+	cmp kBankBase
+	bcs @dd
+	phx
+	jsr BankBit
+	and used,y
+	plx
+	cmp #0
+	bne @dn
+	stx r3L
+	stx r3H
+	lda #$FF
+	sta kTmp
+	LoadW r0, kTmp
+	LoadW r1, $A000
+	LoadW r2, 1
+	jsr k_BankCopy
+	LoadW r0, $A000
+	LoadW r1, $A001
+	LoadW r2, $1FFF
+	jsr k_BankCopy
+	ldx r3H
+@dn:	inx
+	bra @d
+@dd:
+.endif
 	rts
 
 ; x = bank -> a = its bit, y = its byte
@@ -269,14 +302,17 @@ FontBanks:
 @spare:	and spare,y
 	rts
 
-; a first bank (as BankAlloc gave it)
+; a first bank (as BankAlloc gave it; V262: 0 and 1, never one, nothing:
+; 0 would match a free run entry and free every bank)
 k_BankFree:
+	cmp #2
+	bcc @r
 	ldy #RUNS - 1
 @e:	cmp runF,y
 	beq @f
 	dey
 	bpl @e
-	rts
+@r:	rts
 @f:	tax
 	lda #0
 	sta runF,y

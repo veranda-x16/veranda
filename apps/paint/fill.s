@@ -12,21 +12,35 @@
 ;   _band+720   their high bytes (rows 324 on start in VRAM bank 1)
 ;   _packed     each row's first byte set (464; 255 none); +464 its last
 ;
+; fill_pat() (V273): the pattern pass of the 8 rows from fp_y (tools.c's
+; fill_at, a card row at a time): in each row's bytes set (LO .. HI), where
+; the back screen has more ink than the foreground, the pattern's (fp_pat's
+; row (CY + y) & 7) ink added; the row written to both screens; CARDS[k]
+; 1 for each byte that changed, fp_any 1 if any did. Port 0 reads the
+; foreground, port 1 the back screen, a byte after the other (in C it
+; was about 400 cycles a byte: a blank area's fill took 3 s).
+;
 ; MIT licence (see LICENSE).
 
 .importzp ptr1, ptr2, ptr3, tmp1, tmp2, tmp3, tmp4
 .import _twork, _band, _packed
 .export _fill_scan, _fx_k, _fx_j, _fy
+.export _fill_pat, _fp_y, _fp_pat, _fp_any
 
 VERA_ADDR_L = $9F20
 VERA_ADDR_M = $9F21
 VERA_ADDR_H = $9F22
 VERA_DATA0  = $9F23
+VERA_DATA1  = $9F24
 VERA_CTRL   = $9F25
 
 ROWL    = _band + 256
 ROWH    = _band + 720
 LO      = _packed
+MW      = 74                    ; the row's bytes (paint.h)
+CY      = 16                    ; the area's first screen row
+CARDS   = _band + 160
+BAND    = _band
 HI      = _packed + 464
 STKEND  = _twork + 4 * 600
 LASTK   = 73                    ; the row's last byte (x 584-591)
@@ -56,12 +70,20 @@ rj:	.res 1
 k:	.res 1
 pv:	.res 1                  ; the last pixel of the byte before (paper: 1)
 st:	.res 1
+_fp_y:	.res 2
+_fp_pat: .res 2
+_fp_any: .res 1
+fj:	.res 1                  ; the band's row (0-7)
+fn:	.res 1                  ; the row's bytes
+fl:	.res 1                  ; its first
+fpb:	.res 1                  ; the pattern's byte for it
 
 .segment "OVL4RO"
 
 bits:	.byte $80, $40, $20, $10, $08, $04, $02, $01
 from:	.byte $FF, $7F, $3F, $1F, $0F, $07, $03, $01     ; bits j .. 7
 upto:	.byte $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF     ; bits 0 .. j
+same:	.byte $FF, $00          ; (V273) a byte that keeps pv 0, 1 and starts no run
 
 .segment "OVERLAY4"
 
@@ -109,6 +131,12 @@ At:	stz VERA_CTRL
 	lda rb
 	adc #0
 	ora #$10
+	sta VERA_ADDR_H
+	rts
+
+; port 0 at byte a of the row, stepping back 1 (V273: the leftward search)
+AtDec:	jsr At
+	ora #$08                ; (a: what At put in ADDR_H)
 	sta VERA_ADDR_H
 	rts
 
@@ -166,7 +194,7 @@ Seeds:	lda ny
 	jsr At
 	stz pv
 @b:	lda VERA_DATA0
-	eor #$FF                ; (paper: 1)
+@b1:	eor #$FF                ; (paper: 1)
 	ldx k
 	cpx lk
 	bne @1
@@ -200,11 +228,24 @@ Seeds:	lda ny
 @5:	inx
 	cmp #0
 	bne @4
-@n:	lda k
-	cmp rk
+@n:	ldx k
+	cpx rk
 	beq @r
-	inc k
+	inx
+	ldy pv                  ; (V273) bytes all paper after paper, or all
+	lda same,y              ; ink after ink, before the last, start no
+	sta st                  ; run: skipped, a read each
+@f:	cpx rk
+	beq @f1
+	lda VERA_DATA0
+	cmp st
+	bne @f2
+	inx
+	bra @f
+@f1:	stx k                   ; the next byte the usual way
 	bra @b
+@f2:	stx k                   ; another byte: the usual way, read
+	bra @b1
 @r:	rts
 
 ;---------------------------------------------------------------
@@ -262,15 +303,17 @@ Pop:	lda sp+1                ; the stack empty: done
 	lda from,y
 	eor #$FF
 	and b0                  ; (z: none in this byte)
-@l:	bne @lf
+	bne @lf
+	cpx #0
+	beq @l0
+	dex                     ; (V273: port 0 stepping back from the byte before)
+	txa
+	jsr AtDec
+@l:	lda VERA_DATA0
+	bne @lf
 	cpx #0
 	beq @l0
 	dex
-	stx k
-	txa
-	jsr Get
-	ldx k
-	cmp #0
 	bra @l
 @l0:	stz lk                  ; none: the row's start
 	stz lj
@@ -291,15 +334,17 @@ Pop:	lda sp+1                ; the stack empty: done
 	lda upto,y
 	eor #$FF
 	and b0
-@r:	bne @rf
+	bne @rf
+	cpx #LASTK
+	beq @r0
+	inx                     ; (V273: port 0 stepping on from the byte after)
+	txa
+	jsr At
+@r:	lda VERA_DATA0
+	bne @rf
 	cpx #LASTK
 	beq @r0
 	inx
-	stx k
-	txa
-	jsr Get
-	ldx k
-	cmp #0
 	bra @r
 @r0:	lda #LASTK              ; none: the row's end
 	sta rk
@@ -402,3 +447,115 @@ Pop:	lda sp+1                ; the stack empty: done
 	sta ny+1
 	jsr Seeds
 @next:	jmp Pop
+
+;---------------------------------------------------------------
+; fill_pat (V273)
+;---------------------------------------------------------------
+_fill_pat:
+	lda _fp_pat
+	sta ptr3
+	lda _fp_pat+1
+	sta ptr3+1
+	stz _fp_any
+	ldx #MW - 1
+@c:	stz CARDS,x
+	dex
+	bpl @c
+	stz fj
+@row:	lda _fp_y               ; py = fp_y + fj
+	clc
+	adc fj
+	sta py
+	lda _fp_y+1
+	adc #0
+	sta py+1
+	ldx #0                  ; its first and last bytes set (none: lo > hi)
+	jsr Ent
+	lda (tp)
+	sta fl
+	ldx #1
+	jsr Ent
+	lda (tp)
+	sec
+	sbc fl
+	bcs @go
+	jmp @next
+@go:	ina
+	sta fn
+	lda py                  ; the pattern's byte: row (CY + py) & 7
+	clc
+	adc #CY
+	and #7
+	tay
+	lda (ptr3),y
+	sta fpb
+	lda py
+	ldx py+1
+	jsr Row
+	jsr Ports
+	ldx #0
+@rd:	lda VERA_DATA0          ; the foreground's byte
+	sta cb
+	eor VERA_DATA1          ; the back screen's: the fill's pixels
+	beq @same
+	and fpb                 ; those in the pattern, to the foreground's
+	ora cb
+	pha
+	lda #1
+	sta _fp_any
+	txa                     ; (the byte's card)
+	clc
+	adc fl
+	tay
+	lda #1
+	sta CARDS,y
+	pla
+	bra @put
+@same:	lda cb
+@put:	sta BAND,x
+	inx
+	cpx fn
+	bne @rd
+	jsr Ports               ; the row to both screens
+	ldx #0
+@wr:	lda BAND,x
+	sta VERA_DATA0
+	sta VERA_DATA1
+	inx
+	cpx fn
+	bne @wr
+@next:	inc fj
+	lda fj
+	cmp #8
+	beq @r
+	jmp @row
+@r:	rts
+
+; port 0 at byte fl of the row's foreground, port 1 at the back screen's
+; (rl, rh, rb: Row), both stepping 1
+Ports:	lda #1
+	sta VERA_CTRL
+	lda fl
+	clc
+	adc rl
+	sta VERA_ADDR_L
+	pha
+	lda rh
+	adc #0
+	sta VERA_ADDR_M
+	pha
+	lda rb
+	adc #0
+	ora #$10
+	sta VERA_ADDR_H
+	stz VERA_CTRL
+	pla                     ; the foreground: 0 - $9600 in bank 0
+	clc
+	adc #>$6A00
+	tax
+	pla
+	sta VERA_ADDR_L
+	stx VERA_ADDR_M
+	lda #$10
+	sta VERA_ADDR_H
+	rts

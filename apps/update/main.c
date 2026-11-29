@@ -24,10 +24,10 @@
    Memory: main RAM (this file, http.c, crc.s, vrnet, sysui), overlay 1 as
    appBank (job.c), overlay 2 (man.c, ui.c), overlay 3 (swap.c), overlay
    4 (V210: inflate.s, the pack's files inflated; its window of 32 KB in
-   VRAM's back screen, which this program never draws to); RAM banks: the
-   overlays' 4, vrnet's 2 while the modem is on, 4 of the program's (the
-   list's two, a text's, the CRC's table): 10 at most of the 512 KB
-   machine's 44. Alt+Tab puts it aside at any time but
+   VRAM's back screen, which this program never draws to), overlay 5
+   (V280: undo.c), overlay 6 (V289: cfg.c); RAM banks: the overlays' 6,
+   vrnet's 2 while the modem is on, 4 of the program's (the list's two, a
+   text's, the CRC's table): 12 at most of the 512 KB machine's 44. Alt+Tab puts it aside at any time but
    while the files are swapped (one pass of the main loop: the switcher
    acts only between passes): a file being fetched is closed, and fetched
    again from its start when it is back.
@@ -48,9 +48,13 @@ char back[18];
 char line[128];
 unsigned char iobuf[IOBUF];
 unsigned char net_on;
+char pa[72], pn[64];                    /* (V280) the folder and the name the card's file calls work in (files.inc) */
+unsigned char pend;                     /* (V284) a swap or an undo not finished: 1; 2 the system files' renames may have run */
+unsigned char quick;                    /* (V280) files.inc's fcheck_o: the size only */
+char oldb[16];                          /* the backup's folder of the swap (the build replaced; files.inc) */
 
 /*---------------------------------------------------------------- overlays */
-unsigned char bOv2, bOv3, bOv4;
+unsigned char bOv2, bOv3, bOv4, bOv5, bOv6;
 
 char *__fastcall__ K(const char *s)
 {
@@ -78,29 +82,27 @@ const char *__fastcall__ man_load(const char *dir, const char *name)
 unsigned char job_resume_swap(void)
 {
     unsigned char r;
-    OVX(bOv3, r = job_resume_swap_o());
+    OVX(bOv5, r = job_resume_swap_o());
     return r;
 }
-unsigned char undo_ready(void)
+void job_undo(void) OVX(bOv5, job_undo_o())
+void spd_text(void) OVX(bOv6, spd_text_o())
+/* (V284) a swap or an undo not finished: asked again (finish or undo), 1 */
+unsigned char pend_ask(void)
 {
-    unsigned char r;
-    OVX(bOv3, r = undo_ready_o());
-    return r;
+    if (!pend)
+        return 0;
+    job_resume_swap();
+    return 1;
 }
-void job_undo(void) OVX(bOv3, job_undo_o())
 unsigned char req_load(void)
 {
     unsigned char r;
-    OVX(bOv3, r = req_load_o());
+    OVX(bOv6, r = req_load_o());
     return r;
 }
 void swap_go(void) OVX(bOv3, swap_go_o())
-unsigned char __fastcall__ exists(const char *p)
-{
-    unsigned char r;
-    OVX(bOv3, r = exists_o(p));
-    return r;
-}
+void __fastcall__ swap_fin(unsigned char ph) OVX(bOv3, swap_fin_o(ph))
 void __fastcall__ del(const char *p) OVX(bOv3, del_o(p))
 void __fastcall__ mkdirs(const char *p) OVX(bOv3, mkdirs_o(p))
 unsigned char __fastcall__ fcheck(const char *p, unsigned long size, unsigned long crc)
@@ -173,8 +175,13 @@ void __fastcall__ ent_put(unsigned char i)
 
 /*---------------------------------------------------------------- the settings */
 /* (ui.c's, overlay 2, since V198: main RAM) */
-static void cfg_load(void) OVX(bOv2, cfg_load_o())
-void cfg_save(void) OVX(bOv2, cfg_save_o())
+static void cfg_load(void) OVX(bOv6, cfg_load_o())
+unsigned char cfg_save(void)
+{
+    unsigned char r;
+    OVX(bOv6, r = cfg_save_o());
+    return r;
+}
 
 /*---------------------------------------------------------------- boxes, the log */
 #ifdef UP_TEST
@@ -301,13 +308,26 @@ void up_quit(void)
 {
     if (job)
         job_stop("");
+    /* (V284) the system files half way: finish or undo first, else BASIC,
+       not a desktop that may not match the kernel in memory */
+    if (pend == 2 && pend_ask() && pend) {
+#ifdef UP_TEST
+        up_log("UP QUIT TO BASIC", "");
+        return;
+#else
+        ui_message("The system files are half updated: Veranda goes to BASIC.", "There, LOAD\"RESCUE\" and RUN put the old ones back.");
+        net_stop();
+        r1 = 0;
+        ToBASIC(0);
+#endif
+    }
     net_stop();
     if (tbank)
         BankFree(tbank);
     /* (V198) started for a program put aside (UPDATE.REQ's back): it comes
        back, else the desktop */
     if (back[0])
-        OVX(bOv3, back_o())
+        OVX(bOv6, back_o())
     EnterDeskTop();
 }
 
@@ -372,6 +392,10 @@ int main(void)
     bOv3 = r1L;
     LoadOverlay(4, 0);                  /* (overlay 4: inflate.s, V210) */
     bOv4 = r1L;
+    LoadOverlay(5, 0);                  /* (overlay 5: undo.c, V280) */
+    bOv5 = r1L;
+    LoadOverlay(6, 0);                  /* (overlay 6: cfg.c, V289) */
+    bOv6 = r1L;
     RAMBANK = appBank;
     dispBufferOn = ST_WR_FORE;          /* (the foreground only: menus and boxes save what they cover) */
     SetPattern(0);
@@ -392,7 +416,11 @@ int main(void)
     ui_all();
     if (!tbank) {
         say("Not enough memory (4 RAM banks): quit a program put aside.");
-    } else if (!job_resume_swap()) {
+    } else if (
+#ifdef UP_TEST
+               (up_test_start(), 1) &&
+#endif
+               !job_resume_swap()) {
         if (req_load())                 /* (V198: a program asked for the dictionaries) */
             job_dict();
         else
@@ -402,8 +430,5 @@ int main(void)
     keyVector = VR_FN(key);
     asideVector = VR_FN(aside);
     appMain = VR_FN(tick);
-#ifdef UP_TEST
-    up_test_start();
-#endif
     return 0;
 }

@@ -17,7 +17,7 @@ OUT      ?= .
 CC65     := cl65 -t none --cpu 65C02 -O -I $(SDK)/include --asm-include-dir $(SDK)/include \
             --asm-include-dir . --asm-include-dir vendor/melodius
 SRC      := main.c ui.c vis.c info.c now.c engine.s vendor/melodius/midi.s vendor/melodius/math.s ../sysui/sysui.c
-HDRS     := mp.h pics.h digits.h notes.h ../sysui/sysui.h app.hdr audio_t.inc vendor/melodius/x16.inc vendor/melodius/audio.inc \
+HDRS     := mp.h pics.h ../musickit/digits.h ../musickit/notes.h ../musickit/gmnames.h ../sysui/sysui.h app.hdr audio_t.inc vendor/melodius/x16.inc vendor/melodius/audio.inc \
             vendor/melodius/macros.inc vendor/zsmkit/src/zsmkit.inc
 TEST_SRC ?= ../../tests/midiplay_play.c ../../tests/sysui_test.c ../../tests/term_play.s
 ZSMKIT   := vendor/zsmkit/src/zsmkit.s vendor/zsmkit/src/x16.inc vendor/zsmkit/src/audio.inc \

@@ -10,7 +10,7 @@
 # gate reads as its own folder and empties). Exits 1 if one fails twice.
 set -e
 cd "$(dirname "$0")/../.."
-DEFAULT="spec boot gfx1 input disk sdk help view shell"
+DEFAULT="spec boot gfx1 input disk sdk help view shell boxes"
 LIST=${*:-${CI_GATES:-$DEFAULT}}
 L=${CI_LOGS:-build/ci-gates}
 unset OUT GATE_OUT

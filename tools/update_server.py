@@ -76,6 +76,8 @@ def read_manifest(pkg):
         l = l.rstrip('\r')
         if l.startswith('file '):
             f = l[5:].split(' ', 5)
+            if len(f) < 6:
+                raise ValueError('%s: a bad file line: %r' % (path, l))
             assets.setdefault(f[4], (f[5], int(f[0]), int(f[1], 16)))
         elif l.startswith('end '):
             ended = True

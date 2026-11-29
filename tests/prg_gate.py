@@ -151,11 +151,12 @@ def main():
     if run == 'ask':
         p.dbl(*ss.cell(top.index('HIGH.PRG')))
         p.wait(30)
-        ok(p)                                   # the warning's OK
+        p.click(*ss.ok_at('It is too big to run beside Veranda.'))  # the warning's OK
         p.wait(30)
         p.dbl(*ss.cell(top.index('HELLO.PRG')))
         p.wait(40)
-        p.click(ss.NO_X, ss.YES_Y)              # CANCEL: DBI_X_2, DBI_Y_2
+        p.click(*ss.box_btn([(16, 16, 'Run HELLO.PRG?'), (16, 32, 'BASIC runs it, and Veranda'),
+                             (16, 48, 'comes back when it ends.')], 1))     # CANCEL
         p.wait(40)
         p.dbl(*ss.cell(top.index('HELLO.PRG')))
         p.wait(60)

@@ -44,7 +44,7 @@ area RESIDENT       | $8800 | 5888  | resident core: jump tables, gates, interru
 area BANK_WINDOW    | $A000 | 8192  | kernel banks or the application's banks
 const CLASSIC_BASE  | $8800 | the classic jump table (GEOS 64 address - $3900)
 const NEW_BASE      | $8A00 | the table of wide and new calls
-const API_LEVEL     | 7     | GetVersion returns it; an application may ask for at most this
+const API_LEVEL     | 8     | GetVersion returns it; an application may ask for at most this
 
 # ---------------------------------------------------------------- the card's folders
 # (DECISIONS V71: the layout, defined here once; the SDK's vrpath.h goes
@@ -243,6 +243,7 @@ const WIDE_MENU       | $20 | menu flags byte (offset 6): two more bytes follow 
 const WIDE_ICONS      | $80 | icon table count byte: the pointer y is a word (header 5 bytes) and each icon 10 bytes, the high bytes of y and height last
 const WIDE_DB         | $20 | dialog box's first byte: its own position has word Y fields (bits 0-4: shadow)
 const DEF_DB_POS      | $80 | dialog box at the default position
+const DB_WIDTH        | $40 | dialog box's first byte, with DEF_DB_POS: the next byte is the box's width in cards (0: from its texts; DECISIONS V240) and the items follow it; such a box may have a DB_USR_ROUT and still fit its texts (the routine draws where r0-r3 say the box is) (API 8)
 const SET_DB_POS      | $00 | dialog box at its own position
 const OK              | 1   | dialog icon and result
 const CANCEL          | 2   | dialog icon and result
@@ -261,7 +262,7 @@ const LONG_NAMES      | 1   | longNames: the file calls take long names (API 5)
 const LONG_MAX        | 63  | the longest name the file calls take (longNames, dataLongName)
 const DBOPVEC         | 17  | dialog item: user vector on a click
 const DBUSRICON       | 18  | dialog item: user icon
-const DB_USR_ROUT     | 19  | dialog item: user routine
+const DB_USR_ROUT     | 19  | dialog item: user routine (called with r0 top, r1 bottom, r2 left, r3 right of the box: DECISIONS V240)
 const EOF             | 0   | string end
 const BACKSPACE       | 8   | string code
 const FORWARDSPACE    | 9   | string code
@@ -717,3 +718,4 @@ const TS_ERR          | 3   | TaskCtl's summary: the error of the last start tha
 const TS_NAME         | 4   | TaskCtl's summary: that program's name (17 bytes)
 const SWITCH_ASIDE    | $80 | switchReq: put the application aside at the main loop's next pass
 const APPF_STAY       | 4   | an application's info block flags (byte 143) bit 2: it is never put aside; the switcher asks to quit it instead (API 6)
+call TextWrap         | new | - | r0:text:ptr r11:x:u16 r12:y:u16 r13:right:u16 a:lines:u8 | a:lines:u8 | a text in lines (DECISIONS V240): r0 (below $A000) from x r11 at baseline r12, wrapped at its spaces (a word wider than a line at any character, CR a line of its own) so that no line passes r13 (the first pixel it may not reach), the lines curHeight + 1 apart, at most a of them (0: 255): when text is left after the last, that line ends with "..."; in the current font and style (currentMode, which the text's style codes change as PutString's do; GOTOX and the like are not for it); r12 = 0: nothing drawn, the lines only counted. Returns a = the lines, r14 the widest's width, r12 the baseline after the last (0 if counted); r0, r11, r13 changed (API 8)

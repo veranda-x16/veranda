@@ -189,21 +189,24 @@ static void kv_set(void)
         model_line();
     else if (!strcmp(kk, "end"))
         kv_ok = !strcmp(sv, "ok");
-    else if (!strcmp(kk, "error"))
+    else if (!strcmp(kk, "error")) {
         strncpy(p_emsg, sv, sizeof p_emsg - 1);
-    else if (!strcmp(kk, "got"))
+        p_emsg[sizeof p_emsg - 1] = 0;  /* (V260: not left to the BSS) */
+    } else if (!strcmp(kk, "got"))
         ws.got = lnum(sv);
     else if (!strcmp(kk, "server"))
         C.srv = !strcmp(sv, "api");
-    else if (!strcmp(kk, "model"))
+    else if (!strcmp(kk, "model")) {
         strncpy(pslug, sv, sizeof pslug - 1);
-    else if (!strcmp(kk, "apimodel")) {
+        pslug[sizeof pslug - 1] = 0;
+    } else if (!strcmp(kk, "apimodel")) {
         strncpy(line, sv, SLUGMAX - 1);
         line[SLUGMAX - 1] = 0;
         bk_put(tbank, TB_AMOD, line, SLUGMAX);
-    } else if (!strcmp(kk, "signin"))
+    } else if (!strcmp(kk, "signin")) {
         strncpy(sg_addr, sv, sizeof sg_addr - 1);
-    else if (!strcmp(kk, "notice"))
+        sg_addr[sizeof sg_addr - 1] = 0;
+    } else if (!strcmp(kk, "notice"))
         notice = sv[0] == '1';
     else if (!strcmp(kk, "api"))
         hostport(sv, api_host, &api_port);
@@ -633,7 +636,7 @@ static void chat(void)
     part(0, P_JSON, (unsigned int)g_slug, strlen(g_slug));     /* (V123: the cheapest for a compaction, Ctrl+Return) */
     text("\",\"instructions\":\"");
     if (rqm)                            /* (V199: a request's own, rq.c's) */
-        part(bRq, P_JSON, (unsigned int)rq_sys - 0xA000, rq_sn);
+        part(bRq, P_JSON, (unsigned int)rq_sys - 0xA000, rq_sn);   /* ovl-ok: bRq is its bank */
     else
         part(tbank, P_JSON, TB_SYS, slen);
     if (C.shorta && !t_comp && !rqm)

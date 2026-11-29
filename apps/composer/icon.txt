@@ -1,0 +1,37 @@
+# Veranda Composer: a Veranda Look 3 colour icon (DECISIONS V133), style A "Sunroom";
+# written by tools/mkicons3.py write (its geometry is the source: change
+# it there). 32 rows: '.' none, 'K' the ink, 'a'-'o' entries 1-15 of the
+# icons' palette row (tools/mkicons3.py PAL).
+icon Veranda Composer
+................................
+................................
+................................
+...KKKKKKKKKKKKKKKKKKKKKKKKKK...
+..KaaaaaaaaaaaaaaaaaaaaaaaaaaK..
+.KaKKKKKKKaaaaaabaaaaaabaaaaaaK.
+.KaKaaaaaKabbbbbbbbbaaabaaaaabKc
+.KadddddaKaKKKKKbKKKaaabaaaaabKc
+.KadddddaKaKjjjjbjjKaaabaaaaabKc
+.KaKaaaaaKaKKKKKbKKKaaabaaaaabKc
+.KaKaaaaaKaaaaaabaaaaaabaaaaabKc
+.KadddddaKaaaaaabaaaaaabaaaaabKc
+.KadddddaKaaaaaabaaaaaabaaaaabKc
+.KaKaaaaaKaaaaaabbbbbbbbbbbbabKc
+.KaKaaaaaKaaaaaabKKKKKKbKKKKabKc
+.KadddddaKaaaaaabKgggggbgggKabKc
+.KadddddaKaaaaaabKKKKKKbKKKKabKc
+.KaKaaaaaKaaaaaabaaaaaabaaaaabKc
+.KaKaaaaaKaaaaaabaaaaaabaaaaabKc
+.KadddddaKaaaaaabaaaaaabaaaaabKc
+.KadddddaKaabbbbbbbaaaabaaaaabKc
+.KaKaaaaaKabKKKKbKKaaaabaaaaabKc
+.KaKaaaaaKabKgggbgKaaaabaaaaabKc
+.KadddddaKabKKKKbKKaaaabaaaaabKc
+.KadddddaKaaaaaabaaaaaabaaaaabKc
+.KaKaaaaaKaaaaaabaaaaaabaaaaabKc
+.KaKKKKKKKaaaaaabaaaaaabaaaaabKc
+..KaaaaaaabbbbbbbbbbbbbbbbbbbKcc
+...KKKKKKKKKKKKKKKKKKKKKKKKKKcc.
+....cccccccccccccccccccccccccc..
+................................
+................................

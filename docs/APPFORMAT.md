@@ -69,7 +69,7 @@ info block (others are refused: `NOT_VERANDA`).
   `app.hdr`): record n is read to `$A000` of RAM bank first + n (first:
   the application's first overlay bank; one more bank holds the last
   record's padding), so each overlay can run in place; a record may hold
-  at most 8191 bytes (else `STRUCT_MISMAT`). `LoadOverlay` with r7 = 0
+  at most 8192 bytes (else `STRUCT_MISMAT`; 8191 before V268), and the rest of its bank is cleared after it (V260: an overlay's BSS is 0 at the start). `LoadOverlay` with r7 = 0
   copies nothing and gives the bank in a and r1L, the address in r0.
 
 Before the jump the loader: sets the video mode (unless $FF), clears the

@@ -16,14 +16,23 @@
              (only UPD has files). When every file is in UPD and
              verified: the swap, in one pass of the main loop (so the
              switcher cannot put the program aside in the middle of it):
-               1. OLD/<installed build>/UNDO.LST written: every step, the
-                  system's last, the manifest after them; OLD/LAST.UPD
-                  names that folder; UPD/SWAP.ON says a swap is running
-               2. each file: the card's version moved into the OLD folder
-                  (FRename; copied and deleted when the command would be
-                  longer than the DOS takes), the new one moved from UPD
-                  into place (copied when two files share it); the same
-                  for /VERANDA/UPDATE.LST
+               1. OLD/<installed build>/UNDO.LST written: every step, in
+                  the order of the passes (V280): the applications and the
+                  rest, the system set, Veranda Update itself, the
+                  manifest; OLD/LAST.UPD names that folder; UPD/SWAP.ON
+                  says a swap is running and its phase (apps, system,
+                  done)
+               2. each file: the new one there in UPD and whole, then the
+                  card's version moved into the OLD folder, then the new
+                  one moved into place (FRename; when the command would
+                  be longer than the DOS takes, a copy to UP.TMP in the
+                  folder it goes to, read back against its CRC-32, then
+                  renamed: swap.c's cpto); a file whose bytes another one
+                  has too gets its own copy in UPD first. The system set
+                  (swap.c's sys_set): all checked whole first, then its
+                  renames back to back, then each read back, all put back
+                  if one is not right. A pass with a step that failed
+                  stops the swap before the next pass
                3. SWAP.ON and UPD removed; the backup of the update before
                   deleted (one undo is kept)
              then "Restart to finish" when a system file changed.
@@ -79,11 +88,11 @@ static void __fastcall__ t_num(const char *a, unsigned int v)
     static char t[24];
     strcpy(t, a);
     ui_num(t + strlen(t), v);
-    up_log(t, "");
+    UPLOG(t, "");
 }
 static void t_report(void)
 {
-    t_num("UP TIME ", ser_frames - t0);
+    t_num("UP TIME ", ser_now() - t0);
     t_num("UP TSETUP ", tsetup);
     t_num("UP TBODY ", tbody);
     t_num("UP TPULLS ", net_stats.pulls);
@@ -93,14 +102,17 @@ static void t_report(void)
 }
 #endif
 
-unsigned char job, checked, nchanged, nnew, nready, nsys, nskip, cur, slept, refused;
+unsigned char job, checked, nchanged, nnew, nready, nsys, nskip, cur, slept;
 unsigned long tchanged, tfetch, tdone;
+unsigned long dl_el;                   /* (V241) frames spent fetching: the speed shown */
+static unsigned int dl_t;               /* (ser_now when dl_el was last added to) */
+char dl_spd[28];
 unsigned char ifetch, nfetch;
 
 static unsigned char fh;                /* the file being written (NEW.LST, DL.TMP), 0 none */
 static unsigned char zmode, zurl;       /* (V210) the pack in use; hurl is its address on the asset host */
-static unsigned int zurl_t;             /*   since (ser_frames) */
-static unsigned int tui;                /* (V210) the progress last shown (ser_frames) */
+static unsigned int zurl_t;             /*   since (ser_now: V286, the clock read whole) */
+static unsigned int tui;                /* (V210) the progress last shown (ser_now) */
 static unsigned long dlgot;
 static unsigned char dlpass;            /* 0: the other files, 1: the system's */
 static unsigned char lastkb;
@@ -114,6 +126,8 @@ static const char *__fastcall__ base_(const char *p)
     const char *s = strrchr(p, '/');
     return s ? s + 1 : p;
 }
+
+static const char nowrite[] = "The card could not be written (/VERANDA/.SYSTEM/UPD).";
 
 static unsigned char __fastcall__ h_ok(unsigned char h)
 {
@@ -150,7 +164,7 @@ unsigned char __fastcall__ sink_dl(const unsigned char *b, unsigned int n)
     }
 #ifdef UP_TEST
     if (!dlgot)
-        tsetup += (tfb = ser_frames) - tfs;
+        tsetup += (tfb = ser_now()) - tfs;
 #endif
     if (!fh || FWrite(fh, (void *)b, n))
         return 0;
@@ -160,11 +174,14 @@ unsigned char __fastcall__ sink_dl(const unsigned char *b, unsigned int n)
     return 1;
 }
 
-static void close_fh(void)
+/* (V287) the file closed: its FClose's error (the last bytes not written) */
+static unsigned char close_fh(void)
 {
+    unsigned char e = 0;
     if (fh)
-        FClose(fh);
+        e = FClose(fh);
     fh = 0;
+    return e;
 }
 
 /*---------------------------------------------------------------- the addresses */
@@ -205,7 +222,7 @@ static void man_start(void)
     fh = FOpen(K("NEW.LST"), 'w');
     if (!h_ok(fh)) {
         fh = 0;
-        job_stop("The card could not be written (/VERANDA/.SYSTEM/UPD).");
+        job_stop(nowrite);
         return;
     }
     url_of(xmode ? X_LIST : "UPDATE.LST", 1);
@@ -214,13 +231,12 @@ static void man_start(void)
     http_get();
     job = J_MAN;
     say("Asking for the list of files ...");
-    up_log("UP GET ", hurl);
+    UPLOG("UP GET ", hurl);
 }
 
 static void check_start(void)
 {
     checked = 0;
-    refused = 0;
     nchanged = nnew = nready = nsys = nskip = 0;
     tchanged = 0;
     nents = 0;
@@ -232,7 +248,7 @@ static void check_start(void)
 
 void job_check(void)
 {
-    if (job || !tbank)
+    if (job || !tbank || pend_ask())
         return;
     xmode = 0;
     check_start();
@@ -241,7 +257,7 @@ void job_check(void)
 /* (V198) Dictionaries for Write: the same Check, of the dictionaries' list */
 void job_dict(void)
 {
-    if (job || !tbank)
+    if (job || !tbank || pend_ask())
         return;
     xmode = 1;
     check_start();
@@ -250,7 +266,8 @@ void job_dict(void)
 static void __fastcall__ man_done(unsigned char r)
 {
     const char *w;
-    close_fh();
+    if (close_fh() && r == H_OK)
+        r = H_ELOCAL;                   /* (V287) */
     job = J_NONE;
     if (r != H_OK) {
         del(K(SYS_UPD "NEW.LST"));
@@ -260,7 +277,7 @@ static void __fastcall__ man_done(unsigned char r)
         else
             strcat(line, http_why(r));
         strcat(line, ".");
-        up_log("UP NOMANIFEST ", line);
+        UPLOG("UP NOMANIFEST ", line);
         job_stop(line);
         return;
     }
@@ -268,11 +285,11 @@ static void __fastcall__ man_done(unsigned char r)
     if (w) {
         strcpy(line, "The list of files was refused: ");
         strncat(line, w, 90);
-        up_log("UP BADMANIFEST ", line);
+        UPLOG("UP BADMANIFEST ", line);
         job_stop(line);
         return;
     }
-    up_log("UP MANIFEST ", nbuild);
+    UPLOG("UP MANIFEST ", nbuild);
     cur = 0;
     job = J_SCAN;
     ui_head();
@@ -315,7 +332,7 @@ static void scan_step(void)
         ui_all();
         if (!nchanged && !nnew) {
             say(xmode ? "Every dictionary of the list is on the card (/VERANDA/DICT)." : "Up to date: the card has every file of this build.");
-            up_log("UP UPTODATE", "");
+            UPLOG("UP UPTODATE", "");
         } else {
             strcpy(line, "To update: ");
             ui_num(line + strlen(line), nchanged);
@@ -325,7 +342,7 @@ static void scan_step(void)
             ui_size(line + strlen(line), tchanged);
             strcat(line, xmode ? "). Update asks which to get." : "). Update brings them.");
             say(line);
-            up_log("UP CHANGES ", line);
+            UPLOG("UP CHANGES ", line);
         }
         return;
     }
@@ -352,8 +369,19 @@ static void dl_next(void)
     for (;;) {
         for (; cur < nents; ++cur) {
             ent_get(cur);
-            if (todo(dlpass) && !E.ready)
+            if (todo(dlpass) && !E.ready) {
+                if (E.shared) {         /* (V289) its bytes fetched already for another file */
+                    strcpy(ps, SYS_UPD);
+                    strcat(ps, E.asset);
+                    if (fcheck(ps, E.size, E.crc) == 1) {
+                        E.ready = 1;
+                        ent_put(cur);
+                        ++nready;
+                        continue;
+                    }
+                }
                 break;
+            }
         }
         if (cur < nents)
             break;
@@ -374,24 +402,24 @@ static void dl_next(void)
     fh = FOpen(K("DL.TMP"), 'w');
     if (!h_ok(fh)) {
         fh = 0;
-        job_stop("The card could not be written (/VERANDA/.SYSTEM/UPD).");
+        job_stop(nowrite);
         return;
     }
     dlgot = 0;
     toolong = 0;
 #ifdef UP_TEST
-    tfs = ser_frames;
+    tfs = ser_now();
 #endif
     crc_start();
     hsink = sink_dl;
     hrange = hkeep = 0;
     if (zmode && E.zsize) {
         /* (V210) its bytes in the pack */
-        if (zurl && ser_frames - zurl_t > 4 * 60 * 60)
+        if (zurl && ser_now() - zurl_t > 4 * 60 * 60)
             zurl = 0;                   /* (GitHub's signed address lasts 5 minutes) */
         if (!zurl) {
             url_of(npack, 0);
-            zurl_t = ser_frames;
+            zurl_t = ser_now();
         }
         hrange = hkeep = 1;             /* (one connection for the pack's files) */
         hr0 = E.zoff;
@@ -404,14 +432,15 @@ static void dl_next(void)
         url_of(E.asset, 0);
     }
     http_get();
-    up_log("UP FETCH ", E.path);
+    UPLOG("UP FETCH ", E.path);
+    spd_text();
     ui_progress(base_(E.path));
 }
 
 void job_update(void)
 {
     unsigned char i;
-    if (job)
+    if (job || pend_ask())
         return;
     if (!checked) {
         up_message("Check first:", "it fetches the list of files and compares the card.");
@@ -431,7 +460,7 @@ void job_update(void)
             strcpy(line, "it needs Veranda of ");
             strcat(line, E.min);
             strcat(line, " or later: copy the package by hand.");
-            up_log("UP TOOOLD ", E.path);
+            UPLOG("UP TOOOLD ", E.path);
             up_message("This update cannot go over this card:", line);
             return;
         }
@@ -447,10 +476,29 @@ void job_update(void)
     strcat(line, " files (");
     ui_size(line + strlen(line), tfetch);
     strcat(line, " to fetch)?");
-    if (!up_confirm(line, xmode ? "Into /VERANDA/DICT; nothing else on the card is touched." : nsys ? "Veranda restarts at the end (its system files change)." : "Your documents and settings are not touched."))
-        return;
-    refused = 0;
+    {
+        /* (V285) a build older than the card's said; with system files,
+           what the programs put aside lose with the restart */
+        static char q[100];
+        q[0] = 0;
+        if (!xmode && idate[0] && strcmp(ndate, idate) < 0)
+            strcpy(q, "This build is older than the one installed. ");
+        if (xmode)
+            strcat(q, "Into /VERANDA/DICT; nothing else on the card is touched.");
+        else if (!nsys)
+            strcat(q, "Your documents and settings are not touched.");
+        else if (!TaskCtl(TASK_INFO, 0xFF, iobuf) && iobuf[TS_COUNT])
+            strcat(q, "Veranda restarts at the end: save the work of programs put aside first.");
+        else
+            strcat(q, "Veranda restarts at the end (its system files change).");
+        UPLOG("BOX2 ", q);
+        if (!up_confirm(line, q))
+            return;
+    }
     tdone = 0;
+    dl_el = 0;
+    dl_t = ser_now();
+    dl_spd[0] = 0;
     ifetch = 0;
     dlpass = 0;
     zmode = npack[0] && !xmode && C.src == SRC_GITHUB;
@@ -459,7 +507,7 @@ void job_update(void)
     lastkb = 0xFF;
     job = J_DL;
 #ifdef UP_TEST
-    t0 = ser_frames;
+    t0 = ser_now();
     tsetup = tbody = 0;
     memset(&net_stats, 0, sizeof net_stats);
 #endif
@@ -472,30 +520,35 @@ static void dl_tick(void)
 {
     unsigned char r = http_poll(), kb;
     unsigned long c;
+    unsigned int now = ser_now();
+    dl_el += (unsigned int)(now - dl_t); /* (V241: 32 bits; ser_frames wraps at 18 min) */
+    dl_t = now;
     if (r == H_RUN) {
         kb = (unsigned char)(tdone >> 10);
-        if (kb != lastkb && ser_frames - tui >= 20) {
+        if (kb != lastkb && ser_now() - tui >= 20) {
             lastkb = kb;                /* (V210: three times a second at most: it takes 44 ms) */
-            tui = ser_frames;
+            tui = ser_now();
+            spd_text();
             ui_progress(0);
         }
 #ifdef UP_TEST
         if (t_aside_at && dlgot >= (unsigned long)t_aside_at << 10) {
             t_aside_at = 0;
-            up_log("UP ALT+TAB", "");
+            UPLOG("UP ALT+TAB", "");
             TaskCtl(TASK_ASIDE, 0, 0);
         }
 #endif
         return;
     }
-    close_fh();
+    if (close_fh() && r == H_OK)
+        r = H_ELOCAL;                   /* (V287: not whole on the card) */
     c = r == H_OK ? crc_end() : 0;
     if (hrange && (r == H_OK ? dlgot != E.size || c != E.crc
                    : zbad || toolong || r == H_E404 || r == H_ESTATUS || r == H_EREDIR || r == H_EURL || r == H_EHDR)) {
         /* (V210) the pack did not give it whole: its address asked again
            if it was kept, else this file and the rest from their own */
         del(K(SYS_UPD "DL.TMP"));
-        up_log("UP NOT FROM THE PACK ", E.path);
+        UPLOG("UP NOT FROM THE PACK ", E.path);
         if (zurl)
             zurl = 0;
         else
@@ -508,26 +561,29 @@ static void dl_tick(void)
     if (r == H_OK) {
         if (dlgot != E.size || c != E.crc) {
             del(K(SYS_UPD "DL.TMP"));
-            refused = 1;
             strcpy(line, "Refused: ");
             strcat(line, base_(E.path));
             strcat(line, dlgot != E.size ? " came with the wrong size" : " failed its CRC-32 check");
-            up_log("UP REFUSED ", E.path);
+            UPLOG("UP REFUSED ", E.path);
             job_stop(line);
             up_message(line, "Nothing on the card was changed.");
             return;
         }
 #ifdef UP_TEST
-        tbody += ser_frames - tfb;
+        tbody += ser_now() - tfb;
 #endif
         zurl = hrange;                  /* (V210: hurl the pack's address now) */
         ChDir(K(UPD_DIR));
         FDelete(E.asset);
-        FRename(K("DL.TMP"), E.asset);
+        if (FRename(K("DL.TMP"), E.asset) || dosStatus >= 20) {
+            del(K(SYS_UPD "DL.TMP"));   /* (V281: not ready unless it has its name) */
+            job_stop(nowrite);
+            return;
+        }
         E.ready = 1;
         ent_put(cur);
         ++nready;
-        up_log("UP VERIFIED ", E.path);
+        UPLOG("UP VERIFIED ", E.path);
         ++cur;
         dl_next();
         return;
@@ -535,7 +591,6 @@ static void dl_tick(void)
     del(K(SYS_UPD "DL.TMP"));
     if (toolong)
         r = 0xFE;
-    refused = r;
     if (r == H_ECANCEL) {
         job_stop("Stopped: nothing on the card was changed; Update goes on from here.");
         return;
@@ -549,7 +604,7 @@ static void dl_tick(void)
         strcat(line, ": ");
         strcat(line, http_why(r));
     }
-    up_log("UP FAILED ", line);
+    UPLOG("UP FAILED ", line);
 #ifdef UP_TEST
     {
         static char t[48];
@@ -562,7 +617,7 @@ static void dl_tick(void)
         ui_num(t + strlen(t), ser_oe);
         strcat(t, " LOST ");
         ui_num(t + strlen(t), ser_lost);
-        up_log(t, "");
+        UPLOG(t, "");
     }
 #endif
     job_stop(line);
@@ -617,10 +672,11 @@ void job_aside(void)
 void job_wake(void)
 {
     http_cancel();
-    up_log("UP BACK", "");
+    UPLOG("UP BACK", "");
     if (job == J_MAN)
         man_start();
     else if (job == J_DL) {
+        dl_t = ser_now();               /* (the time set aside not counted) */
         tdone -= dlgot;
         --ifetch;
         dl_next();

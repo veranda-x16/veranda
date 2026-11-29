@@ -28,9 +28,11 @@ and the glue are Veranda's. The manual: `docs/manual/MIDI-Player.md`.
 - **Overlay 6**: `now.c`, now playing: the display (the Calculator's big
   digits: the time, the bar and its beats, the tempo), the progress bar,
   the lyrics.
-- `mkpics.py` writes `pics.h` (the toolbar's signs), `digits.h` (the
-  display's digits) and `notes.h` (the small letters of the notes'
-  names, put up as raw bitmaps: the kernel's text is far slower).
+- `mkpics.py` writes `pics.h` (the toolbar's signs). The display's
+  digits (`digits.h`), the small letters of the notes' names (`notes.h`,
+  put up as raw bitmaps: the kernel's text is far slower) and the General
+  MIDI programs' names (`gmnames.h`) are the music kit's,
+  `apps/musickit/`, shared with Veranda Composer (DECISIONS V217).
 - **RAM banks**: the overlays, two for the playlist, and a song whole in
   as many as it takes (one run: both engines read on from bank to bank).
 - **The tick**: `intTopVector`, 60 a second, in the interrupt (menus,

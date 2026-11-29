@@ -1,9 +1,16 @@
 /* Veranda SDK: an alert in Veranda Look 3 "Sunroom" (lib/veranda.lib,
-   its own object; DECISIONS V148): the program's icon at the left, a bold
-   headline, a plain explanation under it (wrapped to the box, up to three
-   lines), the buttons at the bottom right; the default one (OK, Yes) has
-   the kernel's double frame (V146). A dialog box (DoDlgBox) 38 cards wide,
-   card aligned, centred on the screen.
+   its own object; DECISIONS V148, V240): the program's icon at the left,
+   a bold headline, a plain explanation under it, the buttons at the
+   bottom right; the default one (OK, Yes) has the kernel's double frame
+   (V146). A dialog box (DoDlgBox), card aligned, centred on the screen,
+   that fits its texts (V240): 38 cards wide, wider (up to 70) while the
+   headline takes more than two lines or the explanation more than three,
+   then as tall as they need (the headline up to three lines, the
+   explanation up to fourteen; only past those, the last line ends with
+   "..."); the texts wrapped at their spaces. vr_box_width (vr.h) set
+   before the call gives the width instead (cards, 24-70). The texts are
+   measured in the UI font: the system font is the current one after the
+   call (as sysui's ui_text leaves it).
 
    Keys: Return is the default button (OK or Yes), Esc is Cancel (or No,
    or OK in a message).
@@ -30,7 +37,7 @@
 
 extern const unsigned char *vr_alert_icon;
 
-/* kind VA_...; head: the headline (one line, bold); text: the explanation
+/* kind VA_...; head: the headline (bold); text: the explanation
    (0 or "": none). Returns OK, YES, NO or CANCEL (veranda.h). */
 unsigned char __fastcall__ vr_alert(unsigned char kind, const char *head, const char *text);
 

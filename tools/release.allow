@@ -33,6 +33,10 @@ VERANDA/VERANDA.SYS
 VERANDA/RBOOT
 VERANDA/SHELL.cvt
 VERANDA/Veranda Setup.cvt
+# (V280) RESCUE, ROM BASIC's: the system files of the last update back
+# from .SYSTEM/OLD when Veranda does not start; not a system file (put
+# in place with the applications, before the system files move)
+VERANDA/RESCUE
 
 # Veranda's applications and desk accessories (this repository's apps/)
 VERANDA/APPS/Paint.cvt
@@ -54,6 +58,34 @@ VERANDA/APPS/About this X16.cvt
 # MooingLemur's Melodius MIDI engine and ZSMKit inside it (MIT, Copyright
 # (c) 2023 MooingLemur: apps/midiplay/vendor/, their LICENSE files)
 VERANDA/APPS/MIDI Player.cvt
+# Veranda Composer (apps/composer, DECISIONS V217, V218): Veranda's own, MIT
+VERANDA/APPS/Veranda Composer.cvt
+# its sample pack, the Veranda Kit (V224): synthesised by tools/mksamples.py, MIT
+VERANDA/SAMPLES/VKIT/KICK.WAV
+VERANDA/SAMPLES/VKIT/SNARE.WAV
+VERANDA/SAMPLES/VKIT/HAT.WAV
+VERANDA/SAMPLES/VKIT/OHAT.WAV
+VERANDA/SAMPLES/VKIT/CLAP.WAV
+VERANDA/SAMPLES/VKIT/TOM.WAV
+VERANDA/SAMPLES/VKIT/CRASH.WAV
+VERANDA/SAMPLES/VKIT/BASS.WAV
+# its demo songs (V225): the music of BLAST GRID, the user's own game, by its
+# author's choice, converted by tools/bg2vcs.py; credited in CREDITS.TXT
+DOCUMENTS/Composer Songs/Battle.vcs
+DOCUMENTS/Composer Songs/Boss Final.vcs
+DOCUMENTS/Composer Songs/Boss.vcs
+DOCUMENTS/Composer Songs/CREDITS.TXT
+DOCUMENTS/Composer Songs/Game Over.vcs
+DOCUMENTS/Composer Songs/Hurry.vcs
+DOCUMENTS/Composer Songs/LOSSES.TXT
+DOCUMENTS/Composer Songs/Stage Clear.vcs
+DOCUMENTS/Composer Songs/Title.vcs
+DOCUMENTS/Composer Songs/Victory.vcs
+DOCUMENTS/Composer Songs/World 1.vcs
+DOCUMENTS/Composer Songs/World 2.vcs
+DOCUMENTS/Composer Songs/World 3.vcs
+DOCUMENTS/Composer Songs/World 4.vcs
+DOCUMENTS/Composer Songs/World 5.vcs
 VERANDA/APPS/Veranda Update.cvt
 VERANDA/APPS/FontEd.cvt
 VERANDA/APPS/Calculator.cvt

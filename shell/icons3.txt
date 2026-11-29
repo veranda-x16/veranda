@@ -3,7 +3,8 @@
 # the ports of GEOS programs and the programs of other repositories
 # (Veranda Write, Veranda Calc, Solitaire, the MOD and SID players,
 # the games), which carry no icon of their own; packed by
-# tools/mkicons3.py lib into the shell's overlay records 13-15.
+# tools/mkicons3.py lib into the shell's overlay records 13 and 14
+# (past 24: ovf, after overlay 17's code; V207).
 # Written by tools/mkicons3.py write (the geometry is the source).
 # A program of another repository can carry its own instead: its
 # app.hdr's "icon3 = icon.txt" (tools/vpack.py) with its block copied

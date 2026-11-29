@@ -17,7 +17,8 @@
 .global S_k_ChDir, S_k_EnterDeskTop, S_k_GetFile, S_k_TaskCtl
 .export k_EnterDeskTop
 .import SysLoad, AlarmCheck, prBlock, prMode
-.export AudioOff, AudioReset, GoC
+.export AudioOff, AudioReset, GoC, Hooks, Silence
+.import IrqEntry, BrkEntry
 .import gA, gT, FarGo, E_ToBasic
 
 KEYHDL = $032E                  ; the ROM's key number hook
@@ -236,18 +237,20 @@ SysInit:
 	jsr k_chrout
 	php
 	sei
-	lda KEYHDL
+	lda kSavedKeyHook+1     ; (V261) the ROM's hook kept only at the first
+	bne @h1                 ; Init, or after ToBASIC (it zeroes the copy):
+	lda KEYHDL              ; never a program's
 	cmp #<KeyHook
 	bne @h
 	lda KEYHDL+1
 	cmp #>KeyHook
-	beq @h1                 ; (already: CrashInit)
+	beq @h1                 ; (already)
 @h:	lda KEYHDL
 	sta kSavedKeyHook
 	lda KEYHDL+1
 	sta kSavedKeyHook+1
-	LoadW KEYHDL, KeyHook
-@h1:	plp
+@h1:	LoadW KEYHDL, KeyHook
+	plp
 	; the pointer, in the middle, on
 	FARCALL PointerInit
 	FARCALL MouseInit
@@ -555,11 +558,72 @@ FxCheck:
 	rts
 
 ;---------------------------------------------------------------
+; Silence (DECISIONS V267; AppReset, CrashInit): the notes a program left
+; sounding stop with it. The PSG's voices 0-13 volume 0 (14 and 15 are
+; Veranda's own sounds, V65: left to them); the YM2151's eight channels
+; keyed off (register $08 = the channel: its four operators off), each
+; write after the chip's busy flag clears (256 reads at most: no chip, or
+; a stuck one, does not hang) and its data at least 10 cycles after its
+; address (the X16's documented write timing: a real YM2151 drops a write
+; that comes sooner). The interrupt off meanwhile. a, x, y changed
+;---------------------------------------------------------------
+YM_ADDR = $9F40
+YM_DATA = $9F41
+Silence:
+	php
+	sei
+	stz VERA_CTRL
+	LoadB VERA_ADDR_L, <(VRAM_PSG + 2)      ; voice 0's volume, then every
+	LoadB VERA_ADDR_M, >(VRAM_PSG + 2)      ; 4th byte
+	LoadB VERA_ADDR_H, ^VRAM_PSG | $30
+	ldx #14
+@p:	stz VERA_DATA0
+	dex
+	bne @p
+	ldx #7
+@y:	ldy #0
+@b:	bit YM_DATA             ; bit 7: busy
+	bpl @f
+	dey
+	bne @b
+@f:	lda #$08                ; KON: the channel, no operator on
+	sta YM_ADDR
+	nop                     ; (10 cycles, then the store's own 4)
+	nop
+	nop
+	nop
+	nop
+	stx YM_DATA
+	dex
+	bpl @y
+	plp
+	rts
+
+;---------------------------------------------------------------
+; Hooks (DECISIONS V261): the ROM's key number hook ($032E), the interrupt
+; vector ($0314) and the BRK vector ($0316) the kernel's own again, with
+; the interrupt off: a program that chained its own routines onto them
+; left them pointing into RAM the next program is loaded over (the loader
+; before a load, the switcher's Resume through FarGo; CrashInit). The
+; ROM's own (their copies kSavedKeyHook, kRomIrq, kRomBrk) stay. a, x, y kept
+;---------------------------------------------------------------
+Hooks:	php
+	sei
+	pha
+	LoadW KEYHDL, KeyHook
+	LoadW irqvec, IrqEntry
+	LoadW brkvec, BrkEntry
+	pla
+	plp
+	rts
+
+;---------------------------------------------------------------
 ; AppReset (the loader, before an application starts): GEOS's start-up
 ; state; a = the video mode ($FF: the one there is), the screens cleared
 ;---------------------------------------------------------------
 AppReset:
 	pha
+	jsr Silence             ; (V267) the last program's notes
 	FARCALL PrReset         ; a PDF document left open (bank P)
 	jsr StateReset
 	jsr SetName
@@ -745,8 +809,9 @@ AudioOff:
 	sei
 	pha
 	lda VERA_IEN
-	and #<~(VERA_AFLOW | VERA_LINEIRQ) ; (V91: a line interrupt too: nobody
-	sta VERA_IEN            ; would acknowledge it, the ROM's handler does not)
+	and #<~(VERA_AFLOW | VERA_LINEIRQ | VERA_SPRCOL) ; (V91: a line interrupt
+	sta VERA_IEN            ; too, V268: a sprite collision's: nobody would
+				; acknowledge it, the ROM's handler does not)
 	stz AUDIO_RATE
 	pla
 	plp

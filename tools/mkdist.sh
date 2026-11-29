@@ -6,6 +6,8 @@
 # <dest> gets what goes on the card's top level:
 #   VERANDA/            VERANDA.PRG, AUTOBOOT.X16 (the same file: BOOT in
 #                       this folder starts Veranda), VERANDA.SYS, RBOOT,
+#                       RESCUE (V280: ROM BASIC's, the system files of the
+#                       last update back from .SYSTEM/OLD),
 #                       SHELL.cvt, Veranda Setup.cvt, README.txt,
 #                       UPDATE.LST (Veranda Update's list of the package's
 #                       files: tools/mkmanifest.py, written last; V130)
@@ -33,7 +35,9 @@
 #   DOCUMENTS/          the user's files: VeraBASIC Examples/ (the example
 #                       programs and the tutorial's steps), Garden.brd (Bird
 #                       Watch's document; Bird Watch, a made application,
-#                       is in VERANDA/APPS: V99)
+#                       is in VERANDA/APPS: V99), Composer Songs/ (Veranda
+#                       Composer's demo songs: the music of BLAST GRID, with
+#                       its credit; V225)
 # No .SYSTEM: the shell makes it, and Veranda Setup, which moves a card of
 # the layout before into this one, runs once on it (its LAYOUT.LOG there).
 #
@@ -122,7 +126,7 @@ $PY tools/apigen.py api/veranda.api build/gen >/dev/null || die "the API table"
 $PY tools/kbuild.py >/dev/null || die "the kernel does not build"
 tools/mksdk.sh "$WORK/sdk" >/dev/null || die "the SDK does not install"
 SDK=$WORK/sdk
-cp build/VERANDA.PRG build/VERANDA.SYS build/RBOOT "$V/"
+cp build/VERANDA.PRG build/VERANDA.SYS build/RBOOT build/RESCUE "$V/"
 cp build/VERANDA.PRG "$V/AUTOBOOT.X16"
 cp -r shell "$WORK/b/shell"
 rm -f "$WORK/b/shell"/*.cvt "$WORK/b/shell"/*.bin "$WORK/b/shell"/*.map
@@ -167,6 +171,13 @@ app apps/about "$V/APPS" "About.cvt=About this X16.cvt"
 # MIDI Player (DECISIONS V205): MooingLemur's Melodius MIDI engine and
 # ZSMKit (MIT) built from apps/midiplay/vendor
 app apps/midiplay "$V/APPS" "MIDIPlay.cvt=MIDI Player.cvt"
+# Veranda Composer (DECISIONS V217, V218): loops on the YM2151, .VCS songs
+app apps/composer "$V/APPS" "Composer.cvt=Veranda Composer.cvt"
+# (its sample pack, the Veranda Kit, synthesised: V224; its demo songs, the
+# music of BLAST GRID with its author's credit: V225)
+mkdir -p "$V/SAMPLES/VKIT" "$DEST/DOCUMENTS/Composer Songs"
+$PY tools/mksamples.py "$V/SAMPLES/VKIT" || die "tools/mksamples.py"
+cp apps/composer/songs/* "$DEST/DOCUMENTS/Composer Songs/"
 app apps/update "$V/APPS" "Update.cvt=Veranda Update.cvt"
 # (its PC source runs on a PC: PC/; V130)
 cp tools/update_server.py "$DEST/PC/update_server.py"
@@ -347,7 +358,8 @@ if [ $MONO = 0 ]; then vidkit_player; fi
 
 THE FOLDERS (DECISIONS V71)
   /VERANDA            the system: VERANDA.PRG, VERANDA.SYS, AUTOBOOT.X16,
-                      RBOOT, SHELL.cvt (the desktop), Veranda Setup
+                      RBOOT, SHELL.cvt (the desktop), Veranda Setup,
+                      RESCUE (below)
   /VERANDA/APPS       the applications and desk accessories
   /VERANDA/FONTS      fonts every program can load (Gate Sans; Gate Mono 10
                       and 12, monospaced)
@@ -379,9 +391,21 @@ START
 The shell opens in /DOCUMENTS; disk > documents opens it again, the card
 icon the card's top folder. Double-click a document to open it with its
 application from /VERANDA/APPS (.X16S .XLSX .ODS .CSV Veranda Calc, .TXT
-Veranda Edit, .MOD MOD Player, .MID .MIDI .ZSM MIDI Player, .SID SID Player,
-.D64 .D71 .D81 Archive, .TEL Term, .BMP View, .BAS VeraBASIC). BASIC (keep
-Veranda): back with SYS 35328, or LOAD"RBOOT" and RUN (in /VERANDA).
+Veranda Edit, .MOD MOD Player, .MID .MIDI .ZSM MIDI Player, .VCS Veranda
+Composer, .SID SID Player, .D64 .D71 .D81 Archive, .TEL Term, .BMP View,
+.BAS VeraBASIC). BASIC (keep Veranda): back with SYS 35328, or LOAD"RBOOT"
+and RUN (in /VERANDA).
+
+IF VERANDA DOES NOT START AFTER AN UPDATE
+  If the power went off while Veranda Update replaced the system files,
+  the X16 may say that VERANDA.PRG and VERANDA.SYS are not of one build.
+  At the READY. prompt type:
+    DOS"CD:/VERANDA"
+    LOAD"RESCUE"
+    RUN
+  RESCUE puts the system files of the last update back from
+  /VERANDA/.SYSTEM/OLD. Then type BOOT, open Veranda Update and choose
+  Undo when it asks whether to finish or undo the update.
 
 VERANDA FTP
   An FTP client through TexElec's Serial & ESP32 Network Card (its Wi-Fi

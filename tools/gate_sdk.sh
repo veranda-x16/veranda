@@ -124,10 +124,33 @@ $PY "$SDK/tools/vpack.py" --load 0x0801 -o "$O/app.cvt" tests/ovlc/app.hdr "$O/a
 	|| fail "vpack (banked overlays)"
 [ "$(field "$O/app.cvt" flags)" = 1 ] && [ "$(field "$O/app.cvt" api)" = 2 ] || fail "vpack: flags or API level"
 run_cvt "$O/app.cvt" "OVLC 0175 [0-9A-F]* OK"
-for l in "OVLC ONE" "OVLC TWO" "OVLC ONE AGAIN"; do
+for l in "OVLC ONE" "OVLC TWO" "OVLC ONE AGAIN" "OVLC FREE 0 OK"; do
 	grep -q "^$l" "$O/runcvt/console.txt" || fail "tests/ovlc: no \"$l\""
 done
 ok "C overlays in place: two records at \$A000 in consecutive banks, run there; they call the kernel and a heap accessor; their data stays (cc65's zero page at \$$1-\$$2)"
+# (V260) their BSS 0 at the start when the banks held something else: a
+# test kernel that fills every free bank with $FF before a program loads
+# (-D DIRTY_BANKS, gate dirty's); overlay 1's counter, overlay 2's 6000 bytes
+$PY tools/kbuild.py --out "$OUT/dirtyk" -D DIRTY_BANKS=1 >/dev/null || fail "the DIRTY_BANKS kernel does not build"
+d=$O/dirty
+mkdir -p "$d"
+cp "$O/app.cvt" "$d/AUTOSTART.cvt"
+cp "$OUT/dirtyk/VERANDA.PRG" "$OUT/dirtyk/VERANDA.SYS" "$d/"
+(cd "$d" && SDL_VIDEODRIVER=dummy timeout -s INT 30 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
+	-warp -sound none -echo > console.txt 2>&1) || true
+grep -q "OVLC 0175 [0-9A-F]* OK" "$d/console.txt" && grep -q "OVLC ONE$" "$d/console.txt" \
+	&& grep -q "^OVLC BSS 0" "$d/console.txt" \
+	|| { grep -a OVLC "$d/console.txt"; fail "banked overlays in banks that held \$FF: their BSS is not 0"; }
+ok "the overlays' BSS 0 at the start in banks that held \$FF (a DIRTY_BANKS kernel): the loader clears each bank after its record"
+# (V268) a .cvt cut short (its last 100 bytes gone: padding, the program whole) is refused, not started
+d=$O/short
+mkdir -p "$d"
+$PY -c "import sys; d=open(sys.argv[1],'rb').read(); open(sys.argv[2],'wb').write(d[:-100])" "$O/app.cvt" "$d/AUTOSTART.cvt"
+cp build/VERANDA.PRG build/VERANDA.SYS "$d/"
+(cd "$d" && SDL_VIDEODRIVER=dummy timeout -s INT 20 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
+	-warp -sound none -echo > console.txt 2>&1) || true
+grep -a -q "OVLC" "$d/console.txt" && fail "a .cvt cut short was started"
+ok "a .cvt cut short is refused (the loader checks what each read brought)"
 # a C program with a menu and a dialog box, played by a script
 U=$OUT/cui
 mkdir -p "$U"
@@ -136,4 +159,11 @@ cl65 -t none --cpu 65C02 -O -I "$SDK/include" --asm-include-dir "$SDK/include" -
 run_raw "$U/app.bin" "C PRESS AFTER THE BOX"
 grep -q "C DIALOG 01 AC$" "$U/run/console.txt" || fail "tests/sdk_ui.c: no \"C DIALOG 01 AC\""
 ok "C: a menu action opens a dialog box; the script types A, B, Backspace, C into its field and presses OK; DoDlgBox returns OK to C, the field's text \"AC\" 0-terminated (V39); a press where its OK icon was reaches otherPressVec (V40)"
+# (V266) no overlay of a program here uses another overlay's variables, or
+# keeps a pointer to its constants where another overlay reads it: each
+# program with banked overlays built with cl65's debug information
+# (tools/check_ovlvars.py)
+$PY tools/check_ovlvars.py --sdk "$SDK" --out "$(pwd)/$OUT/ovlvars" > "$OUT/ovlvars.txt" 2>&1 \
+	|| { grep -v '^ok' "$OUT/ovlvars.txt"; fail "an overlay uses another's variables (tools/check_ovlvars.py)"; }
+ok "tools/check_ovlvars.py: $(grep -c '^ok' "$OUT/ovlvars.txt") programs with banked overlays, none uses another overlay's variables or keeps a pointer to its constants"
 echo "GATE sdk: PASS"

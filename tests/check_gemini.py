@@ -560,7 +560,7 @@ ok('No: the request line https://example.com/page.html (the absolute URL: a Gemi
    'tests/web/article.html converted by tools/web_proxy.py and shown: %d rows equal to the model\'s (web.png); its '
    'link "[1] cherry variety" followed through the proxy without a box' % len(wm.rows))
 need(val('GE TEST CANCELLED ') is not None and val('GE TEST TYPED BOXES ') == 0, 'Cancel, the typed address')
-need(any(b.startswith('Web pages (now 0): 0 ask each time') for b in bx) and any(b.startswith('Web pages (now 2)') for b in bx) and any(b.startswith('Pictures: the largest') for b in bx) and any(b.startswith('My proxy, host:port') for b in bx),
+need(any(b.startswith('Web pages (now 0): 0 ask each time') for b in bx) and any(b.startswith('Web pages (now 2)') for b in bx) and any(b.startswith('Pictures: the largest') for b in bx) and any(b.startswith('Proxy host:port') for b in bx),
      'the setting\'s boxes: %s' % bx)
 cfg = open(os.path.join(R, 'VERANDA', '.SYSTEM', 'GEMINI.CFG'), 'rb').read()
 wantc = ('web=3\r\nproxy=localhost:%d\r\npictures=56\r\nwplang=pl\r\nwaffle=gemini://127.0.0.1:%d/cgi-bin/waffle.cgi/view\r\n'

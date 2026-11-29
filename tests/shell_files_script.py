@@ -144,14 +144,14 @@ def a_part(d, extra, upto_find=False):
     p.click(*S.cell(root.index('Gone.txt')))
     p.menu('file', 'delete')
     p.wait(20)
-    p.click(S.YES_X, S.YES_Y)
+    p.click(*S.yes_at('Move this to the trash?', 'Gone.txt'))
     p.wait(40)
     files = [n for n in files if n != 'Gone.txt']
     root = S.listing(dirs, files)
     p.click(*S.cell(root.index('Old')))
     p.menu('file', 'delete')
     p.wait(20)
-    p.click(S.YES_X, S.YES_Y)
+    p.click(*S.yes_at('Move this folder and all in it to the trash?', 'Old'))
     p.wait(40)
     dirs = [n for n in dirs if n != 'Old']
     root = S.listing(dirs, files)
@@ -183,7 +183,7 @@ def b_part(d, extra, cancel):
     if cancel:
         p.menu('disk', 'empty')
         p.wait(20)
-        p.click(S.YES_X, S.YES_Y)
+        p.click(*S.yes_at('Empty the trash?', 'What is in it is deleted for good.'))
         p.wait(40)
     p.click(*S.cell(root.index('Big')))
     p.menu('file', 'copy')

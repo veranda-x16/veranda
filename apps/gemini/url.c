@@ -496,7 +496,7 @@ static const unsigned int cp437u[128] = {
 
 void u_load(void)
 {
-    BankCopy((void *)cp437u, (void *)0xBB00, sizeof cp437u, bOv5, doc_bank + DOCBANKS + 1);
+    BankCopy((void *)cp437u, (void *)0xBB00, sizeof cp437u, bOv5, doc_bank + DOCBANKS + 1);   /* ovl-ok */
     ov4(w_load);                        /* (the web's settings) */
 }
 

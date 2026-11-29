@@ -48,7 +48,10 @@ unsigned char __fastcall__ pget(unsigned int x, unsigned char y);
 void __fastcall__ pset(unsigned int x, unsigned char y);   /* = pa_c */
 unsigned char __fastcall__ uget(unsigned int x, unsigned char y);   /* undo's whole copy */
 void urow_save(void);           /* row pa_y, pa_x .. + pa_n - 1: to undo's copy */
-void urow_swap(void);           /* exchanged with undo's copy */
+void urow_swap(void);
+extern unsigned char usaved[30], ulazy;   /* (V271) a stroke's rows kept (pic.s) */
+void __fastcall__ urow_keep(int a, int b);  /* rows a .. b (clipped) not kept yet: kept */
+void urow_undo(void);           /* row pa_y exchanged if kept (always when not ulazy) */           /* exchanged with undo's copy */
 void row_get(void);             /* to rowbuf */
 void row_put(void);             /* from rowbuf */
 void old_row(void);             /* (V172) obuf's two rows of Paint's at half size to rowbuf */
@@ -71,6 +74,7 @@ void __fastcall__ d_line(int x0, int y0, int x1, int y1);
 void __fastcall__ d_rect(int l, int t, int r, int b, unsigned char filled);
 void __fastcall__ d_oval(int l, int t, int r, int b, unsigned char filled);
 void __fastcall__ d_erase(int x, int y);
+void __fastcall__ d_erase_to(int x0, int y0, int x1, int y1);
 unsigned char __fastcall__ d_fill(int x, int y);           /* 0: nothing to fill */
 void __fastcall__ d_box(int l, int t, int r, int b);       /* the change's box grows */
 extern unsigned char mbuf[176];

@@ -35,7 +35,7 @@ kPrefs:		.byte 0         ; the settings' flags (V56, kernel/s/prefs.s): bit 7
 				; the sounds off, bit 6 menu ticks, bits 0-1 the
 				; pointer's speed
 kLoopF:		.byte 0         ; frames since the main loop last ran (FbIrq: the busy pointer)
-kBlanked:	.byte 0         ; $80: the screen is blanked (FbIrq)
+kBlanked:	.byte 0         ; $80: the screen is blanked (FbIrq), bits 0-1 the output mode it had (V263)
 kKeyAct:	.byte 0         ; $80: a key came (KeyPoll; FbIrq: idle, wake)
 
 .segment "CODE"

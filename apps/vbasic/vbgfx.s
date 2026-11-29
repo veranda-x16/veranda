@@ -26,6 +26,8 @@ poct:	.res NSLOT
 plen:	.res NSLOT
 pwhole: .res NSLOT * 2          ; frames of a whole note (the tempo)
 ptext:	.res NSLOT * PLEN
+pready:	.res 1                  ; (V260) not 0 once SOUND OFF set the slots free:
+				; the interrupt runs before a program's start
 
 mn:	.res 1                  ; menus
 mni:	.res 1                  ; items
@@ -505,6 +507,7 @@ g_soundoff:
 @s:	sta pvoice,x
 	dex
 	bpl @s
+	sta pready
 	lda #0
 	jsr psg
 	ldx #14 * 4
@@ -656,6 +659,8 @@ g_play:	lda xi+1
 
 ; the interrupt: every tune's next frame (r0-r15 only)
 snd_tick:
+	lda pready
+	beq @r
 	ldx #NSLOT - 1
 @s:	lda pvoice,x
 	cmp #$FF
@@ -665,7 +670,7 @@ snd_tick:
 	ldx r6L
 @n:	dex
 	bpl @s
-	rts
+@r:	rts
 tune:	lda poff,x
 	beq @1
 	dec poff,x

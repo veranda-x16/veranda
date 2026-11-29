@@ -52,6 +52,9 @@ STEPS = [
     # stage 4 (V171): the brush, the spray, the text, the clipboard, the palette
     ('colour_a', 0x22), ('tool', BRUSH), ('pencil', [(200, 60), (210, 66), (220, 70), (240, 64)]), ('snap',),
     ('tool', SPRAY), ('pencil', [(250, 100), (255, 104), (260, 110)]), ('snap',),
+    # (V271) a long stroke over most rows (undo keeps them as it reaches them), undone and back
+    ('tool', BRUSH), ('pencil', [(60, 30), (90, 70), (120, 130), (160, 190), (200, 236), (300, 230), (310, 32)]), ('snap',),
+    ('menu', 'edit', 0), ('snap',), ('menu', 'edit', 0), ('snap',),
     ('tool', TEXT), ('textat', (120, 50)), ('type', 'Hi X16'), ('key', RETURN), ('snap',),
     ('tool', SELECT), ('drag', (50, 40), (90, 70)), ('menu', 'edit', 2), ('menu', 'edit', 3),
     ('paste', (200, 150)), ('snap',), ('shot', 'pasted'),

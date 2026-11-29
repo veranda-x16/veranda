@@ -13,10 +13,13 @@ usage: kbuild.py [--out build] [-D NAME=VALUE ...] [--sysfont font.bin]
    each bank alone at $A000 (cfg/bank.cfg) against the resident core's
    exported symbols only: a direct reference to another bank's code does
    not link (use FARCALL)
-5. VERANDA.SYS: two header bytes, then the banks in order (8 KB each:
-   G, G2, U, F, S, X, P, T, W);
-   VERANDA.PRG: loader/loader.s with the resident image
-Prints the sizes. -D passes a define to every source (test builds).
+5. VERANDA.SYS: two header bytes (V280: the build stamp), then the banks
+   in order (8 KB each: G, G2, U, F, S, X, P, T, W);
+   VERANDA.PRG: loader/loader.s with the resident image, the build stamp
+   last; RESCUE (V280): loader/rescue.bas tokenized
+Prints the sizes. -D passes a define to every source (test builds), as
+does each NAME=VALUE in the environment's KBUILD_DEFS (V260: gate dirty
+runs other gates with a test kernel).
 --sysfont: a GEOS font file as the system font, without the fast path
 (gate ui: GEOS 64's font, built from the reference at gate time).
 """
@@ -24,6 +27,7 @@ import os
 import re
 import subprocess
 import sys
+import zlib
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 BANKS = ['G', 'G2', 'U', 'F', 'S', 'X', 'P', 'T', 'W', 'C']    # logical order: kernel.inc BANK_*
@@ -57,6 +61,8 @@ def main():
     for i, x in enumerate(a):
         if x == '-D':
             defs += ['-D', a[i + 1]]
+    for d in os.environ.get('KBUILD_DEFS', '').split():    # (V260: gate dirty's
+        defs += ['-D', d]                                   # kernel under any gate)
     gen, kgen, kobj = os.path.join(out, 'gen'), os.path.join(out, 'kgen'), os.path.join(out, 'k')
     for d in (gen, kgen, kobj):
         os.makedirs(d, exist_ok=True)
@@ -233,20 +239,37 @@ def main():
     # (each run its own names, so two builds at once, make -j, never rename
     # each other's files, V108)
     tmp = '.new%d' % os.getpid()
+    # (V280) the build stamp: the low 16 bits of the CRC-32 of the resident
+    # core and the banks, VERANDA.SYS's two header bytes (LOAD skips them)
+    # and VERANDA.PRG's last two; the loader starts the kernel only when
+    # they agree (an update cut short between the two files). Never $A000,
+    # the header of a VERANDA.SYS from before V280
+    stamp = zlib.crc32(bytes(image[2:]), zlib.crc32(open(os.path.join(kobj, 'resident.bin'), 'rb').read())) & 0xFFFF
+    if stamp == 0xA000:
+        stamp ^= 1
+    image[0:2] = bytes([stamp & 0xFF, stamp >> 8])
     open(os.path.join(out, 'VERANDA.SYS' + tmp), 'wb').write(image)
 
-    run(['ca65', '--cpu', '65C02'] + inc + ['--bin-include-dir', kobj, os.path.join(ROOT, 'loader', 'loader.s'),
-         '-o', os.path.join(kobj, 'loader.o')])
+    run(['ca65', '--cpu', '65C02'] + inc + ['-D', 'STAMP=%d' % stamp, '--bin-include-dir', kobj,
+         os.path.join(ROOT, 'loader', 'loader.s'), '-o', os.path.join(kobj, 'loader.o')])
     lo = os.path.join(kobj, 'loader.o')
     run(['ld65', '-C', 'cfg/loader.cfg', '-o', os.path.join(out, 'VERANDA.PRG' + tmp), lo, ressyms])
     run(['ca65', '--cpu', '65C02'] + inc + [os.path.join(ROOT, 'loader', 'rboot.s'), '-o', os.path.join(kobj, 'rboot.o')])
     run(['ld65', '-C', 'cfg/rboot.cfg', '-o', os.path.join(out, 'RBOOT' + tmp), os.path.join(kobj, 'rboot.o')])
-    for f in ('VERANDA.SYS', 'VERANDA.PRG', 'RBOOT'):
+    # (V280) RESCUE: ROM BASIC's program that puts the system files of the
+    # last update back from .SYSTEM/OLD (loader/rescue.bas)
+    run(['python3', '-I', '-B', 'tools/x16basic.py', 'tok', os.path.join(ROOT, 'loader', 'rescue.bas'),
+         os.path.join(out, 'RESCUE' + tmp)])
+    prg = open(os.path.join(out, 'VERANDA.PRG' + tmp), 'rb').read()
+    if prg[-2:] != image[0:2]:
+        raise SystemExit('kbuild: VERANDA.PRG does not end with the build stamp (cfg/loader.cfg: STAMP last)')
+    for f in ('VERANDA.SYS', 'VERANDA.PRG', 'RBOOT', 'RESCUE'):
         os.replace(os.path.join(out, f + tmp), os.path.join(out, f))
     rsize = os.path.getsize(os.path.join(kobj, 'resident.bin'))
-    print('kbuild: resident core %d of %d bytes ($8800-$%04X); banks (bytes used): %s; VERANDA.PRG %d bytes, RBOOT %d'
+    print('kbuild: resident core %d of %d bytes ($8800-$%04X); banks (bytes used): %s; VERANDA.PRG %d bytes, RBOOT %d; '
+          'build stamp $%04X'
           % (rsize, 0x1700, 0x8800 + rsize - 1, ', '.join(sizes), os.path.getsize(os.path.join(out, 'VERANDA.PRG')),
-             os.path.getsize(os.path.join(out, 'RBOOT'))))
+             os.path.getsize(os.path.join(out, 'RBOOT')), stamp))
 
 
 def uibounds(font, out):

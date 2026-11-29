@@ -64,6 +64,8 @@ extern unsigned char t_pics_done, t_pics_prog;
 
 #define F_BTN 0x100
 #define F_KEY 0x8000
+/* (V240) a kernel box's buttons move as it fits its texts: its OK or YES is
+   pressed with Return, its CANCEL or NO with Esc */
 #define NONE 0xFFFF
 
 unsigned int scr[3 * 40];               /* (main RAM; gemini_pics.c's too; 48 entries until V125) */
@@ -290,7 +292,7 @@ static unsigned int tab_to(unsigned int f, const char *t)
 }
 
 #define BACKBTN() C(10, 16, 40)
-#define OKBTN() C(30, 256, 272)
+#define OKBTN() S(30, 13, 0, F_KEY)
 #define YESX 256                   /* (the web's box: DBI_X_0, _1, _2) */
 #define NOX 336
 #define CANCELX 400
@@ -599,7 +601,7 @@ void gt_tick(void)
             return;
         click(10, "The web");
         W();
-        C(tlen + 30, YESX, 272);
+        S(tlen + 30, 13, 0, F_KEY);
         go_();
         break;
     case 18:
@@ -614,7 +616,7 @@ void gt_tick(void)
             return;
         click(10, "The web");
         W();
-        C(tlen + 30, NOX, 272);
+        C(tlen + 30, NOX, 272);         /* (V240: the middle button stays where it was as the box grows) */
         go_();
         break;
     case 20:                            /* the converted page: a link on it (no box: the proxy's page) */
@@ -643,7 +645,7 @@ void gt_tick(void)
             return;
         click(10, "The web");
         W();
-        C(tlen + 30, CANCELX, 272);
+        S(tlen + 30, 0x1B, 0, F_KEY);
         go_();
         break;
     case 24:                            /* File > Settings...: 2 (always my proxy), the proxy and the limit kept */

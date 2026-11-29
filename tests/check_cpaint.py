@@ -400,8 +400,10 @@ def run(d):
                 pic.fill(x, y)
             elif tool == cs.PICK:
                 pic.a = pic.get(x, y)
-        elif k == 'menu' and s[1] == 'edit' and s[2] == 0:
+        elif k == 'menu' and s[1] == 'edit' and s[2] == 0:     # (undo exchanges: again, the change back)
+            cur = bytes(pic.p)
             pic.p = bytearray(hist.pop())
+            hist.append(cur)
         elif k == 'menu' and s[1] == 'edit' and s[2] in (1, 2):      # cut, copy
             l, t, r, b = sel
             clip = [bytes(pic.p[y * PW + l:y * PW + r + 1]) for y in range(t, b + 1)]
@@ -438,7 +440,8 @@ def run(d):
             snaps.append(bytes(pic.p))
     names = ['pencil', 'line', 'rectangle', 'filled rectangle', 'oval', 'filled oval', 'fill (inside; 6 seeds: its passes)',
              'fill (the background)', 'eraser', 'eyedropper, pencil', 'undo',
-             'scrolled, pencil', 'brush', 'spray', 'text', 'copy, paste', 'cut', 'the palette (the picture unchanged)']
+             'scrolled, pencil', 'brush', 'spray', 'a long brush stroke', 'undo (the long stroke)',
+             'undo again (the long stroke back)', 'text', 'copy, paste', 'cut', 'the palette (the picture unchanged)']
     for i, want in enumerate(snaps):
         f = os.path.join(d, 'STEP%s.PIC' % chr(65 + i))
         if not os.path.exists(f):
@@ -448,6 +451,12 @@ def run(d):
             n = sum(1 for a, b in zip(got, want) if a != b)
             fail('step %d (%s): %d bytes differ from the reference, first %s' % (i, names[i], n, first_diff(got, want)))
     print('ok    each tool exactly as the reference (%s): %d steps' % (', '.join(names), len(snaps)))
+    # (V271) undo after a long stroke (its rows kept as it reached them): the picture before it, byte for byte
+    i = names.index('undo (the long stroke)')
+    if snaps[i] != snaps[i - 2] or snaps[i + 1] != snaps[i - 1] or snaps[i] == snaps[i - 1]:
+        fail('undo after the long stroke: not the picture before it, or undo again not the stroke')
+    print('ok    undo after a long stroke (%d rows changed): the picture before it exactly; undo again: the stroke back'
+          % sum(1 for y in range(PH) if snaps[i][y * PW:(y + 1) * PW] != snaps[i - 1][y * PW:(y + 1) * PW]))
     # (V171) the Photo Scrap of the copy: black and white, a pixel ink when
     # its palette colour's R + G + B < 23
     import glob

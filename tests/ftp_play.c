@@ -44,6 +44,8 @@ void ftp_test_log(const char *s);
 
 #define F_BTN 0x100
 #define F_KEY 0x8000
+/* (V240) a kernel box's buttons move as it fits its texts: its OK or YES is
+   pressed with Return, its CANCEL or NO with Esc */
 
 static unsigned int scr[3 * 64];
 static unsigned char ns;
@@ -485,7 +487,7 @@ void ftp_test_tick(void)
             fail("NO renamed.bin");
         M(30, 2, 3);
         W();
-        C(20, 256, 272);                /* YES */
+        S(20, 13, 0, F_KEY);                /* YES */
         go();
         break;
     case 12:                            /* deleted: newdir deleted */
@@ -496,7 +498,7 @@ void ftp_test_tick(void)
             fail("NO newdir");
         M(30, 2, 3);
         W();
-        C(20, 256, 272);
+        S(20, 13, 0, F_KEY);
         go();
         break;
     case 13:                            /* a file the server refuses: the box, OK */
@@ -507,7 +509,7 @@ void ftp_test_tick(void)
             fail("NO ghost.bin");
         M(30, 2, 0);
         W();
-        C(30, 256, 272);                /* OK */
+        S(30, 13, 0, F_KEY);                /* OK */
         go();
         break;
     case 14:                            /* Disconnect */
@@ -526,7 +528,7 @@ void ftp_test_tick(void)
         C(80, 300, 80 + 16 + 8);
         C(100, 2 * 8 + 30, 344 + 8);
         W();
-        C(30, 256, 272);
+        S(30, 13, 0, F_KEY);
         go();
         break;
     case 16:                            /* the MLSD server */

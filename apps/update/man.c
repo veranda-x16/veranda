@@ -69,9 +69,28 @@ static unsigned char getline_(void)
 
 static const char *const kinds[] = { "system", "app", "font", "help", "wallpaper", "pc", "doc-sample" };
 
+/* (V289) a and b the same in any case (as the card's FAT reads names): 1 */
+static unsigned char __fastcall__ ieq(const char *a, const char *b)
+{
+    unsigned char c, d;
+    do {
+        c = *a++;
+        d = *b++;
+        if (c >= 'a' && c <= 'z')
+            c -= 32;
+        if (d >= 'a' && d <= 'z')
+            d -= 32;
+        if (c != d)
+            return 0;
+    } while (c);
+    return 1;
+}
+
 static unsigned char __fastcall__ okname(const char *s, unsigned char max, unsigned char build)
 {
     unsigned char n = 0, c;
+    if (*s == '.')
+        return 0;                       /* (V289: never ".", ".." nor a hidden name) */
     while ((c = *s++) != 0) {
         if (++n > max)
             return 0;
@@ -91,9 +110,9 @@ static unsigned char __fastcall__ okpath(const char *p, unsigned char kind)
     const char *q;
     if (n == 0 || n > 63 || p[n - 1] == '/' || strstr(p, "//") || strstr(p, "/.") || strstr(p, ".."))
         return 0;
-    if (!strcmp(p, "VERANDA/UPDATE.LST"))
+    if (ieq(p, "VERANDA/UPDATE.LST"))  /* (V289: in any case, as the card's FAT reads names) */
         return 0;
-    if (n > 4 && !strcmp(p + n - 4, ".CFG"))
+    if (n > 4 && ieq(p + n - 4, ".CFG"))
         return 0;
     if (!memcmp(p, "DOCUMENTS/", 10))
         return kind == K_DOC;
@@ -168,6 +187,12 @@ static unsigned char file_line(char *p)
     *w = 0;
     if (!okname(p, 13, 0))
         return 0;
+    /* (V289) never a name Update gives its own files in UPD (NEW.LST,
+       DL.TMP, SWAP.ON, UP.TMP, a copy's C<n>.STG) */
+    c = strlen(p);
+    if (ieq(p, "NEW.LST") || (c > 3 && ieq(p + c - 3, ".ON")) ||
+        (c > 4 && (ieq(p + c - 4, ".TMP") || ieq(p + c - 4, ".STG"))))
+        return 0;
     strcpy(E.asset, p);
     p = w + 1;
     if (!okpath(p, E.kind))
@@ -182,6 +207,12 @@ static char why[72];
 static const char *__fastcall__ bad(const char *s)
 {
     FClose(ih);
+    strcpy(why, s);
+    return why;
+}
+
+static const char *__fastcall__ bad2(const char *s)
+{
     strcpy(why, s);
     return why;
 }
@@ -270,21 +301,27 @@ const char *__fastcall__ man_load_o(const char *dir, const char *name)
         return "cut short (no end line)";
     if (!nbuild[0])
         return "no build line";
-    /* the files that share an asset (VERANDA.PRG and AUTOBOOT.X16): copied
-       into place, not moved */
+    /* the files that share an asset (VERANDA.PRG and AUTOBOOT.X16): each
+       its own copy in UPD (V280); (V289) two files of one name (their
+       backups would be one file in OLD) refuse the list */
     for (i = 0; i < nents; ++i) {
         ent_get(i);
         strcpy(ln, E.asset);
+        strcpy(why, strrchr(E.path, '/') + 1);
+        k = 0;
         for (j = 0; j < nents; ++j) {
             if (j == i)
                 continue;
             ent_get(j);
-            if (!strcmp(ln, E.asset)) {
-                ent_get(i);
-                E.shared = 1;
-                ent_put(i);
-                break;
-            }
+            if (j > i && ieq(why, strrchr(E.path, '/') + 1))
+                return bad2("two files of one name");
+            if (!strcmp(ln, E.asset))
+                k = 1;
+        }
+        if (k) {
+            ent_get(i);
+            E.shared = 1;
+            ent_put(i);
         }
     }
     return 0;

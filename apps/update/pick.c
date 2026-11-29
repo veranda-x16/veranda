@@ -87,7 +87,7 @@ unsigned char choose_o(void)
     if (!any) {
         checked = 0;                    /* (Check again to choose again) */
         say("No dictionary chosen: nothing fetched.");
-        up_log("UP NONE CHOSEN", "");
+        UPLOG("UP NONE CHOSEN", "");
     }
     return any;
 }
@@ -110,7 +110,7 @@ unsigned char room_o(void)
     strcat(line, " needed, ");
     ui_size(line + strlen(line), f);
     strcat(line, " free.");
-    up_log("UP NOROOM ", line);
+    UPLOG("UP NOROOM ", line);
     up_message(line, "Nothing was fetched; make room and try again.");
     say("Not enough room on the card: nothing fetched.");
     return 0;

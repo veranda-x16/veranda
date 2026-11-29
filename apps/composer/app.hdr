@@ -1,0 +1,13 @@
+# Veranda application header (tools/vpack.py)
+name        = Veranda Composer
+class       = VerandaComp
+version     = 0.5
+author      = Veranda
+description = Music on the YM2151 and VERA PCM: tracks, notes and drums with velocity, sounds, samples.
+mode        = 640x480
+api         = 6
+icon        = icon.pbm
+tile        = tile.txt
+icon3       = icon.txt
+overlays    = banked
+documents   = VCS

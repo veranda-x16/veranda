@@ -166,6 +166,18 @@ void __fastcall__ d_erase(int x, int y)
         span(x, x + 7, y + k, 0);
 }
 
+/* the eraser from (x0, y0), the last sample, to (x1, y1) in steps of 4
+   (V271: in this overlay, it was cpaint.c's erase_to) */
+void __fastcall__ d_erase_to(int x0, int y0, int x1, int y1)
+{
+    int dx = x1 - x0, dy = y1 - y0;
+    int n = (dx < 0 ? -dx : dx) > (dy < 0 ? -dy : dy) ? (dx < 0 ? -dx : dx) : (dy < 0 ? -dy : dy);
+    int i, s = n / 4;
+    for (i = 1; i <= s; ++i)
+        d_erase(x0 + (long)dx * i / s, y0 + (long)dy * i / s);
+    d_erase(x1, y1);
+}
+
 /* the fill: fill.s's f_spans with its seeds in RAM bank f_sbank; when
    they did not fit (f_over), passes over the box changed: each pixel the
    fill changed (now colour A, old in undo's whole copy) with an old one

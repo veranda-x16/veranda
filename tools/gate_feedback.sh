@@ -88,7 +88,8 @@ blank_run() {
 		cp "$OUT/shsrc/SHELL.cvt" "$d/VERANDA/"
 		[ "$2" = plain ] || cp "$OUT/Dusk.cvt" "$d/VERANDA/WALLPAPERS/"
 	fi
-	printf '%s\nwait %s 80\n%s\n' "$pre" "$BL" "$3" > "$d/mouse.txt"
+	# (V263: kBlanked $80 with the output mode it had, VGA: $81)
+	printf '%s\nwait %s 81\n%s\n' "$pre" "$BL" "$3" > "$d/mouse.txt"
 	(cd "$d" && SDL_VIDEODRIVER=dummy timeout -s INT 120 "$EMUM" -rom "$R49" -ram 512 -prg VERANDA.PRG -run \
 		-warp -sound none -echo -dump V -mousescript mouse.txt > console.txt 2>&1) || true
 	[ -f "$d/dump.bin" ] || { tail -5 "$d/console.txt"; fail "blank $1: the session did not end (no dump)"; }

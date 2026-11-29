@@ -16,12 +16,33 @@ Serial & ESP32 Network Card (Zimodem), as Veranda Gemini and Claude.
   to fetch.
 - **Update** (U) fetches them, each to `/VERANDA/.SYSTEM/UPD/` with its
   CRC-32 computed as it comes and checked with its size. Only when every
-  file has come and passed are the card's files replaced: the card's
-  version of each moved to `/VERANDA/.SYSTEM/OLD/<the build replaced>/`,
-  the new one put in its place, Veranda's system files (VERANDA.PRG,
-  AUTOBOOT.X16, VERANDA.SYS, RBOOT, SHELL.cvt) last, then the list
-  itself. When a system file changed: **Restart to finish** (Veranda
-  quits to BASIC, which types `BOOT` in `/VERANDA`).
+  file has come and passed are the card's files replaced (V280), in this
+  order: the applications and the rest, Veranda's system files
+  (VERANDA.PRG, AUTOBOOT.X16, VERANDA.SYS, RBOOT, SHELL.cvt), Veranda
+  Update itself, then the list. Each file: the new one there in UPD and
+  whole first, then the card's version moved to
+  `/VERANDA/.SYSTEM/OLD/<the build replaced>/`, then the new one moved
+  into place. A move the DOS cannot rename (a command longer than its 70
+  characters) is a copy to `UP.TMP` in the folder it goes to, read back
+  against its CRC-32, then renamed: a file that is not whole never has a
+  real name. The system files: all five checked whole in UPD first (by
+  their CRC-32; VERANDA.PRG and AUTOBOOT.X16, the same bytes, each its
+  own copy), then their ten renames back to back (the loader first),
+  then each read back in place; if one is not right, all are put back as
+  they were. `UPD/SWAP.ON` says a swap is under way and how far (apps,
+  system, done). When a system file changed: **Restart to finish**
+  (Veranda quits to BASIC, which types `BOOT` in `/VERANDA`).
+  - **The build stamp** (V280): VERANDA.SYS's two header bytes and
+    VERANDA.PRG's last two (tools/kbuild.py: the low 16 bits of the
+    CRC-32 of the resident core and the kernel banks). The loader starts
+    the kernel only when they agree; else it says that the two are not
+    of one build and points at RESCUE.
+  - **RESCUE** (V280, `loader/rescue.bas`, ROM BASIC, in `/VERANDA`):
+    reads `.SYSTEM/OLD/LAST.UPD` and puts back each of the five system
+    files kept in that build's folder (`DOS"CD:/VERANDA"`,
+    `LOAD"RESCUE"`, `RUN`). It is in the package and the releases, put
+    in place with the applications (before any system file moves), and
+    never touches anything but the five.
   - A dropped connection, Esc, a file that fails its CRC-32 check or one
     the release does not have: the update stops and the card is as it
     was. **Update again goes on** where it stopped: the files that came
@@ -192,13 +213,19 @@ chunked; V210: Range, keep-alive), `crc.s` (CRC-32, table-driven, about
 50 cycles a byte; its table in a RAM bank), vrnet (with `vrahead.c`: one
 XON ahead) and sysui; overlay 1 (appBank) `job.c` (Check, Update);
 overlay 2 `man.c` and `ui.c` (the list, the window, the settings since
-V198); overlay 3 `swap.c` (the card's files, the swap, Undo, a request);
-overlay 4 (V210) `inflate.s` and `pick.c` (the dictionaries to get, the
-card's room). The C stack is 512 bytes (V210; gate update measures its
-deepest at under 100). RAM banks: the overlays' 4, 4 of its own (the
-list's 2, a text's, the CRC table's), vrnet's 2 while the modem is on;
+V198); overlay 3 `swap.c` (the swap and its start; V280); overlay 4
+(V210) `inflate.s` and `pick.c` (the dictionaries to get, the card's
+room); overlay 5 (V280) `undo.c` (the question after a swap or an undo
+cut short, Undo); overlay 6 (V289) `cfg.c` (the settings, a program's
+request, the speed). Overlays 3 and 5 each have their own copy of the
+card's file calls (`files.inc`). The test build's log lines (`UPLOG`)
+are not in a release build. The C stack is 512 bytes (V210; gate update
+measures its deepest at under 100). RAM banks: the overlays' 6, 4 of
+its own (the list's 2, a text's, the CRC table's), vrnet's 2 while the
+modem is on;
 VRAM's back screen ($09600-$12BFF) for inflate's window and code lengths.
 Its gate: `tools/gate_update.sh` (`ONLY=timing`: only its timing
-sessions, a release without a pack and one with).
+sessions, a release without a pack and one with; `ONLY=notiming`: the
+rest; `ONLY=cuts`: the power cuts, V280-V284).
 
 MIT licence (see LICENSE).

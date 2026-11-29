@@ -128,6 +128,7 @@ ToBasic:
 	sta KEYHDL
 	lda kSavedKeyHook+1
 	sta KEYHDL+1
+	stz kSavedKeyHook+1     ; (V261: the next Init takes BASIC's hook again)
 @kh:	plp
 	lda #0                  ; mouse off
 	ldx #0

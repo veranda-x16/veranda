@@ -17,7 +17,7 @@
 ; - Blanking: blankDelay seconds without a key (kKeyAct, the main loop's
 ;   KeyPoll), a pointer move or a button change turn VERA's video output
 ;   off (V184: DC_VIDEO's output mode, bits 0-1, made 0, the mode kept in
-;   saveMode), so the monitor loses its signal and may go to power save;
+;   kBlanked's bits 0-1, V263), so the monitor loses its signal and may go to power save;
 ;   VERA still raises the VSYNC and line interrupts. The next input puts
 ;   the mode back into bits 0-1 alone (read, modify, write), unless a mode
 ;   was set meanwhile. DC_VIDEO's layer and sprite bits are never touched
@@ -46,7 +46,6 @@ idleF:		.res 1          ; frames to the next second
 idleS:		.res 2          ; seconds without input
 last:		.res 5          ; mouseXPos, mouseYPosW, mouseButtons as last seen
 swallow:	.res 1          ; $80: a button pressed to wake: hidden until released
-saveMode:	.res 1          ; DC_VIDEO's output mode before blanking
 
 .segment "CODE"
 
@@ -258,12 +257,12 @@ Idle:	; a button pressed to wake stays the screen's until it is let go
 Blank:	stz VERA_CTRL           ; DCSEL 0
 	lda VERA_DC_VIDEO
 	tax
-	and #%00000011          ; the output mode
-	sta saveMode
+	and #%00000011          ; the output mode, kept in kBlanked's bits 0-1
+	ora #$80                ; (V263: resident; a crash puts this bank's
+	sta kBlanked            ; variables back as loaded)
 	txa
 	and #%01111100          ; mode 0: video off (V184)
 	sta VERA_DC_VIDEO
-	LoadB kBlanked, $80
 	rts
 
 ; the output mode back, the other bits as they are now (the ROM's
@@ -272,8 +271,9 @@ Wake:	stz VERA_CTRL
 	lda VERA_DC_VIDEO
 	bit #%00000011
 	bne @k
-	ora saveMode
-	sta VERA_DC_VIDEO
+	lda kBlanked
+	and #%00000011
+	tsb VERA_DC_VIDEO
 @k:	stz kBlanked
 	rts
 

@@ -9,10 +9,10 @@ OUT      ?= .
 STACK    ?= 0x0400
 # (gate gemini measures its depth: "GE STACK")
 CC65     := cl65 -t none --cpu 65C02 -O -I $(SDK)/include --asm-include-dir $(SDK)/include
-SRC      := main.c net.c doc.c copy.s ui.c marks.c box.c url.c web.c wiki.c pic.c pngplan.c png.c pngcore.s tool.c jpghdr.c jpegcore.s
+SRC      := main.c net.c doc.c copy.s ui.c marks.c box.c rows.s url.c web.c wiki.c pic.c pngplan.c png.c pngcore.s tool.c jpghdr.c jpegcore.s
 TEST_SRC ?= ../../tests/gemini_play.c ../../tests/gemini_pics.c ../../tests/term_play.s
 # main RAM: main.c, net.c, doc.c, copy.s and vrnet (veranda.lib); overlay
-# 1 (appBank) ui.c; overlay 2 marks.c, box.c; overlay 3 url.c;
+# 1 (appBank) ui.c; overlay 2 marks.c, box.c, rows.s (a scroll's colours, V274); overlay 3 url.c;
 # overlay 4 web.c (web pages, V124), wiki.c (Wikipedia, V128), pic.c and
 # pngplan.c (pictures, V125);
 # overlay 5 png.c and pngcore.s (the PNG decoder, V125);

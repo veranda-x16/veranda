@@ -67,6 +67,12 @@ int main(void)
         hex[15] = 'O';
         hex[16] = 'K';
     }
+    /* (V262) BankFree of 0 or 1 frees nothing (0 matched a free run
+       entry: every bank freed, the next BankAlloc the overlays' first) */
+    BankFree(0);
+    BankFree(1);
+    b1 = BankAlloc(1);
+    LogText(b1 > heap ? "OVLC FREE 0 OK" : "OVLC FREE 0 FREED ALL");
     RAM_BANK = heap;
     LogText(hex);
     return 0;

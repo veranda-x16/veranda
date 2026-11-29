@@ -46,6 +46,8 @@ void term_dump(void);
 
 #define F_BTN 0x100
 #define F_KEY 0x8000
+/* (V240) a kernel box's buttons move as it fits its texts: its OK or YES is
+   pressed with Return, its CANCEL or NO with Esc */
 
 static unsigned int scr[3 * 48];       /* (main RAM: the player reads it from the interrupt) */
 static char tl[100];                    /* (main RAM: LogText, FOpen read it) */
@@ -69,8 +71,19 @@ static void say(const char *s)
     LogText(tl);
 }
 
+/* (V292, as Ask's V149) a new script's first entry: the player stopped
+   first. It may still be waiting at the last script's end in scr (its
+   frame counter long past): the entries written over that end were played
+   at once, as far as they were written (" 30 say" before "fix please:
+   line 30 says X+" in gate dirty's code session). So scr's first entry
+   becomes an end and the player starts on it (frame 0); the entry is
+   written over before it is due. */
 static void Sx(unsigned int f, unsigned int x, unsigned int y, unsigned int fl)
 {
+    if (!ns) {
+        scr[0] = scr[1] = 0xFFFF;
+        term_play(scr);
+    }
     scr[ns++] = f;
     scr[ns++] = x;
     scr[ns++] = (y & 255) | (y > 255 ? 0x4000 : 0) | fl;
@@ -130,7 +143,7 @@ static unsigned char idle(void)
 static void box_ok(unsigned int f)
 {
     Sx(f, (unsigned int)&t_box, 0, 0x1000);
-    CK(30, 256, 272);
+    Sx(30, 13, 0, F_KEY);
 }
 
 static void logn(const char *k, unsigned long v)

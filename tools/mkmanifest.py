@@ -92,7 +92,8 @@ def kind_of(path):
         return 'help'                   # (README.txt)
     if sub.startswith('.'):
         return None                     # (.SYSTEM: the user's)
-    return {'APPS': 'app', 'DICT': 'app', 'TEMPLATES': 'app', 'FONTS': 'font', 'HELP': 'help', 'WALLPAPERS': 'wallpaper'}.get(sub)
+    # (V228: SAMPLES, Veranda Composer's Veranda Kit, as the programs' own files)
+    return {'APPS': 'app', 'DICT': 'app', 'TEMPLATES': 'app', 'SAMPLES': 'app', 'FONTS': 'font', 'HELP': 'help', 'WALLPAPERS': 'wallpaper'}.get(sub)
 
 
 def crc32(data):
