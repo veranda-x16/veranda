@@ -1,0 +1,11 @@
+# Veranda 1.0.5: what is new since 1.0.4.
+# One "- " line a point; the part before the first "; " goes into
+# Veranda Update's short list (UPDATE.LST). Plain words, no testing claims.
+- Veranda Update is about twice as fast; it fetches a release's files compressed from one pack over one connection, and shows the download speed and the time left
+- Veranda Term draws incoming text and scrolls several times faster, and FTP uploads faster
+- The network programs are steadier on a slow or busy Wi-Fi connection
+- The VeraBASIC editor and Veranda Edit scroll many times faster, and edit the line you clicked after scrolling with the scroll bar
+- A click on an empty line in the VeraBASIC editor or Veranda Edit puts the cursor on that line
+- Veranda Gopher shows big menus whole, such as the large groups of the 1981 Usenet archive on gopher.quux.org
+- Question and message boxes grow to fit their text, in every program, instead of cutting it off; Return answers OK or Yes and Esc answers Cancel or No
+- New: Veranda Composer, a music program: songs from templates, drums with velocity, repeats and flams, a piano roll, recording from the keyboard, regions and loops, undo, a mixer, short samples, and ZSM export; with songs from BLAST GRID to open and play
