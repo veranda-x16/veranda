@@ -804,7 +804,7 @@ say "UPDATE.LST: $(grep -c '^file ' "$V/UPDATE.LST") files, $(grep -c '^opt ' "$
 # nothing of a test may go in
 # (SHOP/SHOTS: the Shop's pictures, release assets named <crc>.bin, V502: not card files)
 # (VERANDA/HELP/VBASICAI.BIN: VeraBASIC's AI help, loaded on demand, V600)
-bad=$(find "$DEST" -path "$DEST/SHOP/SHOTS" -prune -o -path "$DEST/VERANDA/HELP/VBASICAI.BIN" -prune -o \( -iname '*.TST' -o -iname '*.STP' -o -iname '*.PLY' -o -iname 'dump.bin' -o -iname 'console.txt' \
+bad=$(find "$DEST" -path "$DEST/SHOP/SHOTS" -prune -o -path "*/VERANDA/HELP/VBASICAI.BIN" -prune -o \( -iname '*.TST' -o -iname '*.STP' -o -iname '*.PLY' -o -iname 'dump.bin' -o -iname 'console.txt' \
 	-o -iname '*.map' -o -iname '*.bin' -o -iname 'TEST.PRG' -o -iname 'AUTOSTART.cvt' \) -print)
 [ -z "$bad" ] || die "test files in the package: $bad"
 say "the package in $DEST: $(find "$DEST" -type f | wc -l) files"
