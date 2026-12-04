@@ -16,6 +16,7 @@ extern void __fastcall__ cp_play(const void *script, unsigned char bank);
 #define AT(f, x, y) ((f) > CP_STOP ? 0xFFFF : (f)), ((f) > CP_STOP ? CP_STOP : (x)), (y)
 #define P(f, x, y, b) AT(f, x, ((y) & 255) | (((y) >> 8) << 14) | ((b) << 8))
 #define K(f, c) AT(f, c, 0x8000)
+#define M(f, m) AT(f, m, 0x0800)       /* (V523) the ROM's modifier keys held from now (shflag = m) */
 #define END(f) 0xFFFF, ((f) > CP_STOP ? CP_STOP : (f)), 0
 
 /* the script in overlay 6 (main RAM is full: V171); the player maps its

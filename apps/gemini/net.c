@@ -119,7 +119,7 @@ static void mime(void)
         gtext = M_PLAIN;
     gdec = D_UTF8;
     p = strstr(line, "charset=");      /* (V138: iso-8859-1, latin1, us-ascii told apart cheaply: main RAM's room) */
-    if (p && ((c = p[8]) == 'l' || (c == 'i' && p[17] == '1') || (c == 'u' && p[9] == 's')))
+    if (p && ((c = p[8]) == 'l' || (c == 'i' && strlen(p) > 17 && p[17] == '1') || (c == 'u' && p[9] == 's')))
         gdec = D_LATIN1;
 }
 

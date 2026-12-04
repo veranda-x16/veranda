@@ -10,6 +10,7 @@
 #include <scrap.h>
 #include <theme.h>
 #include <vr.h>
+#include <vrpath.h>
 
 extern unsigned char vb_inbuf[256];
 
@@ -62,16 +63,29 @@ unsigned char vbc_photo(void)
 
 /* ---- TILE x, y, name$ [, colour] ---- */
 static unsigned char hdr[512];          /* the file's first two blocks (in bank B: FRead) */
-static const char *const where[4] = { "", "//VERANDA/APPS/:", "//VERANDA/:", "//:" };
+/* where: here, /VERANDA/APPS, (V490) its category folders (VR_CATS), the
+   top folder (no longer /VERANDA: a card not set up has none since V71) */
+static const char cats[] = VR_CATS;
 
 /* the program's file, its tile drawn: 0, or FILE_NOT_FOUND */
 unsigned char vbc_tile(void)
 {
     unsigned char h = 0, i, r, a, b, c, col, *d;
     char *p = (char *)vb_inbuf + 70;
-    const char *s;
-    for (i = 0; i < 4 && !h; ++i) {
-        strcpy(p, where[i]);
+    const char *s, *k = cats;
+    for (i = 0; i < 11 && !h; ++i) {
+        *p = 0;
+        if (i == 10)
+            strcpy(p, "//:");
+        else if (i) {
+            strcpy(p, "//VERANDA/APPS/");
+            if (i > 1) {
+                strcat(p, k);
+                strcat(p, "/");
+                k += strlen(k) + 1;
+            }
+            strcat(p, ":");
+        }
         strcat(p, (char *)vb_inbuf + 3);
         strcat(p, ".cvt");
         h = FOpen(p, 'r');

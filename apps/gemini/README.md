@@ -188,7 +188,7 @@ Veranda Gemini reads Wikipedia through **Gemipedia**
 Wikipedia by Acidus, NewsWaffle's author: articles as gemtext (sections,
 lists, links to other articles, the references on a page of their own).
 
-- **The Wikipedia icon** (a W on a globe, in `/VERANDA/APPS`): a
+- **The Wikipedia icon** (a W on a globe, in `/VERANDA/APPS/Internet`): a
   double click starts Veranda Gemini at the question **"Look up in
   Wikipedia:"**. Type a title (it need not be exact) and press Return.
 - **Go > Wikipedia...** (Ctrl+W) asks the same at any time.
@@ -300,9 +300,13 @@ passes as it is. The picture is kept while shown in
 are in main RAM with vrnet; `ui.c` is overlay 1 (mapped for good),
 `marks.c` and `box.c` overlay 2, `url.c` overlay 3,
 `web.c` (web pages, the settings), `wiki.c` (Wikipedia), `pic.c` and
-`pngplan.c` (the picture viewer) overlay 4, `png.c` and `pngcore.s` (the PNG decoder: inflate after
-Commander Calc's `inflate.c`, in assembly) overlay 5, `tool.c` (the
-toolbar) with the SDK's window chrome and scroll bar overlay 6. Seven RAM banks:
+`pngplan.c` (the picture viewer) overlay 4, the SDK's `src/pic/png.c` and `pngcore.s` (the PNG
+decoder: inflate after Commander Calc's `inflate.c`, in assembly; since
+V300 the SDK's shared decoders) with `pngtile.s` (their sink: the 16
+colours, the dither, the tiles) and `picglue.c` overlay 5, `tool.c` (the
+toolbar) with the SDK's window chrome and scroll bar, and the SDK's
+`jpghdr.c` (the JPEG header), overlay 6, the SDK's `jpegcore.s` (the
+JPEG decoder) with `jpgtile.s` (its sink) overlay 7. Seven RAM banks:
 the page (4), its rows (1), the history and the font (1), a page cache
 bank (1; its other two are the spare banks the loader gives banked
 overlays besides theirs); vrnet 2 more and the overlays 6: 15 in all, so

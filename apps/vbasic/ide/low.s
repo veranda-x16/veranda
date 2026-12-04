@@ -33,6 +33,7 @@
 .import _do_run, _do_check, _do_stop, _do_output, _do_newline
 .import _do_help, _do_contents, _do_index, _do_tutorial, _do_errors
 .import _dbg_cont, _dbg_step, _dbg_over, _dbg_out, _dbg_bp, _dbg_watch, _dbg_tron, _dbg_trace
+.import _do_ai, _ai_h
 .import __VRWIN__, __VRTITLE__, __VRSTATUS__
 B_CMD = 6
 B_DBG = 8
@@ -256,6 +257,12 @@ _ide_bput:
 	MD "watch"
 	MD "tron"
 	MD "trace"
+; AI help's (B_CMD's do_ai, DECISIONS V600): the item (the kernel's a) in ai_h
+.export _mn_ai
+_mn_ai:	sta _ai_h
+	lda #<_do_ai
+	ldx #>_do_ai
+	bra mncall
 mdcall:	ldy _ide_banks + B_DBG
 	bra mnc2
 mncall:	ldy _ide_banks + B_CMD

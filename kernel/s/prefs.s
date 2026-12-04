@@ -6,13 +6,17 @@
 ;   resident: bit 7 the sounds off, bit 6 the menu ticks on (V69), bits
 ;   0-1 the pointer's speed, a move times 1, 2 or 4), 7 the video mode for programs that keep the mode, the shell's
 ;   (and at start-up; $FF: none), 8 the time zone (quarter hours, signed;
-;   kept for programs), 9-14 the control panel's own (kept as they are;
+;   kept for programs), 9 PREFS_SAVER (V350: bits 1-3 the screen saver,
+;   bits 4-6 the screen off after it; kSavCfg, resident; bit 0 the control
+;   panel's), 10-14 the control panel's own (kept as they are;
 ;   10-13 the colour theme, sdk theme.h: V65; 14 the look, V74: bit 7
 ;   the theme's colours are Look 2's palette entries, bit 0 dark), 15 the
 ;   sounds' volume:
 ;   PREFS_VOLSET (bit 7) + 63 - the volume (V72: kSndAtt, resident, the
-;   attenuation 0-63 in VERA's 0.5 dB steps); without bit 7 (a file saved
-;   before V72, whatever its byte 15) full volume.
+;   attenuation 0-63 in VERA's 0.5 dB steps); bit 6 PREFS_ROBOT, the
+;   Robot sound scheme (V530; kept in kSndAtt's bit 6); without bit 7 (a
+;   file saved before V72, whatever its byte 15) full volume and the
+;   standard sounds.
 ; The alarm table (ALARMS_GET, ALARMS_SET): ALARM_MAX entries of
 ; ALARM_SIZE bytes: year (0-99: 2000-2099), month, day, hour, minute, the
 ; state (0 none, ALARM_ARMED, ALARM_DONE), a text (0-terminated, at most
@@ -40,7 +44,7 @@
 
 .export k_SysPrefs, SysLoad, AlarmCheck, prBlock, prMode, deskPath
 .import BarDesk
-.import kPrefs, kSndAtt, kKeyAct, ClockRead, DefColors, k_BankCopy, kBankBase
+.import kPrefs, kSndAtt, kKeyAct, ClockRead, DefColors, k_BankCopy, kBankBase, kSaver, kSavCfg
 
 ARMED   = ALARM_ARMED
 DONE    = ALARM_DONE
@@ -132,7 +136,17 @@ k_SysPrefs:
 	bra @ok
 @bad:	cmp #SP_BAR             ; (V120: the kernel's own, bank T)
 	beq @bar
-	ldx #INV_RECORD
+	cmp #PREFS_PREVIEW      ; (V350) r0's saver, a second after the last input
+	bne @inv                ; (bank G2's Idle; a preview's: bit 3)
+	ldy #PREFS_SAVER
+	lda (kPtr2),y
+	lsr
+	and #7
+	ora #$18
+	sta kSaver
+	ldx #0
+	rts
+@inv:	ldx #INV_RECORD
 	rts
 @bar:	jmp BarDesk
 
@@ -162,14 +176,16 @@ Keep:	ldx #7
 	bne @q
 	rts
 
-; the block's live parts: blankDelay, the flags, the volume
+; the block's live parts: blankDelay, the flags, the volume, the screen
+; saver (V350: PREFS_SAVER, bank G2's Idle and bank C's saver read it)
 Apply:	MoveW prBlock + 4, blankDelay
+	MoveB prBlock + PREFS_SAVER, kSavCfg
 	lda prBlock + 6
 	sta kPrefs
 	lda prBlock + PREFS_VOLUME
 	bmi @v                  ; (PREFS_VOLSET: stored since V72)
 	lda #0                  ; (an older block: full volume)
-@v:	and #63
+@v:	and #$7F                ; (V530: bit 6 PREFS_ROBOT, the scheme)
 	sta kSndAtt
 	rts
 

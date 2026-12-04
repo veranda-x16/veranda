@@ -162,7 +162,7 @@ if [ -f "$R49" ]; then
 	$PY tools/vcard.py ls "$S/sd.img" | grep -q "TASKS/T" && fail "Roomy, SD card: a task file left (or the stale T3)"
 	grep -a -q "MD:/VERANDA/.SYSTEM/TASKS" "$S/console.txt" || fail "Roomy, SD card: the TASKS folder not made"
 	ok "Roomy, SD card: the TASKS folder made when the first program went onto the card; no task file left at the end"
-	# the card full (128 KB free): SwBig (HUGE, BIG's two Returns, DBG's
+	# the card full (128 KB free): SwBig (HUGE, BIG's Return, DBG's
 	# parts) cannot go to the card; the box says so (OK alone), Return: it
 	# goes on (tests/check_roomy.py --full)
 	app SwBig 4 6 640x480 -D HUGE -D BIG -D DBG
@@ -176,6 +176,144 @@ if [ -f "$R49" ]; then
 	(cd "$F" && SDL_VIDEODRIVER=dummy timeout -s INT 300 "$EMU" -rom "$R49" -ram 512 -sdcard sd.img -prg VERANDA.PRG \
 		-run -warp -sound none -echo > console.txt 2>&1) || true
 	$PY tests/check_roomy.py --full "$F/console.txt" || fail "Roomy, the card full"
+fi
+
+# (V610-V619) the card's failures and the desktop's room: each a session
+# of the test desktop built -D ROOMY and one of BAD, FULL2, CRASHT, CWDT,
+# FASTD (tests/switch_desk.s); the console checked here: no panic but the
+# one asked for, the steps to the end
+vdesk() {       # vdesk <name> <defines>: the test desktop as RSHELL-<name>.cvt
+	nm=$1
+	shift
+	ca65 --cpu 65C02 -I "$SDK/include" -D ROOMY "$@" -o "$A/d$nm.o" tests/switch_desk.s || fail "tests/switch_desk.s ($nm)"
+	ld65 -C "$SDK/cfg/app.cfg" -o "$A/d$nm.bin" "$A/d$nm.o" || fail "the test desktop ($nm) does not link"
+}
+vrun() {        # vrun <dir> <seconds> [sd]: a session at 512 KB (host folder, or the SD card image)
+	if [ "${3:-}" = sd ]; then
+		(cd "$1" && SDL_VIDEODRIVER=dummy timeout -s INT "$2" "$EMU" -rom "$R49" -ram 512 -sdcard sd.img \
+			-prg VERANDA.PRG -run -warp -sound none -echo > console.txt 2>&1) || true
+	else
+		(cd "$1" && SDL_VIDEODRIVER=dummy timeout -s INT "$2" "$EMU" -rom "$ROM" -ram 512 -prg VERANDA.PRG -run \
+			-warp -sound none -echo > console.txt 2>&1) || true
+	fi
+	tr -d '\r' < "$1/console.txt" > "$1/con.txt"
+}
+vhas() {        # vhas <dir> <what> <text>...: each text in the console, in order of the list
+	d=$1 w=$2
+	shift 2
+	for t in "$@"; do
+		grep -a -q -- "$t" "$d/con.txt" || { grep -a "SWD\|SW [0-9]\|TASK \|PANIC" "$d/con.txt" | tail -25; fail "$w: no \"$t\""; }
+	done
+}
+vnot() {        # vnot <dir> <what> <text>: not in the console
+	grep -a -q -- "$3" "$1/con.txt" && { grep -a "SWD\|SW [0-9]\|TASK \|PANIC" "$1/con.txt" | tail -25; fail "$2: \"$3\""; }
+	return 0
+}
+vfiles() {      # vfiles <dir> <desk> [fast]: the session's folder (the programs as built now)
+	mkdir -p "$1/VERANDA/.SYSTEM" "$1/VERANDA/FONTS"
+	cp "$A"/Sw*.cvt "$1/VERANDA/"
+	cp build/VERANDA.SYS build/VERANDA.PRG "$1/"
+	cp "$OUT/fonts/Gate Sans.cvt" "$1/VERANDA/FONTS/"
+	if [ -f "$A/d$2.cvt" ]; then cp "$A/d$2.cvt" "$1/VERANDA/SHELL.cvt"
+	else $PY "$SDK/tools/vpack.py" --load 0x0801 -o "$1/VERANDA/SHELL.cvt" "$A/desk.hdr" "$A/d$2.bin" >/dev/null || fail "vpack ($2)"; fi
+	prefs "$1/VERANDA" $([ "${3:-}" = fast ] && echo 16 || echo 32)
+}
+# 1. (V610, V614) a task file cut short: bringing it back is refused, it
+# stays aside (TS_ERR TASK_STAYS, 21), no panic; dropped, its file goes
+app SwBig 4 6 640x480 -D HUGE
+vdesk bad -D BAD
+V=$OUT/v-bad
+vfiles "$V" bad
+vrun "$V" 600
+vhas "$V" "a task file cut short" "TASK CARD SwBig" "SWD 2 TASKS 1 FREE [0-9]* OF [0-9]* ERR 21" "SWD DONE"
+vnot "$V" "a task file cut short" "PANIC"
+vnot "$V" "a task file cut short" "SW 4 BACK"
+[ -z "$(ls "$V/VERANDA/.SYSTEM/TASKS")" ] || fail "a task file cut short: the file left after TASK_END"
+ok "a task file cut short (V610, V614): SwBig not brought back, no panic; it stayed aside (TS_ERR 21), dropped after"
+# 2. (V612) a crash with a program on the card: it is still there, and
+# comes back exactly (twice); no stale-file message (TS_ERR TASK_OLD)
+app SwOne 1 6 640x480 -D CRASH
+vdesk crash -D CRASHT
+V=$OUT/v-crash
+vfiles "$V" crash
+vrun "$V" 600
+vhas "$V" "a crash with a program on the card" "TASK CARD SwBig" "PANIC SwOne" "SWD 2 TASKS 1" "SW 4 SAME" "SWD DONE"
+[ "$(grep -a -c "SW 4 SAME" "$V/con.txt")" = 2 ] || fail "a crash with a program on the card: SwBig not back twice the same"
+vnot "$V" "a crash with a program on the card" "ERR 23"
+ok "a crash with a program on the card (V612): SwBig kept, brought back twice exactly after the panic box"
+# 3. (V616) a program in another folder than curDirName takes every bank:
+# SwOne, aside in RAM, goes onto the card; the program's folder is still
+# the current one (it opens a file there)
+app SwOne 1 6 640x480
+app SwTwo 2 6 640x480 -D CWD
+vdesk cwd -D CWDT
+V=$OUT/v-cwd
+vfiles "$V" cwd
+vrun "$V" 600
+vhas "$V" "a program's folder" "TASK EVICT SwOne" "SW 2 CWD OK" "SW 1 SAME" "SWD DONE"
+vnot "$V" "a program's folder" "PANIC"
+ok "a program in /VERANDA/FONTS took every bank, SwOne went onto the card: its folder still current (V616)"
+# 4. (V613, V615) Fast mode, 512 KB: a desktop that needs every bank (42
+# banked records, 43 banks) with SwOne aside in RAM: SwOne goes onto the
+# card for it; the card not usable (no .SYSTEM): SwOne is closed for it
+# (TS_ERR TASK_LOST, 22); the desktop starts both times, no loop
+app SwTwo 2 6 640x480
+vdesk fast -D FASTD
+printf 'name = SHELL\nclass = SwDesk\nmode = 640x480\napi = 6\noverlays = banked\nicon = %s\n' "$SDK/template/c/icon.pbm" > "$A/dfast.hdr"
+recs=""
+for i in $(seq 1 41); do printf 'R%02d' $i > "$A/rec$i.bin"; recs="$recs $A/rec$i.bin"; done
+$PY "$SDK/tools/vpack.py" --load 0x0801 -o "$A/dfast.cvt" "$A/dfast.hdr" "$A/dfast.bin" $recs >/dev/null || fail "vpack (the Fast desktop)"
+V=$OUT/v-fast
+vfiles "$V" fast fast
+vrun "$V" 600
+vhas "$V" "Fast, the desktop needs every bank" "TASK ASIDE SwOne" "TASK EVICT SwOne" "SWD 1 TASKS 1" "SW 1 SAME" "SWD DONE"
+vnot "$V" "Fast, the desktop needs every bank" "PANIC"
+ok "Fast, 512 KB: the desktop needing every bank put SwOne (aside in RAM) onto the card; it came back the same (V615)"
+if [ -f "$R49" ]; then         # (the card full: an SD card image under R49; a
+	V=$OUT/v-fast-drop      # host folder without .SYSTEM has the root for them, V616)
+	vfiles "$V/card" fast fast
+	cp build/VERANDA.PRG "$V/"
+	$PY tools/vcard.py make --mb 64 "$V/sd.img" "$V/card" >/dev/null || fail "vcard make (fast-drop)"
+	free=$($PY tools/vcard.py free "$V/sd.img")
+	head -c "$free" /dev/zero > "$V/FILLER.BIN"
+	$PY tools/vcard.py add "$V/sd.img" "$V/FILLER.BIN" >/dev/null || fail "vcard add (the filler, fast-drop)"
+	rm -f "$V/FILLER.BIN"
+	vrun "$V" 300 sd
+	vhas "$V" "Fast, the card full" "TASK ASIDE SwOne" "SWD 1 TASKS 0 FREE [0-9]* OF [0-9]* ERR 22" "SWD DONE"
+	vnot "$V" "Fast, the card full" "PANIC"
+	ok "Fast, 512 KB, the card full: SwOne closed for the desktop (TS_ERR 22), the desktop started, no loop (V615)"
+fi
+# (V616) a host folder without /VERANDA/.SYSTEM (gate shutdown's flat run
+# folders, a card laid out before V71): the task file in the root, and
+# the program back from it
+V=$OUT/v-flat
+vfiles "$V" fast fast
+rm -rf "$V/VERANDA/.SYSTEM"
+vrun "$V" 600
+vhas "$V" "Fast, no .SYSTEM" "TASK ASIDE SwOne" "TASK EVICT SwOne" "SWD 1 TASKS 1" "SW 1 SAME" "SWD DONE"
+vnot "$V" "Fast, no .SYSTEM" "PANIC"
+ok "Fast, 512 KB, no /VERANDA/.SYSTEM: SwOne's task file in the root, it came back the same (V616)"
+# 5. (V614) the card full when SwBig comes back (SD card image, R49): the
+# programs aside in RAM cannot go there; SwBig stays (TS_ERR 21), its file
+# kept: with them dropped it comes back from it exactly
+if [ -f "$R49" ]; then
+	app SwBig 4 6 640x480 -D HUGE -D ONCE
+	app SwTwo 2 6 640x480 -D SOME=6
+	app SwOne 1 6 640x480
+	vdesk full2 -D FULL2
+	V=$OUT/v-full2
+	vfiles "$V/card" full2
+	cp build/VERANDA.PRG "$V/"
+	$PY tools/vcard.py make --mb 64 "$V/sd.img" "$V/card" >/dev/null || fail "vcard make (full2)"
+	free=$($PY tools/vcard.py free "$V/sd.img")
+	head -c $(( free - 1536 * 1024 )) /dev/zero > "$V/FILLER.BIN"
+	$PY tools/vcard.py add "$V/sd.img" "$V/FILLER.BIN" >/dev/null || fail "vcard add (the filler, full2)"
+	vrun "$V" 1200 sd
+	vhas "$V" "the card full at a return" "TASK CARD SwBig" "SWD FULL" "SWD 4 TASKS 3 FREE [0-9]* OF [0-9]* ERR 21" \
+		"TASK BACK SwBig" "SW 4 SAME" "SW 4 QUIT" "SWD 5 TASKS 0" "SWD DONE"
+	vnot "$V" "the card full at a return" "PANIC"
+	vnot "$V" "the card full at a return" " DIFF"
+	ok "the card full when SwBig came back: refused, it stayed (TS_ERR 21); then back from its file exactly (V614)"
 fi
 app SwBig 4 6 640x480 -D BIG
 app SwTwo 2 6 640x480

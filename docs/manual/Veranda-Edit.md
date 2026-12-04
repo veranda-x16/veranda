@@ -9,7 +9,7 @@ with styles, use [Veranda Write](Veranda-Write.md).
 
 ## Start it
 
-- Double-click **Veranda Edit** in `/VERANDA/APPS`.
+- Double-click **Veranda Edit** in `/VERANDA/APPS/Office`.
 - Double-click a `.TXT` file: Veranda Edit opens it.
 
 ## The window

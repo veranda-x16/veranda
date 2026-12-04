@@ -123,7 +123,8 @@ def textw(t):
 # limits rounded up to a card; a sub menu opens under its item, 16 lines
 # an item from line 16. MENUS: (key, the bar's text, its items' keys)
 MENUS = [
-    ('geos', 'Veranda', ['about', 'desk accessory', 'help']),
+    ('geos', 'Veranda', ['about', 'programs', 'recent programs', 'recent documents', 'desk accessory', 'help',
+                         'shutdown']),   # (V380: Shut down...; V510, V511: Programs, the recent items)
     ('file', 'File', ['open', 'duplicate', 'rename', 'delete', 'info', 'view', 'copy', 'move', 'put', 'print',
                       'find', 'mods']),
     ('view', 'View', ['icon', 'small', 'name', 'size', 'date', 'type', 'refresh', 'up']),

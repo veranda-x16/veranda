@@ -17,9 +17,14 @@ and Update brings over what changed.
 What it serves (plain HTTP/1.1, GET only, Content-Length, Connection:
 close):
     /UPDATE.LST      the package's manifest (VERANDA/UPDATE.LST)
+    /SHOP.LST        (V482) Veranda Shop's catalogue (VERANDA/SHOP.LST)
     /<crc32>.bin     a file of the package by the asset name its manifest
-                     line gives (the file is read again and its CRC-32
-                     checked against the manifest on every request)
+                     line gives (file, or V482's opt: an optional
+                     program's, found in a split package's SHOP/ folder;
+                     the file is read again and its CRC-32 checked
+                     against the manifest on every request)
+    /<crc32>.bin     (V502) a Shop program's picture its SHOP.LST names,
+                     from the package's SHOP/SHOTS/ (tools/mkshop.py)
 Anything else: 404. Only the files the manifest names can be fetched.
 
 This is for your own builds, ports and all: only private addresses may
@@ -74,8 +79,8 @@ def read_manifest(pkg):
     assets, ended = {}, False
     for l in lines[1:]:
         l = l.rstrip('\r')
-        if l.startswith('file '):
-            f = l[5:].split(' ', 5)
+        if l.startswith('file ') or l.startswith('opt '):      # (V482: opt, an optional program's file)
+            f = l.split(' ', 1)[1].split(' ', 5)
             if len(f) < 6:
                 raise ValueError('%s: a bad file line: %r' % (path, l))
             assets.setdefault(f[4], (f[5], int(f[0]), int(f[1], 16)))
@@ -115,12 +120,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
             log('%s  UPDATE.LST (%d bytes)' % (self.client_address[0], len(raw)))
             self.send(200, raw, 'text/plain')
             return
+        if name == 'SHOP.LST':
+            # (V482) Veranda Shop's catalogue: the package's VERANDA/SHOP.LST
+            try:
+                with open(os.path.join(S.pkg, 'VERANDA', 'SHOP.LST'), 'rb') as f:
+                    shop = f.read()
+            except OSError:
+                log('%s  SHOP.LST: the package has none (404)' % self.client_address[0])
+                self.send(404, b'not found\n', 'text/plain')
+                return
+            log('%s  SHOP.LST (%d bytes)' % (self.client_address[0], len(shop)))
+            self.send(200, shop, 'text/plain')
+            return
         if name not in assets:
+            shot = shot_of(S.pkg, name)
+            if shot is not None:
+                log('%s  %s (a Shop picture, %d bytes)' % (self.client_address[0], name, len(shot)))
+                self.send(200, shot)
+                return
             log('%s  %s: not in the manifest (404)' % (self.client_address[0], self.path[:80]))
             self.send(404, b'not found\n', 'text/plain')
             return
         path, size, crc = assets[name]
         full = os.path.join(S.pkg, *path.split('/'))
+        if not os.path.isfile(full):            # (V482: a split package's optional programs, in SHOP/)
+            full = os.path.join(S.pkg, 'SHOP', *path.split('/'))
         try:
             with open(full, 'rb') as f:
                 data = f.read()
@@ -148,6 +172,27 @@ class Server(http.server.ThreadingHTTPServer):
             return True
         log('%s  refused: not a private address' % client_address[0])
         return False
+
+
+def shot_of(pkg, name):
+    """(V502) a picture the package's SHOP.LST names (its size and CRC-32
+    checked), from SHOP/SHOTS/; None if none"""
+    try:
+        with open(os.path.join(pkg, 'VERANDA', 'SHOP.LST'), encoding='latin-1') as f:
+            lines = f.read().split('\n')
+    except OSError:
+        return None
+    for l in lines:
+        w = l.rstrip('\r').split(' ')
+        if len(w) == 4 and w[0] == 'shot' and w[3] == name:
+            try:
+                with open(os.path.join(pkg, 'SHOP', 'SHOTS', name), 'rb') as f:
+                    data = f.read()
+            except OSError:
+                return None
+            if len(data) == int(w[1]) and '%08x' % (zlib.crc32(data) & 0xFFFFFFFF) == w[2]:
+                return data
+    return None
 
 
 def lan_address():

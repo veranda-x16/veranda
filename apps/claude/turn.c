@@ -124,7 +124,7 @@ static void __fastcall__ net_box(unsigned char e)
         message(line, C.srv && e == TE_CONNECT ? "Is claude_bridge.py running on the PC?" : net_why());
         break;
     case TE_TIMEOUT:
-        message("The API stopped sending.", "(nothing for 2 minutes: the connection was closed)");
+        message("The API stopped sending.", "(nothing for 5 minutes: the connection was closed)");
         break;
     case TE_CLOSED:
         message("The connection closed", "before the reply ended.");

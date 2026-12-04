@@ -9,7 +9,10 @@
 #               (ide/ide.cfg): its main RAM part as records 12-14, its
 #               banks as records 15-22, the debugger (DECISIONS V97): the
 #               runtime's overlay 12 as record 23, its bank B9 as 24;
-#               Save program and Make application (DECISIONS V99): B10 as record 5 (V149: vbfloat.s in overlay 8)
+#               Save program and Make application (DECISIONS V99): B10 as record 5 (V149: vbfloat.s in overlay 8);
+#               AI help (DECISIONS V600): B11 and its texts B12 not records but
+#               VBASICAI.BIN (/VERANDA/HELP), loaded into two banks when used;
+#               V670: its third part the system prompt (vbasic/gen/AISYS.TXT)
 #   make idetest  the editor's test build (IDE_TEST: tests/edit_play.s plays
 #               IDE.PLY; in $(OUT)/idetest)
 # OUT: where the results go (default here)
@@ -88,13 +91,15 @@ IDE_B1   := view keys
 IDE_B2   := file scrap cmd scrapio scraptbeg trace
 IDE_B4   := help names
 IDE_B5   := fmt sbar bars
-IDE_B6   := syn
+IDE_B6   := syn aiload
 IDE_B7   := cmd2 find
 IDE_B8   := colour tok
 IDE_B9   := dbg
 IDE_B10  := mk
-IDEO     = $(foreach f,$(IDE_LOW) $(IDE_B1) $(IDE_B2) $(IDE_B4) $(IDE_B5) $(IDE_B6) $(IDE_B7) $(IDE_B8) $(IDE_B9) $(IDE_B10),$(IDED)/i_$(f).o) \
-           $(IDED)/i_vrchoose.o $(IDED)/i_lows.o $(IDED)/i_buf.o $(IDED)/i_putrow.o $(IDED)/i_vmove.o $(IDED)/i_lex.o \
+IDE_B11  := ai
+IDE_B12  := aitext ailint
+IDEO     = $(foreach f,$(IDE_LOW) $(IDE_B1) $(IDE_B2) $(IDE_B4) $(IDE_B5) $(IDE_B6) $(IDE_B7) $(IDE_B8) $(IDE_B9) $(IDE_B10) $(IDE_B11) $(IDE_B12),$(IDED)/i_$(f).o) \
+           $(IDED)/i_vrchoose.o $(IDED)/i_vrcommit.o $(IDED)/i_commit.o $(IDED)/i_lows.o $(IDED)/i_buf.o $(IDED)/i_putrow.o $(IDED)/i_vmove.o $(IDED)/i_lex.o \
            $(if $(PLAYER),$(IDED)/i_ide_redraw.o $(IDED)/i_tk_hash.o)
 IDEH     := ide/ide.h ide/ideshare.h ide/dbgshare.h ide/tkapp.h $(TK)/textkit.h $(GEN)/idekw.h
 $(foreach f,$(IDE_B1),$(IDED)/i_$(f).o): ISEG := --code-name B1CODE
@@ -108,6 +113,8 @@ $(IDED)/i_find.o: ISEG := --code-name B7CODE
 $(foreach f,$(IDE_B8),$(IDED)/i_$(f).o): ISEG := --code-name B8CODE --rodata-name B8RO
 $(foreach f,$(IDE_B9),$(IDED)/i_$(f).o): ISEG := --code-name B9CODE --rodata-name B9RO --bss-name B9BSS
 $(foreach f,$(IDE_B10),$(IDED)/i_$(f).o): ISEG := --code-name B10CODE --rodata-name B10RO
+$(foreach f,$(IDE_B11),$(IDED)/i_$(f).o): ISEG := --code-name B11CODE --rodata-name B11RO --bss-name B11BSS
+$(foreach f,$(IDE_B12),$(IDED)/i_$(f).o): ISEG := --code-name B12CODE --rodata-name B12RO --bss-name B12BSS
 $(IDED)/i_%.o: ide/%.c $(IDEH)
 	$(IDECC) $(IDEF) $(ICFLAGS) $(ISEG) -c -o $@ $<
 $(IDED)/i_%.o: $(TK)/%.c $(IDEH)
@@ -116,6 +123,12 @@ $(IDED)/i_%.o: $(SDK)/src/%.c
 	$(IDECC) $(IDEF) $(ICFLAGS) $(ISEG) -c -o $@ $<
 $(IDED)/i_vrchoose.o: $(SDK)/src/vrchoose.c
 	$(IDECC) --code-name B3CODE --rodata-name B3RO --bss-name B3BSS -c -o $@ $<
+# (V640) the SDK's vr_commit (textkit's saving) in B_CMD's bank, B7 (its
+# data in LOW), called through ide/commit.s (LOW)
+$(IDED)/i_vrcommit.o: $(SDK)/src/vrcommit.s
+	$(IDECC) --asm-define VRC_BANK=7 -c -o $@ $<
+$(IDED)/i_commit.o: ide/commit.s
+	$(IDECC) -c -o $@ $<
 $(IDED)/i_lows.o: ide/low.s
 	$(IDECC) -c -o $@ $<
 $(IDED)/i_lex.o: ide/lex.s
@@ -150,7 +163,8 @@ $(IDED)/vbide.bin: $(SRC) $(DEPS) app.hdr ide/ideshare.h $(PLAYER)
 $(IDED)/ide.low: $(IDED)/vbide.bin $(IDEO) ide/ide.cfg
 	$(CC65) -C ide/ide.cfg $$(python3 -I -B ../../tools/vbceq.py --ide $(IDED)/vbide.lbl) -m $(IDED)/ide.map -o $(IDED)/ide $(IDEO) $(IDED)/ideeq.o $(SDK)/lib/veranda.lib
 	python3 -I -B -c "import sys; d=open(sys.argv[1],'rb').read(); [open(sys.argv[1]+'.%d' % i,'wb').write(d[i*8191:(i+1)*8191] or b'\0') for i in range(3)]" $(IDED)/ide.low
-	for n in 1 2 3 4 5 6 7 8 9 10; do [ -s $(IDED)/ide.$$n ] || printf '\140' > $(IDED)/ide.$$n; done
+	for n in 1 2 3 4 5 6 7 8 9 10 11 12; do [ -s $(IDED)/ide.$$n ] || printf '\140' > $(IDED)/ide.$$n; done
+	python3 -I -B -c "import sys; a=open(sys.argv[1],'rb').read(); b=open(sys.argv[2],'rb').read(); c=open(sys.argv[3],'rb').read(); assert len(a)<=8192 and len(b)<=8192 and len(c)<=16384; open(sys.argv[4],'wb').write(a.ljust(8192,b'\0')+b.ljust(8192,b'\0')+c)" $(IDED)/ide.11 $(IDED)/ide.12 $(GEN)/AISYS.TXT $(IDED)/VBASICAI.BIN
 
 # (record 5: B10, ide.10; overlay 8 has vbfloat.s in this build: ideshare.h IDE_REC_MK, V149)
 IDERECS  = $(IDED)/vbide.bin $(foreach n,1 2 3 4,$(IDED)/vbide.bin.$(n)) $(IDED)/ide.10 \

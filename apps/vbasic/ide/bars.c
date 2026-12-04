@@ -26,17 +26,20 @@ void ide_status(void)
 /* the title band: the program, modified, its folder */
 void ide_title(void)
 {
-    unsigned char l;
+    unsigned char l, k;
     char *q = tk_line;
     q = tk_put_s(q, "VeraBASIC: ");
     q = tk_put_s(q, docname[0] ? docname : "Untitled");
+    if (q > tk_line + 60)               /* (V640: all of it in tk_line's 81; a long */
+        q = tk_put_s(tk_line + 57, "...");      /* name ran past it) */
     if (modified)
         q = tk_put_s(q, " *");
     q = tk_put_s(q, "  -  ");
     l = strlen((char *)curDirName);
-    if (l > 30) {
+    k = tk_line + 80 - q;               /* (the folder: what is left, 13 at least) */
+    if (l > k) {
         q = tk_put_s(q, "...");
-        q = tk_put_s(q, (char *)curDirName + l - 27);
+        q = tk_put_s(q, (char *)curDirName + l - k + 3);
     } else
         q = tk_put_s(q, (char *)curDirName);
     *q = 0;

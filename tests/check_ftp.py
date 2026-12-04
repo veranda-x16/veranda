@@ -55,7 +55,7 @@ need('FTP TEST STUCK' not in raw and 'FTP TEST FAILED' not in raw,
 
 # the modem: Packet16's profile, the connections
 ats = [l.split(' ', 1)[1] for l in mlog if l.startswith('@')]
-prof = ['ATE0V1X1Q0&M&D', 'ATS40=254S45=0S0=0', 'ATF3', 'ATH0']
+prof = ['ATH', 'ATE0V1X1Q0&M&D', 'ATS40=254S45=0S0=0', 'ATF3']   # (V633: ATH first, bare)
 need(any(ats[i:i + 4] == prof for i in range(len(ats))), 'the modem\'s profile: %s' % ats[:8])
 conns = [l for l in mlog if l.startswith('CONNECT ')]
 atc = [a for a in ats if a.startswith('ATC"')]

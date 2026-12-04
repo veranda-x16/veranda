@@ -761,7 +761,7 @@ struct menu6 { unsigned char top, bottom; unsigned int left, right; unsigned cha
    "\x1f" a separator above the item, "\t" its key, right-aligned) */
 #pragma rodata-name (push, "RODATA")
 static const char s_about[] = "About Veranda Gemini", s_quit[] = "\x1f" "Quit\tCtrl Q", s_open[] = "Open address\tCtrl L",
-    s_get[] = "Download", s_find[] = "\x1f" "Find...\tCtrl F", s_again[] = "Find again\tCtrl G",
+    s_get[] = "Download\tCtrl S", s_find[] = "\x1f" "Find...\tCtrl F", s_again[] = "Find again\tCtrl G",
     s_stop[] = "\x1f" "Stop\tEsc", s_web[] = "\x1f" "Settings...",
     s_back[] = "Back\tLeft", s_fwd[] = "Forward\tRight", s_reload[] = "Reload\tCtrl R",
     s_home[] = "\x1f" "Home (bookmarks)", s_wiki[] = "Wikipedia...\tCtrl W",

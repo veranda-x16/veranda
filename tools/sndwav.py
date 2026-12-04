@@ -2,7 +2,10 @@
 """Gate sound (tools/gate_sound.sh, DECISIONS V69): the emulator's recording
 of every system sound (tests/sound_script.py wav), cut into one WAV a sound.
 
-usage: sndwav.py <all.wav> <out dir>
+usage: sndwav.py <all.wav> <out dir> [--robot]
+
+--robot (gate robot, DECISIONS V530): the Robot scheme's sounds
+(tests/sound_script.py robotwav), each its own name (robot-NN-name.wav).
 
 The recording has the sounds in id order, each followed by 50 frames of
 silence; a cut is made at every silence of 0.4 s or more (the sounds' own
@@ -26,8 +29,12 @@ FULL = 4088                     # one voice at volume 63, a square: its peak in 
 
 
 def main():
+    rob = '--robot' in sys.argv
+    if rob:
+        sys.argv.remove('--robot')
     if len(sys.argv) != 3:
         sys.exit(__doc__)
+    tab = ms.table(rob)
     w = wave.open(sys.argv[1], 'rb')
     ch, sw, rate, n = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
     raw = w.readframes(n)
@@ -54,21 +61,21 @@ def main():
     if start is not None:
         pieces.append((start, last + 1))
     os.makedirs(sys.argv[2], exist_ok=True)
-    if len(pieces) != len(ms.SOUNDS):
+    if len(pieces) != len(tab):
         sys.exit('sndwav: %d sounds in the recording (%s), the table has %d' % (
-            len(pieces), ', '.join('%.2f s' % ((b - a) / rate) for a, b in pieces), len(ms.SOUNDS)))
+            len(pieces), ', '.join('%.2f s' % ((b - a) / rate) for a, b in pieces), len(tab)))
     pad = int(0.05 * rate)
     bad = 0
     for sid, (s, e) in enumerate(pieces, 1):
-        name = ms.SOUNDS[sid - 1][0]
-        path = os.path.join(sys.argv[2], '%02d-%s.wav' % (sid, name.lower()))
+        name = tab[sid - 1][0]
+        path = os.path.join(sys.argv[2], '%s%02d-%s.wav' % ('robot-' if rob else '', sid, name.lower()))
         o = wave.open(path, 'wb')
         o.setnchannels(ch)
         o.setsampwidth(2)
         o.setframerate(rate)
         o.writeframes(raw[max(0, s - pad) * ch * 2:min(n, e + pad) * ch * 2])
         o.close()
-        got, want = (e - s) / rate, (ms.frames(sid) - 1) * FRAME
+        got, want = (e - s) / rate, (ms.frames(sid, rob) - 1) * FRAME
         peak = max(level[s:e])
         rms = math.sqrt(sum(a[i] * a[i] for i in range(s * ch, e * ch)) / ((e - s) * ch))
         okay = abs(got - want) <= 0.06 + 0.1 * want and peak >= FULL // 2

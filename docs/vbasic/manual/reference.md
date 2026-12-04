@@ -4460,6 +4460,10 @@ The system sounds of SOUND; the names and numbers are the kernel's (api/veranda.
 | `SND_CLOSE` | 8 | PlaySound: a desk accessory closes (or a window) |
 | `SND_MENU` | 9 | PlaySound: a menu tick (only with PREFS_MENUTICK) |
 | `SND_TRASH` | 10 | PlaySound: the trash emptied |
+| `SND_QUIT` | 11 | PlaySound: a program ended, the desktop back (DECISIONS V530: the Robot scheme's; silent in the standard sounds) (API 10) |
+| `SND_ASIDE` | 12 | PlaySound: a program put aside (Alt+Tab) (the Robot scheme's; silent in the standard sounds) (API 10) |
+| `SND_DONE` | 13 | PlaySound: long work done (a save, a download; vr_progress plays it when its work returns) (the Robot scheme's; silent in the standard sounds) (API 10) |
+| `SND_ALERT` | 14 | PlaySound: a box with OK (a message or an error) (the Robot scheme's; silent in the standard sounds) (API 10) |
 
 ```basic
 SOUND SND_WARNING

@@ -283,6 +283,7 @@ user() {
 	cp "$A/Zap.cvt" "$D/card/DOCUMENTS/"
 	cp tests/basic_user_prefs.cvt "$D/card/VERANDA/.SYSTEM/Veranda Prefs.cvt"
 	echo "V71" > "$D/card/VERANDA/.SYSTEM/LAYOUT.LOG"
+	echo "V490" > "$D/card/VERANDA/.SYSTEM/FOLDERS.LOG"
 	$PY tools/vcard.py make --mb 64 "$D/sd.img" "$D/card" >/dev/null || fail "vcard make"
 	s=$D/mouse.txt
 	printf '180 type DOS"CD:VERANDA"\\n\n300 type LOAD"VERANDA.PRG"\\n\n500 type RUN\\n\n' > "$s"

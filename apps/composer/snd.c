@@ -34,16 +34,30 @@
 #define WHITE_W 16
 #define F_DRUMS 16
 #define F_SMP   17
+#define F_PSG   18              /* (V660) the PSG's sounds: Show PSG */
+#define C_PSG   0xC0            /* (a PSG sound's code: C_PSG + its preset) */
 static unsigned char fam = 0xFF;        /* the family shown */
 static unsigned char pick = 0xFF;       /* the sound picked (a program; 128 the kit; 0x80 + a slot) */
-static unsigned char old_prog, old_kind, old_custom, undo_prog = 0xFF, undo_kind;
-static unsigned char show;              /* 0 all, 1 FM, 2 samples */
+static unsigned char old_prog, old_kind, old_custom, old_vib, undo_prog = 0xFF, undo_kind;
+static char old_pname[17];
+static unsigned char show;              /* 0 all, 1 FM, 2 samples, 3 PSG */
 static unsigned char favs[16], fav_only;
 static unsigned char key_lit = 0xFF;
 
-static const char *const fams[18] = { "Piano", "Chromatic", "Organ", "Guitar", "Bass", "Strings", "Ensemble",
+static const char *const fams[19] = { "Piano", "Chromatic", "Organ", "Guitar", "Bass", "Strings", "Ensemble",
     "Brass", "Reed", "Pipe", "Synth Lead", "Synth Pad", "Synth FX", "Ethnic", "Percussive", "Sound FX",
-    "Drum kits", "Samples" };
+    "Drum kits", "Samples", "PSG sounds" };
+/* (V660) the PSG's presets: their names; wave, width, attack, decay,
+   sustain, release (co.h's PSG_BASE) */
+static const char *const psg_names[NPSG] = { "Square lead", "Thin pulse", "Saw bass", "Triangle pad", "Chip arp",
+    "Soft bell", "Noise hat", "Noise snare" };
+static const unsigned char psg_base[NPSG][6] = {
+    { 0, 63, 15, 8, 10, 10 }, { 0, 16, 15, 6, 8, 9 }, { 1, 63, 15, 9, 9, 12 }, { 2, 63, 6, 2, 12, 5 },
+    { 0, 32, 15, 11, 4, 13 }, { 2, 63, 15, 5, 0, 4 }, { 3, 63, 15, 13, 0, 14 }, { 3, 63, 15, 10, 0, 11 } };
+static unsigned char fam_of(unsigned char c)
+{
+    return c == 128 ? F_DRUMS : c >= C_PSG ? F_PSG : c > 128 ? F_SMP : c >> 3;
+}
 static const unsigned char famcol[18] = { SKY2, CYAN, DUSK, ORANGE, SKY2, RED, RED, YELLOW, YELLOW, GREEN,
     PURPLE, PURPLE, CYAN, ORANGE, GREEN, DUSK, ORANGE, DUSK };
 static void clear(unsigned int l, unsigned int t, unsigned int r, unsigned int b)
@@ -89,6 +103,7 @@ static void header(void)
     co_btn(34, 7, 7, "All", show == 0);
     co_btn(41, 7, 7, "FM", show == 1);
     co_btn(48, 7, 7, "Samples", show == 2);
+    co_btn(55, 7, 7, "PSG", show == 3);
     co_btn(64, 15, 7, "Favourites", fav_only);
     WHorizontalLine(0xFF, 0, 638, 79);
 }
@@ -97,7 +112,7 @@ static void tile(unsigned char i)
 {
     unsigned char x = (i % 6) * 8, y = TILE_Y + (i / 6) * 8, sel = i == fam, dim;
     unsigned int X = x * 8, Y = y * 8, w;
-    dim = (show == 1 && i == F_SMP) || (show == 2 && i < F_SMP);
+    dim = (show == 1 && i == F_SMP) || (show == 2 && i < F_SMP) || show == 3;
     clear(X, Y, X + 63, Y + 63);
     theme_rect(x, 8, y, 8, sel ? hilite : dim ? CHROME : PAPER);
     theme_rect(x + 2, 4, y + 1, 3, PAPER);
@@ -121,10 +136,11 @@ static void knobs(void)
     v[1] = trk[cur_t].attack;
     v[2] = trk[cur_t].release;
     for (k = 0; k < 3; ++k) {
+        const char *n = k || fam != F_PSG ? kn[k] : "Width";
         x = 3 + k * 7;
         clear(x * 8 - 16, 43 * 8 - 16, x * 8 + 39, 43 * 8 + 35);
-        w = ft_width(kn[k], 0);
-        ft_text(x * 8 + 12 - w / 2, 43 * 8 - 16, kn[k], 0);
+        w = ft_width(n, 0);
+        ft_text(x * 8 + 12 - w / 2, 43 * 8 - 16, n, 0);
         PIC(pics_bank, P_KNOBB((unsigned char)(v[k] + 8)), x, 43, 3, 3, PIC_COPY);
         p = sb;
         if (v[k] > 0)
@@ -157,7 +173,7 @@ static void about_panel(void)
             strcpy(gm, "Plays on the YM2151: one FM voice a note.");
         ft_text(8, 290 + 12 * k, gm, FT_SMALL);
     }
-    if (f < F_DRUMS) {
+    if (f < F_DRUMS || f == F_PSG) {
         knobs();
         ft_text(25 * 8, 328, "Tweak it here or in", FT_SMALL);
         ft_text(25 * 8, 338, "Tone on the Tracks view.", FT_SMALL);
@@ -172,7 +188,7 @@ static unsigned char nitems(void)
         return 1;
     if (fam == F_SMP)
         return nslots;
-    return 8;
+    return 8;                           /* (a family's 8 programs; the PSG's NPSG presets) */
 }
 
 static unsigned char item_code(unsigned char k)
@@ -181,6 +197,8 @@ static unsigned char item_code(unsigned char k)
         return 128;
     if (fam == F_SMP)
         return 0x80 | (k + 1);
+    if (fam == F_PSG)
+        return C_PSG + k;
     return (unsigned char)(fam * 8 + k);
 }
 
@@ -188,7 +206,7 @@ static void item(unsigned char k)
 {
     unsigned char y = 12 + k * 2, code = item_code(k), sel = code == pick, f;
     unsigned int Y = y * 8, tw;
-    const char *chip = fam == F_SMP ? "PCM" : "FM";
+    const char *chip = fam == F_SMP ? "PCM" : fam == F_PSG ? "PSG" : "FM";
     clear(LIST_X * 8, Y, 623, Y + 15);
     theme_rect(LIST_X, 30, y, 2, sel ? hilite : k & 1 ? SIDEBAR : PAPER);
     ui_rframe(49 * 8 + 1, Y + 1, 51 * 8 - 2, Y + 14);
@@ -200,6 +218,8 @@ static void item(unsigned char k)
         far_call(gm_name);
     } else if (code == 128)
         strcpy(gm, "FM drum kit (ROM)");
+    else if (code >= C_PSG)
+        strcpy(gm, psg_names[code - C_PSG]);
     else {
         t_slot = code & 0x7F;
         far_bank = smp_bank;
@@ -224,7 +244,7 @@ static void list(void)
     theme_rect(LIST_X, 30, TILE_Y, 38, PAPER);
     ft_text(49 * 8, 80, fams[fam], FT_BOLD);
     p = ui_num(sb, n);
-    strcpy(p, fam == F_SMP ? (n == 1 ? " sample" : " samples") : fam == F_DRUMS ? " kit" : " FM sounds");
+    strcpy(p, fam == F_SMP ? (n == 1 ? " sample" : " samples") : fam == F_DRUMS ? " kit" : fam == F_PSG ? " sounds" : " FM sounds");
     ft_text(49 * 8 + ft_width(fams[fam], FT_BOLD) + 8, 82, sb, FT_SMALL);
     if (fam == F_SMP && !n)
         ft_text(49 * 8, 100, "No samples yet: import them in Samples.", FT_SMALL);
@@ -250,7 +270,7 @@ static void bottom(void)
 static unsigned char cur_code(void)
 {
     struct track *k = trk + cur_t;
-    return k->kind == 1 ? 128 : k->kind == 2 ? 0x80 | k->slot : k->prog;
+    return k->kind == 1 ? 128 : k->kind == 2 ? 0x80 | k->slot : k->kind == K_PSG ? C_PSG + (k->prog & 7) : k->prog;
 }
 
 void snd_draw(void)
@@ -260,12 +280,20 @@ void snd_draw(void)
     if (fam == 0xFF || pick == 0xFF) {
         c = cur_code();
         pick = c;
-        fam = c == 128 ? F_DRUMS : c > 128 ? F_SMP : c >> 3;
+        fam = fam_of(c);
+        if (fam == F_PSG)
+            show = 3;
         old_prog = k->prog;
         old_kind = k->kind;
         old_custom = k->custom;
+        old_vib = k->vib;
+        memcpy(old_pname, k->pname, 17);
     }
     header();
+    if (show == 3)
+        fam = F_PSG;
+    else if (fam == F_PSG)
+        fam = fam_of(cur_code() < C_PSG ? cur_code() : 0);
     for (i = 0; i < 18; ++i)
         tile(i);
     about_panel();
@@ -273,11 +301,29 @@ void snd_draw(void)
     bottom();
 }
 
+/* (V660) the track a PSG one, preset i: its base into the presets bank
+   (through the stack: the bank mapped hides this overlay), its name, its wave */
+static void psg_set(unsigned char i)
+{
+    struct track *k = trk + cur_t;
+    unsigned char b[6];
+    memcpy(b, psg_base[i], 6);
+    pre_poke(b, PSG_BASE(cur_t), 6);
+    k->kind = K_PSG;
+    k->custom = 0;
+    k->prog = i;
+    k->vib = b[0];
+    strcpy(k->pname, psg_names[i]);
+}
+
 /* the track sounds code c (kept aside: Cancel puts it back) */
 static void try_sound(unsigned char c)
 {
     struct track *k = trk + cur_t;
-    if (c == 128)
+    if (c >= C_PSG) {                   /* (V660) a PSG preset: its base, its wave the Tone's */
+        psg_set(c - C_PSG);
+        patch_make(cur_t);
+    } else if (c == 128)
         k->kind = 1;
     else if (c > 128) {
         k->kind = 2;
@@ -295,9 +341,13 @@ static void try_sound(unsigned char c)
 static void back(void)
 {
     struct track *k = trk + cur_t;
+    if (old_kind == K_PSG)
+        psg_set(old_prog & 7);
     k->prog = old_prog;
     k->kind = old_kind;
     k->custom = old_custom;
+    k->vib = old_vib;
+    memcpy(k->pname, old_pname, 17);
     if (k->kind != 1)
         patch_make(cur_t);
     trk_apply(cur_t);
@@ -321,6 +371,8 @@ static void use(void)
     old_prog = k->prog;
     old_kind = k->kind;
     old_custom = k->custom;
+    old_vib = k->vib;
+    memcpy(old_pname, k->pname, 17);
     if (!dirty) {
         dirty = 1;
         ui_title();
@@ -343,9 +395,9 @@ void snd_press(void)
     unsigned char i, k, w, n, r;
     static const unsigned char wn[7] = { 0, 2, 4, 5, 7, 9, 11 };
     if (cy >= 7 && cy < 9) {
-        if (cx >= 34 && cx < 55) {
+        if (cx >= 34 && cx < 62) {
             show = (unsigned char)((cx - 34) / 7);
-            snd_draw();
+            snd_draw();                 /* (V660: 3 the PSG's) */
         } else if (cx >= 64 && cx < 79) {
             fav_only = !fav_only;
             header();
@@ -355,7 +407,7 @@ void snd_press(void)
     }
     if (cy >= TILE_Y && cy < TILE_Y + 24 && cx < 48) {
         i = (unsigned char)((cy - TILE_Y) / 8 * 6 + cx / 8);
-        if (i >= 18 || (show == 1 && i == F_SMP) || (show == 2 && i < F_SMP))
+        if (i >= 18 || (show == 1 && i == F_SMP) || (show == 2 && i < F_SMP) || show == 3)
             return;
         k = fam;
         fam = i;
@@ -365,7 +417,7 @@ void snd_press(void)
         list();
         return;
     }
-    if (cy >= 41 && cy < 47 && cx < 22 && fam < F_DRUMS) {      /* the quick knobs: a click above or below */
+    if (cy >= 41 && cy < 47 && cx < 22 && (fam < F_DRUMS || fam == F_PSG)) {      /* the quick knobs: a click above or below */
         k = (unsigned char)((cx - 2) / 7);
         n = ev_y < 43 * 8 + 12;
         {
@@ -429,7 +481,7 @@ void snd_press(void)
         else if (cx < 70) {
             back();
             pick = cur_code();
-            fam = pick == 128 ? F_DRUMS : pick > 128 ? F_SMP : pick >> 3;
+            fam = fam_of(pick);
             snd_draw();
             co_status("Back to the track's sound");
         } else if (undo_prog != 0xFF) {

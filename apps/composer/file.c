@@ -21,6 +21,8 @@
  */
 #include "co.h"
 #include <vralert.h>
+#include <vrprog.h>
+#include <vrsave.h>
 #include "../sysui/sysui.h"
 
 #pragma code-name ("OVERLAY6")
@@ -65,6 +67,8 @@ static void crc_add(const unsigned char *p, unsigned int n)
 /*---------------------------------------------------------------
   reading
  ---------------------------------------------------------------*/
+static unsigned long ldone, ltotal;     /* (V522) read so far, the file's size: the progress box's bar */
+
 static unsigned char in(void *p, unsigned int n)
 {
     unsigned int got;
@@ -77,7 +81,10 @@ static unsigned char in(void *p, unsigned int n)
         memcpy(q, fbuf, k);
         q += k;
         n -= k;
+        ldone += k;
     }
+    if (ltotal)
+        vr_progress_set((unsigned int)(ldone >> 8), (unsigned int)(ltotal >> 8));
     return 0;
 }
 
@@ -107,6 +114,7 @@ static unsigned char load(void)
     unsigned int i, cnt, plen;
     unsigned char seen = 0, ins[NT], ins_like[NT];
     bad = "The file is damaged";
+    ldone = ltotal = 0;
     if (in(h, 16) || memcmp(h, "VCS\x1A", 4)) {
         bad = "Not a Composer song";
         return 1;
@@ -117,6 +125,7 @@ static unsigned char load(void)
     }
     if (h[6] != 16 || h[7])
         return 1;
+    memcpy(&ltotal, h + 8, 4);
     song_new();
     for (t = 0; t < NT; ++t)
         ins[t] = t, ins_like[t] = 0;   /* (V254: INST may come before TRKS) */
@@ -178,7 +187,7 @@ static unsigned char load(void)
                 if (inc(d, TRK_LEN))
                     return 1;
                 t = d[0];
-                if (t >= NT || d[13] > 2 || d[15] > 15 || d[16] > 2)
+                if (t >= NT || d[13] > K_PSG || d[15] > 15 || d[16] > 2)
                     return 1;
                 memcpy(trk[t].name, d + 1, 12);
                 trk[t].name[12] = 0;
@@ -209,11 +218,11 @@ static unsigned char load(void)
                     return 1;
                 cnt = d[3] | (d[4] << 8);
                 len -= INST_HEAD;
-                if (cnt > len || (d[1] == 0 && cnt != 26) || (d[1] == 1 && cnt != KIT_LEN) || (d[1] == 2 && cnt) || d[1] > 2)
+                if (cnt > len || (d[1] == 0 && cnt != 26) || (d[1] == 1 && cnt != KIT_LEN) || (d[1] == 2 && cnt) || (d[1] == K_PSG && cnt != 6) || d[1] > K_PSG)
                     return 1;
                 len -= cnt;
-                for (t = 0; t < NT; ++t)
-                    if (ins[t] == d[0] && d[1] == 0 && trk[t].kind != 1) {
+                for (t = 0; t < NT; ++t)        /* (V660: a PSG sound's preset and name as an FM one's) */
+                    if (ins[t] == d[0] && trk[t].kind != 1 && (d[1] == 0 || (d[1] == K_PSG && trk[t].kind == K_PSG))) {
                         trk[t].prog = d[2] & 127;
                         trk[t].custom = d[2] == 0xFF ? 2 : 0;   /* (a patch of its own, no GM program: V223) */
                         if (d[2] == 0xFF)
@@ -221,13 +230,17 @@ static unsigned char load(void)
                         memcpy(trk[t].pname, nm, 16);
                         trk[t].pname[16] = 0;
                     }
-                if (d[1] == 0) {
+                if (d[1] == 0 || d[1] == K_PSG) {
                     unsigned char p[26];
-                    if (inc(p, 26))
+                    if (inc(p, cnt))
                         return 1;
                     for (t = 0; t < NT; ++t)
                         if (ins[t] == d[0] && trk[t].kind != 1) {
                             unsigned char g[26];    /* (not the GM program's: a patch of its own) */
+                            if (d[1]) {             /* (1.4, V660) a PSG sound's base */
+                                pre_poke(p, PSG_BASE(t), 6);
+                                continue;
+                            }
                             pre_peek(g, 26 * trk[t].prog, 26);
                             if (!trk[t].custom && memcmp(g, p, 26))
                                 trk[t].custom = 1;
@@ -428,39 +441,51 @@ static void alert(const char *a, const char *b)
 #endif
 }
 
-/* save as name (fname): 0 done */
-static unsigned char save_to(void)
+/* (V522) the progress box's headlines (main RAM: the kernel draws them) */
+#pragma rodata-name (push, "RODATA")
+static const char pr_save[] = "Saving the song", pr_open[] = "Opening the song";
+#pragma rodata-name (pop)
+
+static unsigned char write_it(void)
 {
-    unsigned char l;
+    far_bank = fwr_bank;
+    far_call(write_song);
+    return 0;
+}
+
+/* fname with ".vcs" (when there is room) */
+static void add_ext(void)
+{
     if (!has_ext(fname) && strlen(fname) < 59)
         strcat(fname, ".vcs");
-    strcpy(tname, fname);
-    strcat(tname, ".tmp");
+}
+
+/* save as name (fname): 0 done. (V640) The song is written whole to
+   ~VCS.TMP, then the SDK's vr_commit gives it the name: the file before
+   is renamed aside first and deleted last (a long name, ".tmp" added,
+   was cut by the card's rename command before). */
+static unsigned char save_to(void)
+{
+    unsigned char e = 0;
+    add_ext();
+    strcpy(tname, "~VCS.TMP");
     SetPointer(PTR_BUSY);
     fh = FOpen(tname, 'w');
     ferr = fh < 2;
     if (!ferr) {
-        far_bank = fwr_bank;
-        far_call(write_song);
+        vr_progress(pr_save, write_it); /* (V522: the box while it is written) */
         if (FClose(fh))
             ferr = 1;
-    }
-    if (!ferr) {
-        l = (unsigned char)strlen(fname);
-        strcpy(tname, fname);
-        strcat(tname, ".bak");
-        FDelete(tname);
-        FRename(fname, tname);          /* (none there before: an error, nothing done) */
-        strcpy(tname, fname);
-        strcat(tname, ".tmp");
-        if (FRename(tname, fname))
-            ferr = 1;
-        (void)l;
+        if (ferr)
+            FDelete(tname);
+        else if ((e = vr_commit(tname, fname)) == VC_LONG)
+            FDelete(tname);
     }
     SetPointer(PTR_ARROW);
-    if (ferr) {
+    if (ferr || e) {
         LOG2("CO SAVE FAILED ", fname);
-        alert("The song could not be saved", "The card may be full. The file before is kept.");
+        alert(e && e != VC_LONG ? "Not saved: the song is in ~VCS.TMP" : "The song could not be saved",
+              e == VC_BAK ? "The old file is now " VR_BAK "." : "The card may be full. The file before is kept.");
         return 1;
     }
     strcpy(docname, fname);
@@ -471,12 +496,25 @@ static unsigned char save_to(void)
     return 0;
 }
 
+/* (V645) onto a file that is there only when the user says so */
 static unsigned char save_as(void)
 {
+    unsigned char h;
     ph_hide();
     strcpy(fname, docname[0] ? docname : "Song.vcs");
-    if (!dialog(VRF_SAVE, ti_save))
-        return 1;
+    for (;;) {
+        if (!dialog(VRF_SAVE, ti_save))
+            return 1;
+        add_ext();
+        h = FOpen(fname, 'r');
+        if (h < 2)
+            break;
+        FClose(h);
+        LOG2("CO REPLACE? ", fname);
+        rec_hold();
+        if (co_alert(VA_YESNO, "Replace the file?", fname) == YES)
+            break;
+    }
     return save_to();
 }
 
@@ -531,7 +569,7 @@ static unsigned char open_name(void)
         alert("The song could not be opened", "The file was not found.");
         return 1;
     }
-    r = load();
+    r = vr_progress(pr_open, load);     /* (V522) */
     FClose(fh);
     SetPointer(PTR_ARROW);
     if (r) {

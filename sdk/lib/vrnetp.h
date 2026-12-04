@@ -9,11 +9,14 @@
 #define RXSZ    1024            /* a socket's receive ring */
 
 struct sock {
-    unsigned char st, id;
+    unsigned char st;
     signed char err;
+    unsigned int id;            /* (V630: the modem's ids pass 255: Zimodem counts its connections from power-on) */
     unsigned int port;
     unsigned int rxh, rxt;      /* the receive ring (RXSZ) */
     unsigned char txh, txt;     /* the send ring (256) */
+    unsigned char pn;           /* (V677, vrresend.s) the number of the last packet taken (ATS45=4; 0: none known) */
+    unsigned char pad[3];       /* (V630: 16 bytes, so that &sk[i] is a shift) */
 };
 
 /* (their names in the library, not to clash with a program's) */
@@ -24,10 +27,39 @@ struct sock {
 #define nxt      net__nxt
 #define ot       net__ot
 #define olen     net__olen
+#define nbank    net__nbank
+#define op       net__op
+#define pst      net__pst
+#define profile  net__profile
+#define fail     net__fail
+#define cmd_id   net__cmd_id
+#define hv       net__hv
+#define hn       net__hn
+#define pch      net__pch
 extern struct sock sk[NET_SOCKS];
-extern unsigned char orphan, hold, draining, nxt;
+extern unsigned int orphan;     /* a late CONNECT's channel, to hang up */
+extern unsigned char hold, draining, nxt;
 extern unsigned int ot;         /* the operation's start (ser_frames): its deadline counts from it */
 extern unsigned int olen;       /* (V213) its deadline, in frames */
 extern void (*net__ahead)(void);
+extern unsigned char nbank;     /* the sockets' bank */
+/* (V677: vrresend.s's) */
+#define OP_PULL  4
+extern unsigned char op, pst, hn;
+extern unsigned int pch;
+extern unsigned int hv[4];
+extern const char *profile[];
+void fail(struct sock *s, signed char e);
+void cmd_id(const char *at, unsigned int id, unsigned char k);
+/* vrresend.s's one entry (net__rshook, through vrnetcrc.s's vector):
+   ev RS_TAKE (a good packet for channel pch, its socket open: 1 drop
+   it), RS_SEND (nothing under way: 1, its ATL sent), or a fail()'s
+   error: NET_EBADCRC, or NET_EIO with pst 2 (a packet cut short): 1,
+   pch's packet asked again instead of the failure */
+#define RS_TAKE  1
+#define RS_SEND  2
+unsigned char __fastcall__ net__rshook(signed char ev);    /* (vrnetcrc.s: through net__rs; 0 without it) */
+extern void *net__rs;
+#define HOST(s)  ((char *)0xB600 + ((unsigned int)(s) << 6))   /* (a socket's: what follows ATC; vrnetcmd.c's +...) */
 
 #endif

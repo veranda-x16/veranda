@@ -73,6 +73,7 @@ session() {
 	mkdir -p "$D/card/VERANDA/APPS" "$D/card/VERANDA/.SYSTEM" "$D/card/DOCUMENTS"
 	cp "$OUT/src/SHELL.cvt" build/VERANDA.SYS build/VERANDA.PRG build/RBOOT "$D/card/VERANDA/"
 	echo "V71" > "$D/card/VERANDA/.SYSTEM/LAYOUT.LOG"
+	echo "V490" > "$D/card/VERANDA/.SYSTEM/FOLDERS.LOG"
 	$PY tests/prg_gate.py "$1" "$D/card" || fail "tests/prg_gate.py $1"
 	$PY tools/vcard.py make --mb 64 "$D/sd.img" "$D/card" >/dev/null || fail "vcard make"
 	printf '180 type DOS"CD:VERANDA"\\n\n300 type LOAD"VERANDA.PRG"\\n\n500 type RUN\\n\n' > "$D/mouse.txt"

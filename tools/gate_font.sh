@@ -26,7 +26,10 @@
 #    12 with the picker, change A (three cells, a drag, Width +), save; a
 #    new size 24, save: the file checked on the host (tests/check_font.py
 #    --fonted: a valid GEOS font, the other sizes byte for byte, A as
-#    edited, 24 as size 12 scaled); screenshots
+#    edited, 24 as size 12 scaled); a font of a 31-character name (FONTED_LONG):
+#    changed, Quit asks (V643), Esc, saved through vr_commit (V640: the file
+#    whole, nothing else changed, no ~FONT.TMP or ~BAK.TMP left);
+#    screenshots
 set -e
 cd "$(dirname "$0")/.."
 OUT=build/gate/font
@@ -50,7 +53,7 @@ TOP=$(pwd)
 ok "the SDK has the font picker: include/fontpick.h, lib/veranda.lib (fontpick)"
 
 $PY tests/font_script.py "$OUT" || fail "tests/font_script.py"
-for s in font_paint fonted; do
+for s in font_paint fonted fonted_long; do
 	cmp -s "$OUT/${s}_script.h" tests/${s}_script.h || fail "tests/${s}_script.h is not what tests/font_script.py writes"
 done
 
@@ -130,16 +133,36 @@ ok "Font Editor builds: \$0801-$end, API $($PY tools/vpack.py --list "$E/FontEd.
 runapp "$E/FontEd.cvt" "$E/run" 150
 [ "$(grep -ac "FONTED SAVED" "$E/run/console.txt")" = 2 ] || { tail -3 "$E/run/console.txt"; fail "Font Editor: not saved twice"; }
 ok "Font Editor: opened, edited, saved; a new size, saved (FONTED SAVED twice)"
-[ ! -e "$E/run/VERANDA/FONTS/Gate Sans.tmp" ] || fail "Font Editor: Gate Sans.tmp left"
+for f in "Gate Sans.tmp" "~FONT.TMP" "~BAK.TMP"; do [ ! -e "$E/run/VERANDA/FONTS/$f" ] || fail "Font Editor: $f left"; done
 $PY tools/fontcvt.py check "$E/run/VERANDA/FONTS/Gate Sans.cvt" || fail "the saved font"
 $PY tests/check_font.py --fonted "$E/run/VERANDA/FONTS/Gate Sans.cvt" "$F/Gate Sans.cvt" || fail "the saved font"
+# (V640) a font of a 31-character name: saved through vr_commit (the card's
+# rename command cut such a name before: the font was deleted)
+LONGF="Gate Sans for a long name tests"
+EL=$OUT/fonted-long
+build_app fonted "$EL" "-DFONTED_LONG"
+folder "$EL/run"
+cp "$F/Gate Sans.cvt" "$EL/run/VERANDA/FONTS/$LONGF.cvt"
+runapp "$EL/FontEd.cvt" "$EL/run" 120
+[ "$(grep -ac "FONTED SAVED" "$EL/run/console.txt")" = 1 ] && grep -aq "FONTED ASK SAVE" "$EL/run/console.txt" \
+	|| { tail -3 "$EL/run/console.txt"; fail "Font Editor: the long-named font: not asked, or not saved"; }
+for f in "~FONT.TMP" "~BAK.TMP"; do [ ! -e "$EL/run/VERANDA/FONTS/$f" ] || fail "Font Editor: $f left"; done
+$PY tests/check_font.py --fonted-long "$EL/run/VERANDA/FONTS/$LONGF.cvt" "$F/Gate Sans.cvt" || fail "the long-named font"
+ok "Font Editor: \"$LONGF\" (31 characters): Quit asked, Esc; saved, its file whole, no temporary files left (V640)"
 for name in edited sized; do
 	ES=$OUT/fonted-$name
 	build_app fonted "$ES" "-DFONTED_STOP=$(shot $name fonted_script.h)"
 	runapp "$ES/FontEd.cvt" "$ES/run" 120
 	$PY tools/vram2png.py --color "$ES/run/dump.bin" "$OUT/fonted-$name.png" 2>/dev/null || true
 done
+ES=$OUT/fonted-quitask
+build_app fonted "$ES" "-DFONTED_LONG -DFONTED_STOP=$(shot quitask fonted_long_script.h)"
+folder "$ES/run"
+cp "$F/Gate Sans.cvt" "$ES/run/VERANDA/FONTS/$LONGF.cvt"
+runapp "$ES/FontEd.cvt" "$ES/run" 120
+$PY tools/vram2png.py --color "$ES/run/dump.bin" "$OUT/fonted-quitask.png" 2>/dev/null || true
 
 echo "screenshots: $OUT/font-screen.png (memory and banks, a menu in the UI font), picker.png,"
-echo "             paint-text.png (Paint's text in Gate Sans 18), fonted-edited.png, fonted-sized.png"
+echo "             paint-text.png (Paint's text in Gate Sans 18), fonted-edited.png, fonted-sized.png,"
+echo "             fonted-quitask.png (Quit with a change: the question, V643)"
 echo "GATE font: PASS"

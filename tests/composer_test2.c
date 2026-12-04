@@ -618,13 +618,3 @@ void t2_tick(void)
     }
 }
 
-/* (V244) the overlays' BSS cleared at the start: 64 bytes of this one's
-   (never written before this) all 0 */
-static unsigned char zchk[64];
-void bss_check(void)
-{
-    unsigned char i, n = 0;
-    for (i = 0; i < 64; ++i)
-        n += zchk[i] != 0;
-    t_saynum("CO BSS NONZERO ", n);
-}

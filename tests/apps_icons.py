@@ -7,11 +7,15 @@ usage: apps_icons.py script <run folder> [page] [--pins a,b] [--view name] [--pr
        apps_icons.py check <dump> <APPS folder> plain|picture [page] [--all 1]
        apps_icons.py pixels <dump> <APPS folder> plain|picture [page] [--pins a,b] [--least n]
        apps_icons.py small <dump> <APPS folder>
+       apps_icons.py docs <dump> <APPS folder>
        apps_icons.py dock <dump> <APPS folder> --pins a,b --mode 640x240
        apps_icons.py files <APPS folder>
        apps_icons.py root <run folder>
        apps_icons.py rootcheck <dump> <run folder>
        apps_icons.py speed <run folder>
+       apps_icons.py fspeed|fopen <run folder> [folder]
+       apps_icons.py opened <console.txt>
+       apps_icons.py cats <dump> <APPS folder>
        apps_icons.py times <console.txt> open=n,page=n,scroll=n,move=n
 
 script: SHELL.TST for a run in the card's layout (the shell in /VERANDA,
@@ -63,6 +67,15 @@ and the window dragged (on an SD card image: CMDR-DOS reading the card as
 on the X16, where the host folder costs no cycles); times: each within
 its limit in cycles, and no whole screen drawn again after a folder is
 shown.
+
+fspeed (V495): the Apps window opened (the sidebar), then (with a folder:
+a category's name) that folder double-clicked in it; Veranda and Apps
+again, the end (fopen: the end with that folder open). opened: the times of each folder shown and read
+("SHELL FOLDER SHOWN IN", "READ IN"), in ms at 8 MHz, as a line.
+cats (V492): the Apps window (window 0, icon view, page 1) of APPS in the
+category folders' layout: each of the eight folders pixel for pixel its
+category's colour icon (the library's "*Office" ...), each program in
+APPS itself its own; a folder of another name the plain folder icon.
 
 MIT licence (LICENSE).
 """
@@ -180,6 +193,42 @@ def times(console, lim):
     sys.exit(1 if bad else 0)
 
 
+def fspeed(d, sub=None, stay=False):
+    """(V495) Apps opened, then the category sub in it (double-clicked),
+    then Veranda and Apps again (stay: the end with sub open)"""
+    apps = os.path.join(d, 'VERANDA', 'APPS')
+    ents = os.listdir(apps)
+    order = ['..'] + ss.listing([n for n in ents if os.path.isdir(os.path.join(apps, n))],
+                                [n for n in ents if not os.path.isdir(os.path.join(apps, n))
+                                 and n.lower().endswith('.cvt')])
+    p = ss.Part()
+    p.wait(30)
+    p.click(*ss.place(1))
+    p.wait(150)
+    if sub:
+        p.dbl(*ss.cell(order.index(sub)))
+        p.wait(150)
+    if stay:
+        p.end(ss.END_DONE)
+        ss.write(os.path.join(d, 'SHELL.TST'), [p])
+        return
+    p.click(*ss.place(0))
+    p.wait(90)
+    p.click(*ss.place(1))
+    p.wait(150)
+    p.end(ss.END_DONE)
+    ss.write(os.path.join(d, 'SHELL.TST'), [p])
+
+
+def opened(console):
+    """(V495) each folder's shown and read times, in ms at 8 MHz"""
+    t = open(console, 'rb').read().decode('latin-1').replace('\r', '')
+    sh = [int(n) for n in re.findall(r'SHELL FOLDER SHOWN IN (\d+)', t)]
+    rd = [int(n) for n in re.findall(r'SHELL FOLDER READ IN (\d+)', t)]
+    print('shown %s ms; read %s ms' % ('/'.join('%.0f' % (n / 8000) for n in sh),
+                                       '/'.join('%.0f' % (n / 8000) for n in rd)))
+
+
 def root(d):
     p = ss.Part()
     p.wait(30)
@@ -232,6 +281,46 @@ def rootcheck(dump, d):
     desk_icons(v, bad)
     print('      the root (%d entries), page 2: %d folders in colour; the desktop\'s card, printer, trash in colour'
           % (len(order), nf - len([b for b in bad if b.startswith('folder')])))
+    if bad:
+        print('\n'.join('FAIL  ' + b for b in bad))
+        sys.exit(1)
+
+
+CAT_KEYS = {'Office': '*Office', 'Internet': '*Internet', 'AI': '*Ai', 'Graphics': '*Graphics',
+            'Music and Video': '*Media', 'Games': '*Games', 'Programming': '*Programming', 'Tools': '*Tools'}
+
+
+def cats(dump, apps):
+    """(V492) the category folders' colour icons in the Apps window"""
+    import check_theme as ct
+    import vram2png as vp
+    import mkicons3
+    v = ct.section(dump)
+    img = vp.compose(v)
+    cols = colours(v)
+    big, _ = libs()
+    ents = os.listdir(apps)
+    order = ['..'] + ss.listing([n for n in ents if os.path.isdir(os.path.join(apps, n))],
+                                [n for n in ents if n.lower().endswith('.cvt')])
+    bad, nc = [], 0
+    for i, nm in enumerate(order[:20]):
+        if nm == '..':
+            continue
+        mx, my = ss.cell(i)
+        if os.path.isdir(os.path.join(apps, nm)):
+            k = mkicons3.key(CAT_KEYS[nm][1:].lower()) if nm in CAT_KEYS else mkicons3.key('folder')
+            g, why = decode(big[k], 32), 'the library\'s %s' % k.decode().strip()
+            nc += nm in CAT_KEYS
+        else:
+            g, why = want(os.path.join(apps, nm), big)
+        d = same(img, mx - 16, my - 16, g, cols) if g else 1024
+        if d:
+            bad.append('%s: %d of 1,024 pixels differ from %s' % (nm, d, why))
+    missing = [c for c in CAT_KEYS if c not in order]
+    if missing:
+        bad.append('no folder %s in %s' % (', '.join(missing), apps))
+    print('      the Apps window: %d category folders, each pixel for pixel its own icon; %d programs beside them'
+          % (nc, len([n for n in order if n.lower().endswith('.cvt')])))
     if bad:
         print('\n'.join('FAIL  ' + b for b in bad))
         sys.exit(1)
@@ -460,6 +549,38 @@ def pixels(dump, apps, kind, page, pins=(), least=0, every=False):
 # (V207) a plain file's library key by its extension (shell/prg.c's ic3_ext)
 EXT = {e: b'*Music      ' for e in ('mid', 'midi', 'zsm', 'zcm', 'wav', 'mod', 'sid')}
 EXT['spv'] = b'*Video      '
+EXT['vcs'] = b'*Music      '        # (V227)
+# (V305) VERANDA_WEB_PLAN.md stage S1: pictures and web pages
+EXT.update({e: b'*Picture    ' for e in ('jpg', 'jpeg', 'png', 'gif', 'bmp')})
+EXT.update({e: b'*Web page   ' for e in ('htm', 'html')})
+
+
+def docs(dump, apps):
+    """(V305) the icon view: each plain file of the folder known by its
+    extension (EXT) in its cell (the shell's order, ".." first, page 1)
+    pixel for pixel the library's large icon of its kind"""
+    import check_theme as ct
+    import vram2png as vp
+    v = ct.section(dump)
+    img = vp.compose(v)
+    cols = colours(v)
+    big, _ = libs()
+    order = ['..'] + ss.listing([], os.listdir(apps))
+    bad, n = [], 0
+    for s, nm in enumerate(order[:20]):
+        k = EXT.get(nm.rsplit('.', 1)[-1].lower()) if '.' in nm else None
+        if k is None:
+            continue
+        mx, my = ss.cell(s)
+        d = same(img, mx - 16, my - 16, decode(big[k], 32), cols)
+        if d:
+            bad.append('%s: %d of 1,024 pixels differ from the library\'s %s' % (nm, d, k.decode().strip()))
+        else:
+            n += 1
+    print('      the icons: %d documents pixel for pixel their kind\'s colour icon' % n)
+    if bad or not n:
+        print('\n'.join('FAIL  ' + b for b in bad or ['no documents known by their extension']))
+        sys.exit(1)
 
 
 def small(dump, apps, first=12):
@@ -488,7 +609,7 @@ def small(dump, apps, first=12):
             n += 1
         else:
             bad.append('%s: its small icon not in the list' % nm)
-    print('      the list: %d small icons pixel for pixel (%d programs\', %d music and video files\')'
+    print('      the list: %d small icons pixel for pixel (%d programs\', %d documents by their extension\')'
           % (n, len(names(apps)[1:first + 1]), len(docs)))
     if bad:
         print('\n'.join('FAIL  ' + b for b in bad))
@@ -531,6 +652,12 @@ def main():
         root(a[1])
     elif len(a) == 2 and a[0] == 'speed':
         speed(a[1])
+    elif len(a) in (2, 3) and a[0] in ('fspeed', 'fopen'):
+        fspeed(a[1], a[2] if len(a) > 2 else None, a[0] == 'fopen')
+    elif len(a) == 2 and a[0] == 'opened':
+        opened(a[1])
+    elif len(a) == 3 and a[0] == 'cats':
+        cats(a[1], a[2])
     elif len(a) == 3 and a[0] == 'times':
         times(a[1], a[2])
     elif len(a) == 3 and a[0] == 'rootcheck':
@@ -542,6 +669,8 @@ def main():
         dock(a[1], a[2], pins, opt.get('mode', '640x480'))
     elif len(a) == 3 and a[0] == 'small':
         small(a[1], a[2])
+    elif len(a) == 3 and a[0] == 'docs':
+        docs(a[1], a[2])
     elif len(a) == 2 and a[0] == 'files':
         files(a[1])
     elif len(a) >= 4 and a[0] == 'check':

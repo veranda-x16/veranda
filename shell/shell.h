@@ -25,6 +25,10 @@
     17 prg.c    (V197) a plain .PRG run in BASIC; (V207) the colour
                 icons' library lookup and a plain file's icon by its
                 extension, the icons past records 13-15 after its code
+                (V513) a plain document's program (main.c's openDoc)
+    19 progs.c  (V510-V512; record 18 is icons, V492) the Veranda
+                menu's Programs and recent items, the Apps window's
+                search in its category folders
    Code in one overlay calls another's through the resident trampoline
    (XCALL: ovl_go maps the bank and makes it appBank, so the kernel's
    callbacks find it, and maps the caller's back). Strings, tables and
@@ -110,7 +114,7 @@ extern unsigned char front;             /* the window in front ($FF: none) */
 extern unsigned char bIcons;            /* the GEOS icons: window w's at w * 4096 */
 extern unsigned char bDesk;             /* the pinned applications' icons; at 1024 their tiles */
 extern unsigned char bTiles;            /* the applications' own tiles: window w's at w * 4096 */
-extern unsigned char bWin, bView, bDir, bFiles, bPrint, bMouse, bOps, bChrome, bBars, bTile, bWall, bDock, bLook3, bIc2, bPrg;   /* the overlays' banks */
+extern unsigned char bWin, bView, bDir, bFiles, bPrint, bMouse, bOps, bChrome, bBars, bTile, bWall, bDock, bLook3, bIc2, bPrg, bMenu;   /* the overlays' banks */
 extern unsigned char tileBuf[132];      /* a tile or a glyph as BitmapUp takes it */
 extern unsigned char pinTile[MAXPINS];  /* the pins' tiles (TL_*) */
 
@@ -146,6 +150,7 @@ typedef void (*FP)(const char *);
 typedef void (*FB)(unsigned char);
 typedef void (*FBB)(unsigned char, unsigned char);
 typedef unsigned char (*RB)(unsigned char);
+typedef void (*FPB)(const char *, unsigned char);
 
 /* main.c */
 void bput(unsigned char b, unsigned int off, const void *src, unsigned int n);
@@ -168,6 +173,8 @@ void shell_warn(const char *m);                   /* the beep and a message */
 void shell_err(const char *what, unsigned char e);
 unsigned char shell_yes(const char *line1, const char *line2);    /* YES / NO */
 void shell_reload(void);                          /* the windows read and drawn again */
+extern unsigned char pinH;                       /* (V571) dir.c's pinFile: the dock's program's file, open (0: none) */
+extern unsigned char allBack;                    /* (V570) win.c: drawn whole into the back screen, the foreground follows */
 void shell_redraw(void);                          /* the front window's contents drawn again */
 void shell_go(const char *dir, const char *name, unsigned char open);
 void shell_open(unsigned char w, unsigned char idx);  /* a double click on an entry */
@@ -175,18 +182,25 @@ unsigned char prg_run(unsigned char w);           /* prg.c: a plain .PRG run in 
 void prg_log(void);                               /* prg.c: (gates) the windows the shell kept, logged */
 unsigned char ic3_ext(unsigned char w, unsigned char kind);  /* prg.c: a plain file's icon by its extension (V207) */
 unsigned int ic3_lib(const char *k);              /* prg.c: key k in the colour icons' library: its offset, its bank in k3buf[12] (V207) */
+void doc_open(unsigned char w);                   /* prg.c: (main.c's openDoc until V513) a plain file E of window w opened */
 unsigned char prg_req(unsigned char u);           /* prg.c: START.REQ read and deleted: 1, the folder in str, the name in tmp (V198) */
 void shell_front(unsigned char w);                /* curDirName = window w's path */
 void shell_pin_start(unsigned char p);            /* a pinned application started */
 void shell_trash(void);                           /* the trash's window */
 void shell_desk_save(void);                       /* the desk file, if changed */
 void startDoc(const char *dir);                     /* main.c: the application tmp in dir, the document str's */
-extern const char *const homes[3];                  /* where applications are looked for (V71) */
+extern char appDir[40];                             /* (V490) prg.c's app_dir, app_find: a folder programs are in */
+unsigned char app_dir(unsigned char i);             /* prg.c: where programs are looked for, place i, into appDir; 0 past them */
+unsigned char app_find(unsigned char i);            /* prg.c: the program tmp in those places from i on: 1, appDir current; 0 none */
+unsigned char app_keep(const char *s, char type);   /* prg.c: path s one Veranda needs (files.c's delete: it stays)? */
 void dir_open_data(void);                           /* dir.c: a GEOS document (E) with its parent application (V87) */
 void shell_keep(void);                            /* its folder and the desk file kept: a program starts */
 extern unsigned char testing;                     /* a test script plays */
 
 /* win.c (overlay 1) */
+void boot_sync(unsigned char after);              /* boot.s (overlay 1): At power on, the card and the settings (V386) */
+void shut_box(void);                              /* shut.s (overlay 7): Veranda > Shut down... (V380) */
+unsigned char shut_aside(unsigned char);          /* shut.s (overlay 7): the programs aside, asked about first: 1 stop (V644) */
 void win_init(void);                              /* the layout for the video mode */
 void win_all(void);                               /* the whole screen */
 void win_redraw(unsigned char w);                 /* window w drawn again where it shows */
@@ -255,6 +269,23 @@ void pins_default(void);                          /* a first start: the default 
 
 /* look.c: the colours, from the theme (DECISIONS V65) */
 unsigned char look_load(void);                    /* 1: another theme than shown */
+/* spl.s (V620): the start screen's bar to n columns, if it shows (the
+   kernel's byte SPLASH bit 7; main.c's start ends it); SPL_* the stages'
+   columns, by the times measured (V622; kernel.inc's SPL_N) */
+#define SPLASH (*(volatile unsigned char *)0x0595)
+void __fastcall__ spl(unsigned char n);
+void spl_pal(void);                               /* (V626, overlay 19) look.c's theme_palette */
+#ifdef SPLSHOT                                    /* (gate start's test shell: the end, */
+#define spl(n) do { spl(n); if ((n) >= SPLSHOT) { *(volatile unsigned char *)0x9FB4 = 1; \
+    ((void (*)(void))0xFFFF)(); } } while (0)     /* with a dump, at that stage) */
+#endif
+#define SPL_D 27                                  /* the desk file */
+#define SPL_F 27                                  /* the look */
+#define SPL_G 29                                  /* the wallpaper */
+#define SPL_H 31                                  /* the pins' icons */
+#define SPL_N 32
+#define SPL_HIDE 0x80                             /* (V626) spl: the screen the border alone, */
+#define SPL_SHOW 0x81                             /* in the sage; then shown again */
 void look_off(void);                              /* Classic: the colour map hidden */
 void look_rect(unsigned char x, unsigned char w, unsigned char y, unsigned char h, unsigned char c);
 void shell_rframe(unsigned int l, unsigned int t, unsigned int r, unsigned int b, unsigned char rad);
@@ -377,6 +408,7 @@ void dock_layout(void);
 void dock_draw(unsigned int l, unsigned int t, unsigned int r, unsigned int b);
 void dock_colours(void);
 void dock_init(void);
+void dock_lost(void);
 void dock_note(const char *dir);                  /* the program tmp in dir: its path, the switcher's note (V84) */
 void dock_min(unsigned char w);
 unsigned char dock_press(unsigned int x, unsigned int y, unsigned char w);
@@ -391,5 +423,20 @@ unsigned char dock_at_pin(unsigned int x, unsigned int y);  /* (V163) the place 
                                                      trash, $FF off the dock */
 void dock_click(unsigned char i);                 /* (V163) item i clicked (a press and a release on it) */
 #define DOCK_PIN 0x80                             /* (V163) dock_press: a pin pressed (+ its item): the drag is mouse.c's */
+
+/* progs.c (overlay 19, V510-V512): the Veranda menu's Programs and recent
+   items, the Apps window's search in its folders */
+#define PM_POOL 300                               /* pmPool: a list's table (14 items) and texts */
+extern unsigned char pmPool[PM_POOL];             /* (main.c) the list open (below $A000 for the kernel) */
+extern unsigned char pmOk, pmRec;                 /* (main.c) the categories read (bit c), the recent items read */
+unsigned char pm_dyn(unsigned char i);            /* a list opens (main.c's dyn): 1 pmPool, 2 Programs, 0 none */
+void pm_pick(unsigned char i);                    /* item i of pmPool chosen (the menu closed) */
+void pm_update(void);                             /* Programs > Veranda Update */
+void rec_note(const char *dir, unsigned char doc);    /* the program tmp in dir starts (doc: with the document E) */
+void dir_more(unsigned char w);                   /* (dir_read) a search in APPS: its folders' too */
+void dir_log(unsigned char w);                    /* (dir_read) the gates' status line */
+void pm_found(unsigned char w);                   /* a search's entry "<folder>/<name>" opened */
+void pm_pin(void);                                /* (pin_add) P from such an entry: its folder's */
+unsigned char dir_line(char *t);                  /* (dir.c) a long listing's line into E: 0 not an entry */
 
 #endif

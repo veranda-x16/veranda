@@ -14,6 +14,7 @@
 _vh_x1:	.res 2
 _vh_y:	.res 2
 x0:	.res 2
+hi:	.res 1                  ; (Div8's)
 ad:	.res 2
 fm:	.res 1                  ; the first byte's mask
 lm:	.res 1                  ; the last's
@@ -46,31 +47,22 @@ _vhl:	sta x0
 	lda ad + 1
 	adc lm
 	sta ad + 1
-	lda x0 + 1              ; + x0 / 8
-	lsr a
+	ldx x0 + 1              ; + x0 / 8
 	lda x0
-	ror a
-	lsr a
-	lsr a
+	jsr Div8
 	clc
 	adc ad
 	sta ad
 	bcc @a
 	inc ad + 1
 @a:	; the bytes: x1 / 8 - x0 / 8
-	lda _vh_x1 + 1
-	lsr a
+	ldx _vh_x1 + 1
 	lda _vh_x1
-	ror a
-	lsr a
-	lsr a
+	jsr Div8
 	sta nb
-	lda x0 + 1
-	lsr a
+	ldx x0 + 1
 	lda x0
-	ror a
-	lsr a
-	lsr a
+	jsr Div8
 	eor #$FF
 	sec
 	adc nb
@@ -120,6 +112,19 @@ Addr:	lda ad
 	lda #$10                ; (bank 0, one by one)
 	sta VERA_ADDR_H
 	rts
+; (V330) A = (X:A) / 8, for x up to 2047: x / 8 had taken x's bit 8 only,
+; so a note or a bar line at x 512-639 (bit 9) was drawn 512 pixels to the
+; left, in the track's header, and a line from under 512 to past it ran
+; on for about 200 bytes (black lines across the lanes)
+Div8:	stx hi
+	lsr hi
+	ror a
+	lsr hi
+	ror a
+	lsr hi
+	ror a
+	rts
+
 Rmask:	.byte $FF, $7F, $3F, $1F, $0F, $07, $03, $01
 Lmask:	.byte $80, $C0, $E0, $F0, $F8, $FC, $FE, $FF
 
@@ -157,12 +162,9 @@ _vvl:	sta x0
 	lda ad + 1
 	adc nb
 	sta ad + 1
-	lda x0 + 1
-	lsr a
+	ldx x0 + 1
 	lda x0
-	ror a
-	lsr a
-	lsr a
+	jsr Div8
 	clc
 	adc ad
 	sta ad

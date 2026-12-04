@@ -51,15 +51,21 @@
 .import used, runF, runN, keep, spare, tb, TakeBank, FreeCount, k_BankFree, BankBit, GiveSpare
 .import XferIn, XferOut, kXA, kXN, kXB, kName, VramBank, kPrefs
 .import kBankBase, k_BankCopy, kMenuRect, sysFont, uiTimer, uiWake, SleepN, kAppName
-.import gT, FarGo, E_Hooks
+.import gT, FarGo, E_Hooks, kDkLo, kDesk, BanksInit, ToBasic
 .import k_MainLoop, k_CallRoutine, LogStr, LogNL, IsEmu, kSndReq
 .global S_ProcOut, S_ProcIn, S_k_DoDlgBox, S_k_EnterDeskTop, S_k_SetVideoMode, S_FontSel
 .global S_k_ChDir, S_AudioReset, S_k_CloseRecordFile, S_k_FClose, S_PrReset
 .global S_k_FOpen, S_k_FDelete, S_k_MkDir, S_k_UseSystemFont, S_k_WPutString, S_k_WPutDecimal
 
 SLOTS   = TASK_MAX
-RESERVE = 18                    ; banks left free for the desktop (the shell
-				; needs 17, its picture 5 more that it lends)
+.include "desk.inc"
+RESERVE = DESK_RECS + 1         ; banks left free for the desktop (V613: its
+				; banked overlays, a bank each and one more,
+				; counted by tools/kbuild.py from shell/Makefile;
+				; not its picture's 5, which it can do without;
+				; 18 before, when the shell needed 17: the
+				; desktop's start failed with a program aside in
+				; Fast mode)
 ZP1     = $3F - $22             ; $22-$3E
 ZP2     = $80 - $50             ; $50-$7F
 ZP3     = $100 - $A9            ; $A9-$FF
@@ -85,26 +91,34 @@ R_CARD  = R_OWN + 32            ; (V145) $80: on the card (its fonts held)
 REC     = R_CARD + 1
 .assert TR_NOTE + TASK_NOTE_LEN = TASK_REC, error, "TASK_REC"
 
+; (V612) the records, the work not saved and the first start's mark
+; survive a crash: bank W's end (W_KEEP), which CrashInit does not copy
+; back from the pristine copy (TC_CRASH makes the rest agree with them)
+.segment "WKEEP"
+recs:	.res SLOTS * REC
+uns:	.res SLOTS             ; (V381) each task's appUnsaved when it was put aside
+booted:	.res 1                  ; $80 after the first start's clean-up
+lastErr: .res 1                 ; the last start that failed (V614: or a task
+lastName: .res 17               ; that could not come back), its name
+.assert recs = W_KEEP, error, "task.s: the kept records are not at W_KEEP (kernel.inc, cfg/bank.cfg)"
+.assert * = $C000, error, "task.s: the kept records do not end bank W (W_KEEP)"
+
 .segment "BSS"
 
-recs:	.res SLOTS * REC
 sl:	.res 1                  ; the task
 curFlags: .res 1                ; the running application's info block flags
 curDesk: .res 1                 ; $80: it is the desktop
-curNote: .res TASK_NOTE_LEN     ; its note
-pend:	.res TASK_NOTE_LEN      ; the next one's
-lastErr: .res 1                 ; the last start that failed
-lastName: .res 17
+curNote: .res TASK_NOTE_LEN     ; its note (V619: or the next one's, TASK_NOTE)
+noted:	.res 1                  ; $80: TASK_NOTE wrote it (the next one's)
 daImg:	.res 32 + 24 + 24       ; the bank table while an accessory runs
 askB:	.res 1                  ; (V145) dbFileNames under the question's box: its bank
 why:	.res 1
 resv:	.res 1                  ; TakeBank's reserve: RESERVE, or 0 (an accessory)
 daChain: .res 1 + CHAIN_MAX     ; an accessory's: PK_N, PK_LIST
-own:	.res 32
+own	= daImg                 ; (V619) Keep's: never while an accessory runs
 cnt:	.res 1
 tmp:	.res 4
 keepP:	.res 3                  ; TbAll: kPtr2, sl
-t0:	.res 4                  ; the emulator's cycle counter at the start
 card:	.res 1                  ; (V145) $80: the chain goes to / comes from the card
 fh:	.res 1                  ; the task's file (0: none open)
 fslot:	.res 1                  ; its task (the name's digit)
@@ -117,15 +131,18 @@ kbN:	.res 2                  ; its KB
 msk:	.res 32                 ; Each's banks
 cardT:	.res 1
 hitOnly: .res 1                 ; EvictAny: $80 only a task holding one of msk
-booted:	.res 1                  ; $80 after the first start's clean-up
 daOn:	.res 1                  ; $80 while an accessory runs
-vecK:	.res 8                  ; the interrupt's vectors as CtxOut found them
+sndAside: .res 1                ; (V533) bit 7: a program was put aside, the desktop starts
 evI:	.res 1                  ; Evict: the chain's bank
 evN:	.res 1                  ; its banks
-nmP:	.res 2                  ; Log: the name
 slK:	.res 1                  ; CardIn: its task
 abuf:	.res 32                 ; AllOf: a task's banks
 zpK	= abuf                  ; r4-r12 (Take, Next: no AllOf while the images run)
+nmP	= abuf + 26             ; (V619) Log's: the name, the emulator's cycles
+t0	= abuf + 28             ; (no AllOf, Take or Next while it logs)
+vecK	= daImg + 32            ; (V619) the interrupt's vectors as CtxOut found
+ienKeep	= daImg + 40            ; them, IEN and the rate (Keep's: never while an
+rateKeep = daImg + 41           ; accessory runs)
 chbuf	= daChain               ; a context bank's CH_N, CH_LIST (AllOf: never
 				; while an accessory runs, whose chain that is)
 colK:	.res 2                  ; kColorOn, kCov (bank S: Tidy's)
@@ -171,7 +188,7 @@ STREAM  = VARS + $400
 ; TaskCtl: a = the operation (veranda.api; >= $80 the kernel's own)
 ;---------------------------------------------------------------
 k_TaskCtl:
-	cmp #TC_NEXT + 1
+	cmp #TC_CRASH + 1
 	bcs @bad
 	cmp #TC_POLL
 	bcs @k
@@ -197,7 +214,7 @@ k_TaskCtl:
 
 Ops:	.word Info - 1, Resume - 1, End - 1, Note - 1, Aside - 1, Room - 1
 KOps:	.word Poll - 1, Start - 1, DaKeep - 1, DaBack - 1, Fail - 1, Take - 1, DaPack - 1, DaUnpack - 1
-	.word Next - 1
+	.word Next - 1, Crash - 1
 
 ; x = the task -> kPtr2 its record, sl; c set if there is no such task
 Slot:	cpx #SLOTS
@@ -233,6 +250,8 @@ Info:	cpx #$FF
 	sta (r0),y
 	dey
 	bpl @c
+	ldx sl                  ; (V381) y: its work not saved, when it was put
+	ldy uns,x               ; aside (not r1: callers keep a name there)
 	lda (kPtr2)
 	ldx #0
 	rts
@@ -274,17 +293,20 @@ Bad:	ldx #INV_RECORD
 	rts
 
 ;---------------------------------------------------------------
-; TASK_NOTE: r0's text goes with the next application
+; TASK_NOTE: r0's text goes with the next application (V619: straight
+; into curNote, the caller's own no longer kept: only the desktop, never
+; put aside, gives notes)
 ;---------------------------------------------------------------
-Note:	ldy #0
+Note:	LoadB noted, $80
+	ldy #0
 @c:	lda (r0),y
-	sta pend,y
+	sta curNote,y
 	beq @z
 	iny
 	cpy #TASK_NOTE_LEN - 1
 	bne @c
 	lda #0
-	sta pend,y
+	sta curNote,y
 @z:	ldx #0
 	rts
 
@@ -351,6 +373,11 @@ Roomy:	lda kPrefs
 Start:	stx curFlags
 	sty curDesk
 	stz switchReq
+	lda #$80                ; (V533) the desktop after Alt+Tab: SND_ASIDE
+	trb sndAside            ; (the Robot scheme's) for AppSound's SND_QUIT
+	beq @nq
+	LoadB kSndReq, SND_ASIDE
+@nq:
 	bit booted              ; (V145) the first start: the task files'
 	bmi @bt                 ; stale task files deleted (a crash, a power
 	dec booted              ; loss, BASIC), r0-r7 kept (the loader's)
@@ -361,7 +388,10 @@ Start:	stx curFlags
 	bpl @sv
 	LoadB fslot, SLOTS - 1
 @del:	jsr FileD
-	dec fslot
+	cpx #0                  ; (V612) one was there: the desktop says so
+	bne @dn
+	LoadB lastErr, TASK_OLD
+@dn:	dec fslot
 	bpl @del
 	ldx #0
 @rs:	pla
@@ -376,14 +406,46 @@ Start:	stx curFlags
 	LoadB VERA_ADDR_H, ^VRAM_SPRITES | VERA_INC1
 	LoadW r0, 7 * $800
 	jsr Zeros
-	ldy #TASK_NOTE_LEN - 1
-@c:	lda pend,y
-	sta curNote,y
-	lda #0
-	sta pend,y
-	dey
-	bpl @c
-	rts
+	lda #$80                ; (V619) the note TASK_NOTE gave for it, else
+	trb noted               ; none (a text: its first 0 ends it)
+	bne @r
+	stz curNote
+@r:	rts
+
+;---------------------------------------------------------------
+; TC_CRASH (V612, CrashInit): bank W is its pristine copy again but the
+; records (W_KEEP): the programs aside stay. In RAM their banks are kept
+; (tb, then BanksInit); on the card their own banks are free and their
+; fonts in RAM, which the font service, its pristine copy too, forgot:
+; kept for them (keep: its own banks but those it wrote, bank C's
+; C_TASKMSK; given up as spare fonts once nobody holds them)
+;---------------------------------------------------------------
+Crash:	stz kCwdH               ; (V616: a crash in the task files' folder)
+	ldx #SLOTS - 1
+@t:	phx
+	jsr Slot
+	lda (kPtr2)
+	beq @n
+	ldy #R_CARD
+	lda (kPtr2),y
+	beq @n
+	jsr MskFrom
+	ldy #R_OWN
+	ldx #0
+@k:	lda msk,x
+	eor #$FF
+	and (kPtr2),y
+	ora keep,x
+	sta keep,x
+	iny
+	inx
+	cpx #32
+	bne @k
+@n:	plx
+	dex
+	bpl @t
+	jsr TbAll
+	jmp BanksInit
 
 ;---------------------------------------------------------------
 ; TC_FAIL (LdApplic): x the error; the program in dirEntryBuf
@@ -398,7 +460,30 @@ Fail:	stx lastErr
 	cpx #16
 	bne @c
 @z:	stz lastName,x
-	rts
+	bit kDesk               ; (V615) the desktop itself (EnterDeskTop's load
+	bpl @r                  ; again would fail the same, a call deeper each
+	lda lastErr             ; time): for want of banks a program aside in
+	cmp #NO_BANKS           ; RAM is closed for it, the desktop says so;
+	bne @b                  ; none, or another error: BASIC
+	ldx #SLOTS - 1
+@t:	jsr Slot
+	lda (kPtr2)
+	beq @n
+	ldy #R_CARD
+	lda (kPtr2),y
+	bne @n
+	lda #TASK_LOST
+	jsr LostN
+	ldx sl
+	jmp End
+@n:	ldx sl
+	dex
+	bpl @t
+@b:	stz r0L                 ; (no command, r1 not TOBASIC_KEEP)
+	stz r0H
+	stz r1H
+	jmp ToBasic
+@r:	rts
 
 ;---------------------------------------------------------------
 ; TC_TAKE (the pack image): a bank for the chain, RESERVE kept free
@@ -432,7 +517,10 @@ Next:	bit card
 	jsr ZpOut
 	lda rollB
 	jsr In8
-	jsr ZpIn
+	bcs @e
+	lda kXN+1               ; (V610) nothing read: the file ended early (c
+	cmp #$20                ; set: the unpack image gives up)
+@e:	jsr ZpIn
 	lda rollB
 	rts
 
@@ -560,19 +648,16 @@ Poll:	jsr Clock0
 	and #APPF_STAY
 	beq @st
 	jmp Ask
-@st:	LoadW r0, F_StrOpen     ; (bank F's three streams, and the listing)
-	LoadW r1, tmp
-	LoadW r2, 3
+@st:	LoadW r0, F_StrOpen     ; (bank F's three streams, and the listing;
+	LoadW r1, abuf          ; V619: one copy)
+	LoadW r2, F_StrDir + 1 - F_StrOpen
 	jsr FromF
-	LoadW r0, F_StrDir
-	LoadW r1, tmp+3
-	LoadW r2, 1
-	jsr FromF
-	lda tmp
-	ora tmp+1
-	ora tmp+2
-	ora tmp+3
+	lda abuf
+	ora abuf+1
+	ora abuf+2
+	ora abuf + F_StrDir - F_StrOpen
 	bne @ask
+.assert F_StrDir - F_StrOpen < 32, error, "task.s: bank F's StrOpen .. StrDir in abuf"
 	stz why                 ; (not enough memory)
 	ldx #SLOTS - 1          ; a free record
 @f:	jsr Slot
@@ -608,6 +693,9 @@ Poll:	jsr Clock0
 	jsr Slot
 	lda #TASK_ASIDE
 	sta (kPtr2)
+	ldx sl                  ; (V381: TASK_INFO's r1L)
+	lda appUnsaved
+	sta uns,x
 	ldy #R_NAME
 	ldx #0
 @nm:	lda kAppName,x
@@ -676,6 +764,8 @@ Poll:	jsr Clock0
 	ldx #<MsgCard
 	ldy #>MsgCard
 @lg:	jsr Log
+	sec                     ; (V533) the desktop's start plays SND_ASIDE,
+	ror sndAside            ; not SND_QUIT (Start)
 	FARCALL k_EnterDeskTop  ; (does not return)
 
 ; the bits of a in cnt (x kept)
@@ -749,14 +839,16 @@ Keep:	; its own banks: what it uses now that no task holds and is not a
 	jsr Unuse
 @no:	sec
 	rts
-@1:	jsr CtxOut
+@1:	php                     ; (V617) the snapshot and the stop at once:
+	sei                     ; no interrupt routine of its runs between
+	jsr CtxOut
+	jsr IrqOff              ; (V91) its interrupt routines stop: what they
+	plp			; would change while it is packed would be lost
+				; (zero page, from CtxOut's copy) or half kept
+				; (RAM); their vectors are in the context bank
 	lda ctxB                ; (after CtxOut: $07D0 kept)
 	sta PK_LIST
 	LoadB PK_N, 1
-	jsr IrqOff              ; (V91) its interrupt routines stop: what they
-				; would change while it is packed would be lost
-				; (zero page, from CtxOut's copy) or half kept
-				; (RAM); their vectors are in the context bank
 	jsr Tidy
 	; the context bank's head, the context, bank F's part (before the
 	; pages: on the card the bank goes to the file when it is full)
@@ -806,9 +898,8 @@ Keep:	; its own banks: what it uses now that no task holds and is not a
 	ldx PK_N
 	lda PK_LIST - 1,x
 	jsr OutX
-	php
-	jsr FileC
-	plp
+	bcs @fail
+	jsr FileC               ; (V611: the close too)
 	bcs @fail
 @ok:	clc
 	rts
@@ -856,10 +947,6 @@ VecBack:
 	plp
 	rts
 
-.segment "BSS"
-ienKeep: .res 1
-rateKeep: .res 1
-.segment "CODE"
 Vec:	.byte <intFirstVector, <(intFirstVector + 1), <intTopVector, <(intTopVector + 1)
 	.byte <intBotVector, <(intBotVector + 1), <mouseSource, <(mouseSource + 1)
 VecN = * - Vec
@@ -970,36 +1057,25 @@ FromW:	lda kBankBase
 	sta r3L
 	jmp k_BankCopy
 
-; r0 in bank F -> r1 (bank W), r2 bytes; ToF: r0 (bank W) -> r1 in bank F
-FromF:	lda kBankBase
+; r0 in bank F -> r1 (bank W), r2 bytes; ToF: r0 (bank W) -> r1 in bank F;
+; the same with bank S (V619: one body each)
+FromF:	lda #BANK_F
+	.byte $2C               ; (bit abs: the next lda skipped)
+FromS:	lda #BANK_S
 	clc
-	adc #BANK_F
+	adc kBankBase
 	sta r3L
-	adc #BANK_W - BANK_F
-	sta r3H
+	jsr ToW1
 	jmp k_BankCopy
-ToF:	lda kBankBase
+ToF:	lda #BANK_F
+	.byte $2C
+ToS:	lda #BANK_S
 	clc
-	adc #BANK_W
-	sta r3L
-	sbc #BANK_W - BANK_F - 1  ; (c clear: one less)
+	adc kBankBase
 	sta r3H
-	jmp k_BankCopy
-
-; the same with bank S
-FromS:	lda kBankBase
-	clc
-	adc #BANK_S
+	lda kBankBase
+	adc #BANK_W             ; (c clear)
 	sta r3L
-	adc #BANK_W - BANK_S
-	sta r3H
-	jmp k_BankCopy
-ToS:	lda kBankBase
-	clc
-	adc #BANK_W
-	sta r3L
-	sbc #BANK_W - BANK_S - 1
-	sta r3H
 	jmp k_BankCopy
 
 ; a pack image (r0: PKIMG_A or PKIMG_B, in bank C) to PK_RUN
@@ -1270,29 +1346,38 @@ Resume:	jsr Used
 	jsr CardIn
 @ram:	lda tmp
 	sta ctxB
-	sta r3L
-	jsr ToW0
+	sta r3L                 ; the chain's list for the image (V610: "VTSK"
+	stz r3H                 ; too, after the image's end, before anything
+	LoadW r0, CH_N - 4      ; is taken from it)
+	LoadW r1, PK_N - 4
+	LoadW r2, 5 + CHAIN_MAX
+	jsr k_BankCopy
+	bit card                ; (V610) from the card: "VTSK" at its head, else
+	bpl @vt                 ; it is not a task's file
+	ldx #3
+@m:	lda PK_N - 4,x
+	cmp Magic,x
+	bne @lost
+	dex
+	bpl @m
+@vt:	jsr ToW0
 	LoadW r0, VARS + (graphMode - $0400)
 	LoadW r1, tmp+1
 	LoadW r2, 1
 	jsr k_BankCopy
 	lda tmp+1
 	FARCALL k_SetVideoMode
-	; the chain's list for the image, and the image
-	LoadW r0, PKIMG_B
+	LoadW r0, PKIMG_B       ; the image (PK_N and the list stay)
 	jsr Image
-	lda tmp
-	sta r3L
-	stz r3H
-	LoadW r0, CH_N
-	LoadW r1, PK_N
-	LoadW r2, 1 + CHAIN_MAX
-	jsr k_BankCopy
 	lda tmp                 ; (the card: the context bank is another one)
 	sta PK_LIST
 	LoadW r4, STREAM
 	jsr PK_RUN
-	bit card                ; (V145) the card's file done with
+	bcc @un                 ; (V614: a read from the card failed or found
+@lost:	jmp CiLost              ; the file's end: it stays there; the screens,
+				; RAM, bank 1 and U as far as they came are the
+				; desktop's to set again)
+@un:	bit card                ; (V145) the card's file done with
 	bpl @nc
 	jsr FileC
 	jsr FileD
@@ -1360,11 +1445,8 @@ Resume:	jsr Used
 	lda #0                  ; its banked font: the index table again
 	FARCALL FontSel
 	LoadB kSndReq, SND_APP
-	lda curDirName          ; its working folder
-	beq @go
-	LoadW r0, curDirName
-	FARCALL k_ChDir
-@go:	ldx #<MsgBack
+	jsr Home                ; its working folder (V616: the root without one,
+	ldx #<MsgBack           ; not the desktop's)
 	ldy #>MsgBack
 	jsr Log
 	ldx #$FF                ; the top of its main loop, an empty stack, its
@@ -1668,6 +1750,10 @@ Each:	stz kbN
 	jsr Out8
 	bra @x
 @in:	jsr In8
+	bcs @r
+	lda kXN                 ; (V610) a whole bank, else the file ended early
+	ora kXN+1
+	cmp #1
 @x:	bcs @r
 	lda kbN
 	adc #8                  ; (c clear)
@@ -1747,48 +1833,66 @@ XAt:	sta kXB
 FileW:	jsr ToTasks             ; (no TASKS folder yet: made, from the root:
 	txa                     ; x16emu's host folder makes an absolute path
 	beq @w                  ; only from there; never /VERANDA itself, which
-	ldx #1                  ; would become the system folder)
-	jsr DirAt
-	FARCALL k_ChDir
+	jsr Root                ; would become the system folder)
 	ldx #0
 	jsr DirAt
 	FARCALL k_MkDir
-	jsr ToTasks
+	jsr ToTasks             ; (V616: failing too, a card without /VERANDA's
 @w:	ldy #2                  ; ("@:" first)
 	jsr NmD
 	LoadW r0, kName + 2
-	lda #'w'
+	lda #'w'                ; .SYSTEM, V71: the root, current then)
 	bra FOpn
 FileR:	jsr ToTasks
-	ldy #0
+	txa                     ; (V616: no task folder: the root, as FileW
+	beq @r                  ; wrote it; never the folder that is current)
+	jsr Root
+	txa
+	bne FFail
+@r:	ldy #0
 	jsr NmD
 	LoadW r0, kName
 	lda #'r'
 FOpn:	FARCALL k_FOpen         ; (bank F's DocMap changes kPtr2)
 	sta fh
 	cpx #0
-	beq @ok
-	jsr FileC0
-	sec
+	bne FFail
+	clc
 	rts
-@ok:	clc
+FFail:	jsr FileC0
+	sec
 	rts
 FileC:	lda fh
 	beq FileC0
-	FARCALL k_FClose
-; the program's working folder again (curDirName; the root without one)
+	FARCALL k_FClose        ; (V611) the DOS's status after it (V646: a
+	cpx #1                  ; file's last bytes go to the card at its
+	php                     ; close): c set if it failed
+	jsr FileC0
+	plp
+	rts
+; the folder that was the current one again (V616: kCwd, the last
+; absolute path ChDir took, which bank F keeps while kCwdH is clear; else
+; the program's working folder, curDirName; the root without one)
 FileC0:	stz fh
-	LoadW r0, curDirName
+	stz kCwdH
+	LoadW r0, kCwd
+	lda kCwd
+	bne Cd
+Home:	LoadW r0, curDirName
 	lda curDirName
 	cmp #'/'
-	beq @c
+	beq Cd
 	ldx #1
 	jsr DirAt
-@c:	jmp S_k_ChDir              ; (FARCALL)
+Cd:	jmp S_k_ChDir              ; (FARCALL)
+Root:	ldx #1
+	jsr DirAt
+	bra Cd
 ToTasks:
+	dec kCwdH               ; (V616: kCwd kept for FileC0: bit 7 set)
 	ldx #0
 	jsr DirAt
-	jmp S_k_ChDir              ; (FARCALL)
+	bra Cd
 ; kName + 3 = PathS's first DirLen,x characters (a folder), r0 there
 DirAt:	ldy #0
 @dc:	lda PathS,y
@@ -1857,18 +1961,13 @@ CardIn:	MoveB sl, slK
 	beq CiFree
 	jsr EvictAny
 	bcc @h
-CiLost:
+	jmp CiLost
+CiFree:
+.ifndef DIRTY_BANKS
+	stz kDkLo               ; (V561: its banks may be the kept desktop's;
+				; DkHit asks for kDkLo first)
+.endif
 	stz hitOnly
-	jsr Slot0
-	lda #0
-	sta (kPtr2)
-	ldy #R_CARD
-	sta (kPtr2),y
-	jsr FileC
-	jsr FileD
-	jsr TbAll
-	FARCALL k_EnterDeskTop
-CiFree:	stz hitOnly
 	jsr Slot0
 	jsr MskFrom             ; (V183: as it went onto the card)
 	ldx #31                 ; they are its
@@ -1897,10 +1996,27 @@ CiFree:	stz hitOnly
 	jsr Each0
 	bcs CiLost
 	stz dir
-	lda tmp
-	jsr In8
-	LoadB card, $80
+	lda tmp                 ; the context bank: (V610) at least its head and
+	jsr In8                 ; context, "VTSK" first
+	bcs CiLost
+	lda kXN+1
+	cmp #>($C000 - STREAM) + 1
+	bcs CiLost
+	LoadB card, $80         ; ("VTSK": Resume)
 	jmp Slot0
+; (V614) it cannot come back now (no room: the card full for the programs
+; that must go there first; a read failed; its file damaged or short): it
+; stays on the card, its file kept (it is read whole again next time; its
+; own banks are free banks meanwhile); the desktop comes and says so
+CiLost:
+	stz hitOnly
+	stz card
+	jsr FileC
+	jsr Slot0
+	lda #TASK_STAYS
+	jsr LostN
+	jsr TbAll
+	FARCALL k_EnterDeskTop
 ; a free bank (the programs aside in RAM go to the card for it)
 Take2:	lda #0
 	jsr TakeBank
@@ -1910,6 +2026,17 @@ Take2:	lda #0
 	bcc Take2
 	jmp CiLost
 @r:	rts
+
+; (V614) the desktop's box: lastErr = a, lastName = task kPtr2's name
+LostN:	sta lastErr
+	ldy #R_NAME + 16
+	ldx #16
+@c:	lda (kPtr2),y
+	sta lastName,x
+	dey
+	dex
+	bpl @c
+	rts
 
 ; kPtr2, fslot: task sl's
 Slot0:	ldx slK
@@ -2076,8 +2203,12 @@ EvictAny:
 	bpl @hh
 	bra @n
 @e:	jsr Evict
-	bcs @n
-	plx
+	bcc @ok
+	lda slK                 ; (V618) a failed Evict left msk its task's:
+	sta sl                  ; CardIn's task's again for the next (hitOnly)
+	jsr MskFrom
+	bra @n
+@ok:	plx
 	clc
 	bra @x
 @n:	plx
@@ -2114,7 +2245,8 @@ Evict:	MoveB sl, fslot
 	inc evI
 	dec evN
 	bne @c
-	jsr FileC
+	jsr FileC               ; (V611: the close too)
+	bcs @f
 	ldx sl
 	jsr Slot
 	lda #$80                ; on the card: its banks but the fonts free
@@ -2228,16 +2360,13 @@ BoxCan:	.byte CANCEL, DBI_X_2, DBI_Y_2
 	.byte 0
 BoxEnd:
 .assert BoxEnd - Box <= 32, error, "the question's box"
+; (32 bytes are copied from each: what follows its 0 is not shown; V619:
+; no padding)
 TxtBusy: .byte "cannot be put aside now.", 0
-	.res 32 - 25
 TxtMem:	.byte "No memory to put it aside.", 0
-	.res 32 - 27
 TxtQuit: .byte "Quit it, losing its work?", 0
-	.res 32 - 26
 TxtCard: .byte "Not enough room on the card", 0
-	.res 32 - 28
 TxtCard2: .byte "to put it aside.", 0
-	.res 32 - 17
 MsgAsk:	.word MsgAskM, MsgAskB, MsgAskC
 MsgAskC: .byte "ASK CARD ", 0
 MsgCard: .byte "CARD ", 0

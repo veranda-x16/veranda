@@ -39,27 +39,39 @@ VERANDA/Veranda Setup.cvt
 VERANDA/RESCUE
 
 # Veranda's applications and desk accessories (this repository's apps/)
-VERANDA/APPS/Paint.cvt
-VERANDA/APPS/Colour Paint.cvt
-VERANDA/APPS/Veranda Edit.cvt
-VERANDA/APPS/View.cvt
-VERANDA/APPS/Archive.cvt
-VERANDA/APPS/Term.cvt
-VERANDA/APPS/Veranda FTP.cvt
-VERANDA/APPS/Veranda Gopher.cvt
-VERANDA/APPS/Veranda Gemini.cvt
-VERANDA/APPS/Wikipedia.cvt
-VERANDA/APPS/Veranda Chat.cvt
-VERANDA/APPS/Veranda Claude.cvt
-VERANDA/APPS/Veranda Ask.cvt
-VERANDA/APPS/Disk Tools.cvt
-VERANDA/APPS/About this X16.cvt
+VERANDA/APPS/Graphics/Paint.cvt
+VERANDA/APPS/Graphics/Colour Paint.cvt
+VERANDA/APPS/Office/Veranda Edit.cvt
+VERANDA/APPS/Office/View.cvt
+# Veranda PDF (apps/pdf, DECISIONS V550-V559): Veranda's own, MIT
+VERANDA/APPS/Office/Veranda PDF.cvt
+VERANDA/APPS/Graphics/Veranda Pictures.cvt
+VERANDA/APPS/Tools/Archive.cvt
+VERANDA/APPS/Internet/Term.cvt
+VERANDA/APPS/Internet/Veranda FTP.cvt
+VERANDA/APPS/Internet/Veranda Gopher.cvt
+VERANDA/APPS/Internet/Veranda Gemini.cvt
+VERANDA/APPS/Internet/Wikipedia.cvt
+# Veranda Web (apps/web, DECISIONS V340; V422): Veranda's own, MIT
+VERANDA/APPS/Internet/Veranda Web.cvt
+# Veranda Maps (apps/maps, DECISIONS V440-V449): Veranda's own, MIT
+VERANDA/APPS/Internet/Veranda Maps.cvt
+VERANDA/APPS/Internet/Veranda Chat.cvt
+VERANDA/APPS/AI/Veranda Claude.cvt
+VERANDA/APPS/AI/Veranda Ask.cvt
+VERANDA/APPS/Tools/Disk Tools.cvt
+VERANDA/APPS/Tools/About this X16.cvt
 # MIDI Player (apps/midiplay, DECISIONS V205): Veranda's own, MIT, with
 # MooingLemur's Melodius MIDI engine and ZSMKit inside it (MIT, Copyright
 # (c) 2023 MooingLemur: apps/midiplay/vendor/, their LICENSE files)
-VERANDA/APPS/MIDI Player.cvt
+VERANDA/APPS/Music and Video/MIDI Player.cvt
+# Veranda Radio (apps/radio, DECISIONS V430-V439): Veranda's own, MIT, with
+# MooingLemur's Melodius MIDI engine inside it (MIT; apps/midiplay/vendor);
+# its stations (addresses only: the music stays on its sites)
+VERANDA/APPS/Music and Video/Veranda Radio.cvt
+VERANDA/STATIONS.TXT
 # Veranda Composer (apps/composer, DECISIONS V217, V218): Veranda's own, MIT
-VERANDA/APPS/Veranda Composer.cvt
+VERANDA/APPS/Music and Video/Veranda Composer.cvt
 # its sample pack, the Veranda Kit (V224): synthesised by tools/mksamples.py, MIT
 VERANDA/SAMPLES/VKIT/KICK.WAV
 VERANDA/SAMPLES/VKIT/SNARE.WAV
@@ -87,21 +99,27 @@ DOCUMENTS/Composer Songs/World 3.vcs
 DOCUMENTS/Composer Songs/World 4.vcs
 DOCUMENTS/Composer Songs/World 5.vcs
 VERANDA/APPS/Veranda Update.cvt
-VERANDA/APPS/FontEd.cvt
-VERANDA/APPS/Calculator.cvt
-VERANDA/APPS/Note Pad.cvt
-VERANDA/APPS/Dex.cvt
-VERANDA/APPS/Calendar.cvt
+# Veranda Shop (apps/shop, DECISIONS V480): Veranda's own, MIT; its catalogue
+# of the optional programs (tools/mkshop.py from tools/shop.def; V482)
+VERANDA/APPS/Tools/Veranda Shop.cvt
+VERANDA/SHOP.LST
+VERANDA/APPS/Graphics/FontEd.cvt
+VERANDA/APPS/Office/Calculator.cvt
+VERANDA/APPS/Office/Note Pad.cvt
+VERANDA/APPS/Office/Dex.cvt
+VERANDA/APPS/Office/Calendar.cvt
 VERANDA/APPS/Preferences.cvt
-VERANDA/APPS/PhotoMgr.cvt
-VERANDA/APPS/TextMgr.cvt
-VERANDA/APPS/VeraBASIC.cvt
-VERANDA/APPS/VeraBASIC Run.cvt
-VERANDA/APPS/Bird Watch.cvt
+VERANDA/APPS/Office/PhotoMgr.cvt
+VERANDA/APPS/Office/TextMgr.cvt
+VERANDA/APPS/Programming/VeraBASIC.cvt
+VERANDA/APPS/Programming/VeraBASIC Run.cvt
+# Veranda Console (apps/console, DECISIONS V400; V422): Veranda's own, MIT
+VERANDA/APPS/Programming/Veranda Console.cvt
+VERANDA/APPS/Programming/Bird Watch.cvt
 
 # the user's sibling repositories, MIT (their LICENSE read: Marcin Spoczynski)
-VERANDA/APPS/Veranda Calc.cvt
-VERANDA/APPS/Veranda Write.cvt
+VERANDA/APPS/Office/Veranda Calc.cvt
+VERANDA/APPS/Office/Veranda Write.cvt
 # Veranda Write's spelling code (commander-write's build, with the
 # program: it must match Veranda Write.cvt). The dictionaries themselves
 # (PL.DIC, EN.DIC with their licences, PL.DIC.txt and EN.DIC.txt) are not
@@ -132,6 +150,10 @@ VERANDA/HELP/TUTORIAL.HLP
 VERANDA/HELP/EDITOR.HLP
 VERANDA/HELP/MANUAL.HLP
 VERANDA/HELP/Reference card.pdf
+# VeraBASIC's AI help (the Ask menu), loaded when used (DECISIONS V600)
+VERANDA/HELP/VBASICAI.BIN
+# Veranda Web's help, its start page (apps/web/help.htm, DECISIONS V464)
+VERANDA/HELP/WEB.HTM
 # Veranda's manual as text (tools/mkhelp.py, DECISIONS V134; docs/manual)
 VERANDA/HELP/Veranda manual.txt
 VERANDA/HELP/Veranda manual 1 - Getting started.txt
@@ -140,6 +162,9 @@ VERANDA/HELP/Veranda manual 3 - Network.txt
 VERANDA/HELP/Veranda manual 4 - Music games and BASIC.txt
 VERANDA/HELP/Veranda manual 5 - Reference.txt
 VERANDA/HELP/Veranda manual 6 - Writing and numbers.txt
+VERANDA/HELP/Veranda manual 7 - Desk accessories.txt
+VERANDA/HELP/Veranda manual 8 - Maps.txt
+VERANDA/HELP/Veranda manual 9 - News and lessons.txt
 
 # the PC helpers (this repository's tools/)
 PC/claude_bridge.py
@@ -164,15 +189,15 @@ DOCUMENTS/VeraBASIC Examples/Bird Watch - tutorial step 6.bas
 DOCUMENTS/VeraBASIC Examples/Bird Watch - tutorial step 7.bas
 
 # the games and players (sibling repositories, published under veranda-x16)
-VERANDA/APPS/MOD Player.cvt
-VERANDA/APPS/Solitaire.cvt
-VERANDA/APPS/SID Player.cvt
-VERANDA/APPS/Lighthouse Pinball.cvt
-VERANDA/APPS/Harbour Walls.cvt
-VERANDA/APPS/geoChess.cvt
+VERANDA/APPS/Music and Video/MOD Player.cvt
+VERANDA/APPS/Games/Solitaire.cvt
+VERANDA/APPS/Music and Video/SID Player.cvt
+VERANDA/APPS/Games/Lighthouse Pinball.cvt
+VERANDA/APPS/Games/Harbour Walls.cvt
+VERANDA/APPS/Games/geoChess.cvt
 # VIDKIT Player (vidkit-player, MIT, Copyright (c) 2026 Anthony W. Henry;
 # DECISIONS V203): built with Prog8 for Veranda (veranda-prog8, MIT, the
 # same author; its Veranda parts MIT, Marcin Spoczynski) and Prog8 (GPL 3.0,
 # its output excluded from the GPL); VIDKIT is packed inside it, the same
 # author's, MIT (vidkit-player's vendor/vidkit/)
-VERANDA/APPS/VIDKIT Player.cvt
+VERANDA/APPS/Music and Video/VIDKIT Player.cvt

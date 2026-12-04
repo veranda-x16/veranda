@@ -27,7 +27,7 @@ static unsigned char sysph;             /* (V284) the system set's phase written
 static void __fastcall__ stage_of(unsigned char i)
 {
     strcpy(ps, SYS_UPD);
-    if (E.shared) {
+    if (E.shared & 1) {
         strcat(ps, "C");
         ui_num(ps + strlen(ps), i);
         strcat(ps, ".STG");
@@ -39,7 +39,7 @@ static unsigned char stage(void)
 {
     strcpy(pb, SYS_UPD);
     strcat(pb, E.asset);
-    return E.shared && exists_o(pb) == 1 && cpto(pb, ps);
+    return (E.shared & 1) && exists_o(pb) == 1 && cpto(pb, ps);
 }
 
 static unsigned char __fastcall__ bad(const char *why)

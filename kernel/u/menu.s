@@ -54,7 +54,7 @@
 .export UiFont
 .import DlgIcon, DlgFiles
 .import UnderPush, UnderPop, UnderReset, UnderDrop, uX, uW, uTop, uBot
-.global S_Look
+.global S_Look, S_MouseRegionAll, S_k_UseFont, S_ColorCover
 
 LEVELS = 4
 MAXITEMS = 31
@@ -179,8 +179,7 @@ Load:	ldx menuNumber
 	bvc @all
 	jsr MenuRegs
 	jmp S_k_WSetMouseRegion
-@all:	FARCALL MouseRegionAll
-	rts
+@all:	jmp S_MouseRegionAll
 
 ;---------------------------------------------------------------
 ; the Veranda look (V74): mStyle, and the rectangle as it is drawn
@@ -595,8 +594,7 @@ Clock:	lda barR
 	sta kTmp+1
 	MoveW barY, kTmp+2
 	ldx #LK_CLOCK
-	FARCALL Look
-	rts
+	jmp S_Look              ; (V530: FARCALL and rts, for room)
 
 ; r0 = item's text
 Text:	lda item
@@ -630,10 +628,8 @@ Put:	lda r12
 ; native program's choice, V62)
 UiFont:	lda uiFont
 	beq @sys
-	FARCALL k_UseFont
-	rts
-@sys:	FARCALL k_UseSystemFont
-	rts
+	jmp S_k_UseFont
+@sys:	jmp S_k_UseSystemFont
 
 ;---------------------------------------------------------------
 ; the pointer on item optTab[level] (fresh, or CONSTRAINED), menus and
@@ -747,8 +743,7 @@ Cards:	lda mLeft
 ; (x, width, y, height); a = $FF if they were (the map is shown)
 Covers:	jsr CardsK
 	lda #0
-	FARCALL ColorCover
-	rts
+	jmp S_ColorCover
 
 ; kTmp-kTmp+3 = the cards of uX, uW, uTop, uBot (x, width, y, height)
 CardsK:	lda uX
@@ -794,8 +789,10 @@ k_DoMenu:
 	stz menuNumber
 	lda r0L
 	sta stackL
+	sta menuMain            ; (V520: MenuKey, the resident core)
 	lda r0H
 	sta stackH
+	sta menuMain+1
 	ldx #LEVELS - 1         ; areas saved for open menus: forgotten
 @u:	phx                     ; (GEOS recovers nothing here either), their
 	jsr Uncover             ; colours back
@@ -861,8 +858,7 @@ Recover:			; (r3, r4, r11, r12, r2: the area; saved[x] for x)
 	lda saved,x
 	beq @back
 	stz saved,x
-	jsr UnderPop
-	rts
+	jmp UnderPop
 @back:	jmp S_k_WRecoverRectangle
 
 k_RecoverAllMenus:
@@ -1069,8 +1065,7 @@ HiK:	tax
 	beq @no
 	txa
 	ldx #LK_HI
-	FARCALL Look
-	rts
+	jmp S_Look              ; (V530: FARCALL and rts)
 @no:	sec
 	rts
 

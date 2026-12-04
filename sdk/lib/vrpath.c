@@ -5,7 +5,10 @@
 #include <string.h>
 #include "vrpath.h"
 
-static const char root[] = "/";
+/* (shared with vrhome.c: one copy of each in a program) */
+const char vr_root_[] = "/";
+const char vr_sysdir_[] = VR_SYSDIR;
+#define root vr_root_
 
 /* folder p made, from the root; 0 if it opens after */
 static unsigned char made(const char *p)
@@ -18,45 +21,21 @@ static unsigned char made(const char *p)
 const char *vr_cd(unsigned char where)
 {
     const char *p = where == VR_DATA ? VR_DATADIR : where == VR_APPS ? VR_APPSDIR
-                  : where == VR_DOCS ? VR_DOCSDIR : VR_SYSDIR;
+                  : where == VR_DOCS ? VR_DOCSDIR : vr_sysdir_;
     if (ChDir((void *)p) == 0)
         return p;
-    if (where == VR_SYS || ChDir((void *)VR_SYSDIR)) {
+    if (where == VR_SYS || ChDir((void *)vr_sysdir_)) {
         ChDir((void *)root);                    /* no /VERANDA: the root */
         return root;
     }
     if (where == VR_APPS)
-        return VR_SYSDIR;               /* not set up: the applications here */
+        return vr_sysdir_;               /* not set up: the applications here */
     if (made(p) == 0)
         return p;
     if (where == VR_DOCS) {
         ChDir((void *)root);
         return root;
     }
-    ChDir((void *)VR_SYSDIR);
-    return VR_SYSDIR;
-}
-
-void vr_cdback(void)
-{
-    char *c = (char *)curDirName;
-    if (c[0] != '/' || ChDir(c))
-        ChDir((void *)root);
-}
-
-unsigned char vr_insys(const char *p)
-{
-    return strncmp(p, VR_SYSDIR, sizeof VR_SYSDIR - 1) == 0
-        && (p[sizeof VR_SYSDIR - 1] == 0 || p[sizeof VR_SYSDIR - 1] == '/');
-}
-
-void vr_home(unsigned char opts)
-{
-    char *c = (char *)curDirName;
-    if (c[0] != '/' || ChDir((void *)VR_SYSDIR))
-        return;                         /* not from the shell (AUTOSTART), no /VERANDA: as before V71 */
-    if (!(opts & ST_LD_DATA) && (c[1] == 0 || vr_insys(c)))
-        strcpy(c, vr_cd(VR_DOCS));
-    else if (ChDir(c))
-        strcpy(c, vr_cd(VR_DOCS));      /* (its folder is gone) */
+    ChDir((void *)vr_sysdir_);
+    return vr_sysdir_;
 }

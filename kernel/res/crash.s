@@ -17,7 +17,7 @@
 .include "kernel.inc"
 
 .export BrkEntry, CrashStack, k_Panic, k_Beep, k_PlaySound, kRomBrk, kCrashing, kCrashPC, kCrashBank
-.export kCrashWhy, kAppName, kSndReq, kSndAtt, kLoopF, kBlanked, kKeyAct, kPrefs
+.export kCrashWhy, kAppName, kSndReq, kSndAtt, kLoopF, kBlanked, kKeyAct, kPrefs, kSaver, kSavCfg
 .import k_BankCopy, kFx, kBankBase
 
 .segment "DATA"
@@ -30,13 +30,17 @@ kCrashWhy:	.byte 0         ; CR_BRK, CR_PANIC, CR_STACK (kernel.inc)
 kAppName:	.res 17         ; the running program's name (AppReset, DaRun), 0-terminated
 kSndReq:	.byte 0         ; a sound asked for (its id), $80 one playing, 0 none
 				; (V69: kernel/g2/sound.s plays it)
-kSndAtt:	.byte 0         ; the sounds' attenuation, 0-63 (the settings', V72)
+kSndAtt:	.byte 0         ; the sounds' attenuation, 0-63 (the settings', V72); bit 6 the Robot scheme (V530)
 kPrefs:		.byte 0         ; the settings' flags (V56, kernel/s/prefs.s): bit 7
 				; the sounds off, bit 6 menu ticks, bits 0-1 the
 				; pointer's speed
 kLoopF:		.byte 0         ; frames since the main loop last ran (FbIrq: the busy pointer)
 kBlanked:	.byte 0         ; $80: the screen is blanked (FbIrq), bits 0-1 the output mode it had (V263)
 kKeyAct:	.byte 0         ; $80: a key came (KeyPoll; FbIrq: idle, wake)
+kSaver:		.byte 0         ; (V350) the screen saver (bank C's kernel/c/saver.s): bits 0-2
+				; the kind (SAVER_*), bit 3 a preview's, bit 4 a preview asked for,
+				; bit 5 stop, bit 6 start, bit 7 it runs; 0 none
+kSavCfg:	.byte 0         ; (V350) the settings' byte PREFS_SAVER (kernel/s/prefs.s)
 
 .segment "CODE"
 

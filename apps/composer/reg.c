@@ -208,11 +208,12 @@ void reg_at(void)
 /* (V252) region r's notes can go to s: at most VIS_MAX (160) of them, and
    the track has room for them before the place is emptied; else the
    status line says why (0) */
+static unsigned char ct;                /* (V665) the track the notes go to */
 static unsigned char can_copy(unsigned char r, unsigned int s)
 {
-    unsigned char t = rg_trk[r];
+    unsigned char t = ct;
     unsigned int i, n = mdl_count(t), m = 0, d = 0, e = s + rg_len[r];
-    mdl_query(t, rg_start[r], rg_start[r] + rg_len[r], 0, 127);
+    mdl_query(rg_trk[r], rg_start[r], rg_start[r] + rg_len[r], 0, 127);
     if (vis_n >= VIS_MAX) {
         co_status("A region of over 160 notes: not moved");
         return 0;
@@ -233,9 +234,9 @@ static unsigned char can_copy(unsigned char r, unsigned int s)
 static void copy_notes(unsigned char r, unsigned int s)
 {
     unsigned char gi = r;
-    unsigned char t = rg_trk[gi];
+    unsigned char t = ct;
     unsigned int i, n, e = s + rg_len[gi], k;
-    mdl_query(t, rg_start[gi], rg_start[gi] + rg_len[gi], 0, 127);     /* (its notes first: at most VIS_MAX, 160) */
+    mdl_query(rg_trk[gi], rg_start[gi], rg_start[gi] + rg_len[gi], 0, 127);     /* (its notes first: at most VIS_MAX, 160) */
     for (i = 0, n = mdl_count(t); i < n;) {    /* (the place emptied) */
         mdl_get(t, i);
         if (nb.tick >= s && nb.tick < e) {
@@ -283,6 +284,7 @@ void reg_sync(void)
         return;
     for (i = 0; i < NREG; ++i)
         if (i != r && rg_trk[i] != 0xFF && rg_link[i] == rg_link[r]) {
+            ct = rg_trk[r];
             if (rg_trk[i] != rg_trk[r] || rg_len[i] != rg_len[r] || !can_copy(r, rg_start[i]))
                 continue;
             copy_notes(r, rg_start[i]);
@@ -360,10 +362,14 @@ void reg_sync_range(void)
   (regd.c's) a drag's end: region reg_sel moved (cr_a 1), copied linked
   (2) or resized (3) to cr_w; cr_r 0 done, else refused
  ---------------------------------------------------------------*/
+static unsigned char xs_t;
+static unsigned int xs_s, xs_l;
 void reg_apply(void)
 {
-    unsigned char gi = reg_sel, t = rg_trk[gi], m = cr_a, k;
+    unsigned char gi = reg_sel, t = rg_trk[gi], m = cr_a, k, tt = rg_to < NT ? rg_to : t;
     unsigned int s = rg_start[gi], dpos = cr_w;
+    rg_to = 0xFF;
+    ct = tt;                            /* (V665: rg_to, a track of its kind: regd.c checked) */
     cr_r = 1;
     if (m == 3) {                       /* resize */
         if (overlap(t, s, dpos - s, gi) != 0xFF) {
@@ -375,22 +381,30 @@ void reg_apply(void)
         rg_len[gi] = dpos - s;
         rg_link[gi] = 0;
     } else {
-        if (overlap(t, dpos, rg_len[gi], m == 1 ? gi : 0xFF) != 0xFF) {
+        if (overlap(tt, dpos, rg_len[gi], m == 1 && tt == t ? gi : 0xFF) != 0xFF) {
             co_status("There is a region there already");
             return;
         }
         if (!can_copy(gi, dpos))        /* (V252: nothing dropped then) */
             return;
-        if (m == 2) {                   /* a linked copy */
-            if (!rg_link[gi])
+        if (m == 2) {                   /* a linked copy (on another track: not linked) */
+            if (!rg_link[gi] && tt == t)
                 rg_link[gi] = new_link();
-            k = add(t, dpos, rg_len[gi], rg_name[gi], rg_link[gi]);
+            k = add(tt, dpos, rg_len[gi], rg_name[gi], tt == t ? rg_link[gi] : 0);
             if (k == 0xFF) {
                 co_status("64 regions at most");
                 return;
             }
             copy_notes(gi, dpos);
             reg_sel = k;
+        } else if (tt != t) {           /* (V665) to another track: copied there; reg_xdrop empties where it was */
+            copy_notes(gi, dpos);
+            xs_t = t;
+            xs_s = s;
+            xs_l = rg_len[gi];
+            rg_trk[gi] = tt;
+            rg_start[gi] = dpos;
+            rg_link[gi] = 0;
         } else {                        /* moved: copied there, then the rest of where it was emptied */
             copy_notes(gi, dpos);
             if (dpos < s)
@@ -401,6 +415,12 @@ void reg_apply(void)
         }
     }
     cr_r = 0;
+    edited();
+}
+
+void reg_xdrop(void)
+{
+    drop(xs_t, xs_s, xs_s + xs_l);
     edited();
 }
 

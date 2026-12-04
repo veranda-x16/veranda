@@ -1,0 +1,66 @@
+# Veranda 1.0.6: what is new since 1.0.5.
+# One "- " line a point; the part before the first "; " goes into
+# Veranda Update's short list (UPDATE.LST). Plain words, no testing claims.
+- Veranda Shop, a new program; Veranda's optional programs, free, installed, updated and removed one by one: the games, the music and video players and Veranda Composer, Veranda Chat, Claude, Ask, Gemini and Gopher, and VeraBASIC. The main package is smaller without them; a card that has them keeps them, and Veranda Update brings them up to date with the rest
+- Veranda Web, a new program; simple web pages through the Wi-Fi modem over http and https, with links, forms, GIF, JPEG and PNG pictures, FrogFind for searching and for reading big pages simplified, bookmarks, Find, Save as text, a dark mode, tables in columns, Polish pages in UTF-8, windows-1250, ISO-8859-2 and windows-1252, a panel with Try again when a page does not come, and its help on F1
+- Veranda Console, a new program; a command line in a window where lines of VeraBASIC run at once and files are handled with MS-DOS's commands (DIR, CD, COPY ...) or the X16's DOS command, with scripts, history and name completion
+- Veranda Pictures, a new program; JPEG, PNG, GIF and BMP pictures in 256 colours
+- Veranda Composer, a new program in Veranda Shop; loops and songs on the YM2151, with its own drum kit and demo songs
+- Shut down; Veranda > Shut down... (Alt+F4 on the desktop) ends the session, and Veranda can start at power on
+- A screen saver; Pipes, Stars and Clock, over a program that keeps running (Blank screen as before)
+- Folders for the programs; the Apps window has eight, each with its own icon: Office, Internet, AI, Graphics, Music and Video, Games, Programming and Tools, and a folder opens quickly as it reads only its own programs. The desk accessories are in Office; Preferences and Veranda Update stay in Apps. On a card from before, the first start after the update moves Veranda's programs into their folders once (your own programs stay where they are, the dock's pins follow)
+- The Apps window turns its pages back faster with many programs on a desktop picture
+- Pictures and web pages have their own icons on the desktop, and Veranda Web and Veranda Console have their small icons in the list
+- Veranda Update; safer updates and undo
+- Shut down asks about unsaved work in more programs; Veranda Write, Paint, Colour Paint, Veranda Composer and VeraBASIC now say when a document has changes that are not saved, as Veranda Edit does
+- Veranda Shop shows a small picture of each program on its page, and Remove also takes the program off the dock
+- Polish letters in Veranda Radio's song tags and in Veranda Maps' place names; they show in the Gate Sans font, and a letter Veranda lacks shows without its accent instead of "?"
+- MOD Player stops its music before anything else when it closes
+- Veranda > Programs; every program by its folder (Office, Internet ...) in the Veranda menu, then Preferences and Veranda Update
+- Recent programs and Recent documents; the last five of each in the Veranda menu, kept on the card; one that is gone is taken off the list
+- The Apps window's search finds programs in its folders too; each shows with its folder and starts with a double-click
+- The same keys in every program; Ctrl+N New, Ctrl+O Open, Ctrl+S Save, Ctrl+Z Undo, Ctrl+F Find and Ctrl+Q Quit wherever a program has the command, each menu shows its key, and a key a menu shows always works. Ctrl+Down no longer quits a program
+- Paint and Colour Paint; Edit > Undo (Ctrl+Z) goes back many steps and Edit > Redo (Ctrl+Y) forward again, and the menu shows how many steps are left
+- An hourglass pointer while a program reads or writes a file or waits for the network; Veranda Composer shows a box with a bar while it opens or saves a song
+- Robot sounds; an optional second set of system sounds in the voice of a retro robot, for starting and ending programs, Alt+Tab, question and message boxes, errors, the trash, work done and shutting down. Turn it on with Robot on the Sounds row of Preferences (off by default); it stays quiet while a program plays its own music
+- A short click is no longer missed while a program plays music; MOD Player's close box among them
+- SID Player, Lighthouse Pinball, Harbour Walls and VIDKIT Player keep the Robot sounds quiet while they play their own
+- Veranda PDF, a new program in Office; the text of PDF files, a page at a time in the screen's font, its paragraphs joined again and wrapped, with Find, Go to page and Polish letters; pictures show as [picture], and an encrypted PDF or one of pictures only is refused with a box that says why
+- Veranda PDF also reads most PDF files made today: compressed object streams and cross-reference streams, the fonts of office programs and web browsers (LibreOffice, Word, Chrome) through their tables of characters, Polish letters, ligatures and curly quotes among them, and pages compressed with LZW, RunLength or ASCII85; tables of contents, tables and lists keep their lines
+- Veranda PDF: the Open box's title and its PDF button were shown as stray characters; they read properly now
+- Veranda PDF opens encrypted PDFs that need no password, those protected against copying or printing (RC4 and AES-128); a PDF that needs a password, or is encrypted with AES-256, is refused with a box that says which
+- Veranda PDF shows a PDF's bookmarks: Go > Contents (Ctrl+T) lists them by level with their page numbers, and Return goes to the page chosen
+- Veranda PDF remembers the page you were reading in the last 16 PDF files and opens each of them there again
+- The desktop comes back sooner; when a program quits or is put aside with Alt+Tab, Veranda starts the desktop from the copy it keeps in memory no program is using, and reads it from the card again only after a program needed that memory
+- A desk accessory opens sooner over a desktop picture on an X16 with 512 KB; from the second time on, as the desktop remembers that it had to make room for it
+- The desktop comes back sooner still; its start after a program takes about a fifth less time: each pinned program's file is opened once instead of four times, and the screen is drawn once and shown at once
+- A folder opens a little sooner; its window is drawn once, behind the screen, and shown at once
+- Alt+Tab is safer with programs put aside on the card; a program whose file on the card cannot be read whole comes back no more as a broken screen: it stays in the dock and the desktop says so, and when the card is too full to bring it back, its file is kept to try again later
+- A program that crashes no longer takes the programs put aside with it; they stay in the dock and come back as they were
+- With "Programs aside: RAM" on an X16 with 512 KB the desktop always comes back; it keeps enough memory for itself, and if it ever lacks some, a program put aside goes onto the card or, failing that, is closed with a message
+- A program working in another folder stays in that folder when Veranda has to put another program onto the card for it
+- A start screen; while Veranda starts, a calm sage-green screen with the word Veranda and a thin bar that fills as the system and the desktop are read, then the desktop at once. The BASIC screen no longer sits there while the system loads, and the start is a little quicker. The same screen shows after Restart and when going back to Veranda from BASIC
+- VeraBASIC's Ask menu; AI help through Veranda Ask and the sign-in or API key set up there: Fix or change program (the program corrected, or changed as you ask in Veranda Ask, such as "add music", in place of yours; Undo gives yours back), Write a program... (from a description typed in Veranda Ask, put in at the cursor) and Explain the error (after an error or at a breakpoint, as a help page). Veranda Ask shows the whole message and sends nothing before Send; it sends, in the message itself, a description of VeraBASIC made from its own keyword table (every keyword's syntax, the X16 BASIC statements it has not and what to use instead), the task and the program, for Explain also the error and, at a breakpoint, the call stack and the variables' values. A program Ask writes is checked before it stays; one with an error goes back to Ask by itself to be fixed, three answers at most, then a box asks whether to put it in anyway. Programs of up to 8,192 characters
+- Veranda Ask takes a request with its own message and instructions from another program, and can give back only the code block of its answer
+- Saving is safer; a document is never deleted before the new copy has its name. A save that cannot finish keeps the old file as it was and the new one in a temporary file, and says so; this also fixes saves under long names in Veranda Edit, VeraBASIC, Veranda Composer and the Font Editor, which could lose the document
+- Paint and Colour Paint write a picture whole under a temporary name first, so a full card no longer empties the old picture; Colour Paint saves busy pictures that did not fit in memory before
+- Paint, Colour Paint and the Font Editor ask whether to save changes before New, Open or Quit, and Shut down asks about them
+- Save as onto a file that is already there asks first in Paint, Colour Paint, Veranda Composer and Veranda Pictures
+- Quit Veranda and BASIC (keep Veranda) ask about the programs put aside with unsaved work, as Shut down does
+- Note Pad says when a page or the notes could not be saved instead of losing them
+- A name in the Save box cannot start with $, @, a space or a dot
+- Disk Tools' Clean up says that a leftover ~VEDIT.TMP or ~VBASIC.TMP may be the only copy of unsaved changes
+- Network programs keep working after the Wi-Fi modem has made more than 255 connections since it was switched on; the 256th could not be made before, and later ones could be mixed up
+- The Wi-Fi modem is set up again when a server closes a connection just as a program sends to it, so that what was sent can never act as a modem command
+- A connection closed while its last data was still going out is hung up and its place freed; quitting a network program hangs up every connection the modem holds, not only the last one
+- Claude, Ask, FTP, Veranda Chat and Gopher no longer stop now and then with a false "no answer" or "timed out"
+- A pause of the modem in the middle of a packet no longer disturbs the other connections
+- Veranda Update, Veranda Shop and Veranda Web reuse a kept connection only for the very same server (two servers with similar names were taken for one), and say at once when a server closes before the request is sent (not after 30 seconds)
+- Claude and Ask read replies with deeply nested data and long runs of symbols whole; Gemini reads a page's character set safely
+- Veranda Ask and VeraBASIC's AI help keep long answers whole: a piece of data that arrives damaged or incomplete from the Wi-Fi modem is asked for again instead of ending the answer. When an answer is cut anyway, Ask says why (nothing came for 5 minutes, the server closed the connection, data from the modem was lost or damaged, or the answer was too long, with how many characters fit) and keeps the part that came; for AI help a box says so, and Send asks again. Ask now waits 5 minutes, not 2, for a model that thinks a long time before or during a big answer
+- Veranda Composer: PSG sounds; eight sounds for VERA's PSG (pulse, saw, triangle and noise) as a track's sound in Sounds, with the pulse's width, the attack and the release on Tone's knobs and the wave too; 14 voices beside the eight FM ones, 16 when Veranda's sounds are off. They are saved in the song and go into ZSM exports
+- Veranda Composer: MIDI files; File > Export MIDI... writes a song as a MIDI file, a track for each of Composer's with its instrument, and File > Import MIDI... reads one into a new song, each channel a track and channel 10 the drum kit; a box says what was left out
+- Veranda Composer: ranges of drum steps, regions onto other tracks; in Drums, a range of steps is taken by dragging along the beat numbers; Ctrl+C, Ctrl+X, Ctrl+V and Delete copy, cut, paste and clear it. On Tracks, a region can be dragged onto another track of the same kind
+- The pointer after a program quits; Veranda puts it back whole at once, so whatever a program left in it no longer shows as a black blob until the desktop is back (seen after quitting Veranda Composer)
+- Veranda Composer: typing S to try a sound on Tracks no longer turns Solo on (it plays D, as the other keys play their notes), so tracks recorded after it are no longer silent
+- Veranda Composer: the quantize label beside Record (Q, then 16, 8, 16T or off) is drawn cleanly after a click; it was left in pieces

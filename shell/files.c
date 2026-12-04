@@ -631,8 +631,9 @@ void files_delete(const char *name, char type, unsigned char ask)
        dot folders (.SYSTEM). What is inside APPS, FONTS, WALLPAPERS, HELP
        goes to the trash (V71's vr_insys(src) refused all of /VERANDA, so
        a document in APPS could not be deleted: "Use file > empty trash.",
-       the wrong menu too). 8, 9: VR_SYSDIR's length, past its "/" */
-    if (!strcmp(src, trash) || (vr_insys(src) && (!src[8] || src[9] == '.' || !strchr(src + 9, '/')))) {
+       the wrong menu too). (V490) The category folders of APPS stay too:
+       prg.c's app_keep, for this overlay's room */
+    if (!strcmp(src, trash) || XCALL(bPrg, app_keep, unsigned char (*)(const char *, char))(src, type)) {
         shell_warn(strcmp(src, trash) ? "Veranda needs this: it stays." : "Use Disk > Empty trash.");
         logs(tKept, name);
         return;

@@ -1,5 +1,6 @@
-/* gate gemini (DECISIONS V192): Veranda Gemini's JPEG decoder
-   (apps/gemini/jpghdr.c, jpegcore.s, pngplan.c) on the X16's own runtime
+/* gate gemini (DECISIONS V192): Veranda Gemini's JPEG decoder (V300:
+   the SDK's sdk/lib/pic/jpghdr.c, jpegcore.s with Gemini's sink
+   apps/gemini/jpgtile.s and pngplan.c) on the X16's own runtime
    (cc65's cx16 target, x16emu with ROM R49, no Veranda), for its timings
    and its tiles: JB.CFG (a line: 1 or 0, VERA FX's multiplier used or
    not, then the file's name) decoded; the console ($9FBB) gets
@@ -10,11 +11,11 @@
    MIT licence (see LICENSE). */
 #include <stdio.h>
 #include <string.h>
-#include "../apps/gemini/jpeg_bench.h"
-#include "../apps/gemini/jpeg.h"
+#include "jpeg_bench.h"
+#include "jpeg.h"
 
 unsigned char ln[256];
-FILE *jb_f;
+FILE *pic_f;
 #ifdef JPEG_PROF
 extern unsigned long prof[4];
 #endif
@@ -64,8 +65,8 @@ int main(void)
     for (i = 0; name[i] >= ' '; ++i)
         ;
     name[i] = 0;
-    jb_f = fopen(name + 2, "rb");
-    if (!jb_f) {
+    pic_f = fopen(name + 2, "rb");
+    if (!pic_f) {
         out("jb err 91\n");
         goto end;
     }

@@ -1,0 +1,47 @@
+<title>Veranda Web: help</title>
+<h1>Veranda Web</h1>
+<p>Veranda Web reads the simple web: text, headings, lists, tables, links, forms and small pictures, through the
+Wi-Fi modem (the network card). Type an address in the address field (Ctrl+L, or just start typing): a host such
+as <b>frogfind.com</b> gets http://, words search with FrogFind. Home is FrogFind. F1 shows this page again.</p>
+<h2>Keys</h2>
+<table>
+<tr><th>Key</th><th>What it does</th></tr>
+<tr><td>Left, Backspace</td><td>Back</td></tr>
+<tr><td>Right</td><td>Forward</td></tr>
+<tr><td>Esc</td><td>Stop the page, or its pictures</td></tr>
+<tr><td>Tab, Shift+Tab</td><td>The next or the last link or field</td></tr>
+<tr><td>Return</td><td>Follow the link, send the form</td></tr>
+<tr><td>Up, Down</td><td>A line; the wheel three</td></tr>
+<tr><td>Page Up, Page Down</td><td>A page</td></tr>
+<tr><td>Ctrl+L, Ctrl+E</td><td>The address field, the search field</td></tr>
+<tr><td>Ctrl+R</td><td>Reload</td></tr>
+<tr><td>Ctrl+F, Ctrl+G</td><td>Find, find again</td></tr>
+<tr><td>Ctrl+B, Ctrl+D</td><td>Bookmarks; bookmark this page</td></tr>
+<tr><td>Ctrl+O</td><td>Open simplified (FrogFind)</td></tr>
+<tr><td>Ctrl+K</td><td>Dark mode</td></tr>
+</table>
+<h2>Pages</h2>
+<ul>
+<li>A long page asks first (File &gt; Settings sets the size). <b>Open simplified</b> (the leaf) asks FrogFind for a
+copy of the page with only its text: a few KB instead of hundreds.</li>
+<li>Tables of two to four columns are laid out in columns, their headings in bold; wider ones read across.</li>
+<li>A page that moves on by itself (a refresh) says where to; within 5 seconds it is followed, Esc stays.</li>
+<li>Pages in UTF-8, windows-1252, ISO-8859-1, ISO-8859-2, windows-1250 and ISO-8859-16 read right, Polish
+letters too (&#261;&#263;&#281;&#322;&#324;&oacute;&#347;&#378;&#380;), and every named character of HTML 4.</li>
+<li>Back and Forward to the last two pages need no request: they are kept.</li>
+<li>File &gt; Save as text keeps the page in /DOCUMENTS; File &gt; Download keeps the file at the address.</li>
+</ul>
+<h2>Pictures</h2>
+<p>Small pictures (GIF, JPEG, PNG) are shown after the page's text, in 15 colours each. A larger one shows a
+placeholder: click it for its full view, then <b>S</b> or File &gt; Save picture keeps it in /DOCUMENTS. The
+modem's optional Veranda Zimodem firmware makes pictures much faster (File &gt; Settings).</p>
+<h2>When a page does not come</h2>
+<p>A panel says why, with <b>Try again</b> (or Return); Esc closes it.</p>
+<ul>
+<li><b>Not connected</b>: the modem does not answer. Check the card, and its Wi-Fi in Term (AT+CONFIG).</li>
+<li><b>... didn't answer</b>: no such host, the server refused, its secure connection failed, or no answer in 15
+seconds. A secure page can often be opened simplified.</li>
+<li><b>... stopped sending</b>, <b>... closed the connection</b>: what came is on the page; Try again asks for
+all of it.</li>
+</ul>
+<p>Alt+Tab while a page comes: it goes on when you come back, or is asked for again.</p>

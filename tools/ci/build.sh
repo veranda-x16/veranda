@@ -21,7 +21,8 @@
 #      the commit's)
 #   4. the release: tools/mkrelease.py (tools/release.allow, the port
 #      guard), --tag v<version>, or the channel test
-#   5. the public SD-card zip (tools/mkpubzip.py), SHA256SUMS, NOTES.md
+#   5. the public SD-card zip (tools/mkpubzip.py; V482: the main package, and
+#      the optional programs in a zip of their own), SHA256SUMS, NOTES.md
 # <out> gets pkg/ (never published: it has README.txt and the programs the
 # allowlist leaves out), rel/ (the release's assets) and the zip in rel/.
 # It never publishes: the workflow uploads rel/.
@@ -80,11 +81,13 @@ else
 fi
 grep '^- ' "$OUT/message.txt" > "$OUT/whatsnew.txt" || echo "- Veranda $VER" > "$OUT/whatsnew.txt"
 $PY tools/relnotes.py short --version "$VER" --notes "$OUT/whatsnew.txt" -o "$OUT/short.txt"
-NOTES=$OUT/short.txt MKDIST_WORK=$OUT/mkdist tools/mkdist.sh "$OUT/pkg" > "$OUT/mkdist.log" 2>&1 ||
+# (V482) the main package without the optional programs: their files in pkg/SHOP
+# (tools/mkshop.py split), Veranda Shop's; MKDIST_SHOP=full keeps them in place
+NOTES=$OUT/short.txt MKDIST_WORK=$OUT/mkdist MKDIST_SHOP=${MKDIST_SHOP:-split} tools/mkdist.sh "$OUT/pkg" > "$OUT/mkdist.log" 2>&1 ||
 	{ tail -30 "$OUT/mkdist.log"; exit 1; }
 grep '^mkdist: ' "$OUT/mkdist.log" | sed 's/^/  /'
 for f in "Veranda Write" "Veranda Calc"; do
-	[ -f "$OUT/pkg/VERANDA/APPS/$f.cvt" ] || { echo "build: $f.cvt is not in the package (its repository: SIBS=$S)" >&2; exit 1; }
+	[ -f "$OUT/pkg/VERANDA/APPS/Office/$f.cvt" ] || { echo "build: $f.cvt is not in the package (its repository: SIBS=$S)" >&2; exit 1; }
 done
 
 # 3. UPDATE.LST again with the version and the notes
@@ -95,14 +98,21 @@ $PY tools/mkmanifest.py "$OUT/pkg" --build "$VERANDA_BUILD" --date "${VERANDA_DA
 if [ "$TEST" = 1 ]; then
 	$PY tools/mkrelease.py "$OUT/pkg" "$OUT/rel" --channel test --repo "${REPO:-veranda-x16/veranda}" > "$OUT/mkrelease.log"
 	ZIP=veranda-test-$VERANDA_BUILD-sdcard.zip
+	SZIP=veranda-test-$VERANDA_BUILD-shop-programs.zip
 else
 	$PY tools/mkrelease.py "$OUT/pkg" "$OUT/rel" --tag "v$VER" --repo "${REPO:-veranda-x16/veranda}" > "$OUT/mkrelease.log"
 	ZIP=veranda-$VER-sdcard.zip
+	SZIP=veranda-$VER-shop-programs.zip
 fi
 grep -v '^gh \|^#\|to publish it' "$OUT/mkrelease.log" | sed 's/^/  /'
 
 # 5. the zip, the sums, the notes
-$PY tools/mkpubzip.py "$OUT/rel" "$OUT/rel/$ZIP"
+if grep -q "^opt " "$OUT/rel/UPDATE.LST"; then
+	$PY tools/mkpubzip.py "$OUT/rel" "$OUT/rel/$ZIP" --shop "$OUT/rel/$SZIP"
+else
+	$PY tools/mkpubzip.py "$OUT/rel" "$OUT/rel/$ZIP"
+	SZIP=
+fi
 {
 	echo
 	echo "## What is new"
@@ -110,10 +120,11 @@ $PY tools/mkpubzip.py "$OUT/rel" "$OUT/rel/$ZIP"
 	cat "$OUT/whatsnew.txt"
 	echo
 	echo "**To install by hand:** unzip \`$ZIP\` to the top of the SD card (INSTALL.txt). "
+	[ -z "$SZIP" ] || echo "**More programs:** Veranda Shop installs the optional programs (games, music, chat and AI, VeraBASIC) one by one; without the Wi-Fi modem, unzip \`$SZIP\` to the card's top too. "
 	echo "**To update:** Veranda Update, Check then Update. The other assets are its files, named by their CRC-32."
 	echo
 	echo "Built by GitHub Actions from the source at this tag (build $VERANDA_BUILD)."
 } >> "$OUT/rel/NOTES.md"
-(cd "$OUT/rel" && sha256sum "$ZIP" UPDATE.LST > SHA256SUMS)
+(cd "$OUT/rel" && sha256sum "$ZIP" ${SZIP:+"$SZIP"} UPDATE.LST $([ -f "$OUT/rel/SHOP.LST" ] && echo SHOP.LST) > SHA256SUMS)
 echo "$ZIP" > "$OUT/zipname"
 say "the release: $OUT/rel ($(ls "$OUT/rel" | wc -l) files, $(du -sh "$OUT/rel" | cut -f1)); the zip $ZIP"

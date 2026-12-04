@@ -26,6 +26,13 @@
             trace.c; the runtime's side is overlay 12, vbdbg.s)
      B_MK   File > Save program and Make application... (DECISIONS V99:
             mk.c; record 5, V149)
+     B_AI   AI help, the Ask menu (DECISIONS V600: ai.c): Veranda Ask's
+            request files (docs/AIREQ.md), the answer put in
+     B_AIT  its texts: the system prompt, the tasks (aitext.c); the two
+            not records (every record holds a bank for good, and a run
+            needs those) but /VERANDA/HELP/VBASICAI.BIN, loaded into two
+            banks when the Ask menu is used and given back after (B_CMD's
+            do_ai, ai_free; B_SYN's aiload.c; ide_banks[B_AI] 0 meanwhile)
    A bank calls LOW and its own code; another bank's only through xcall
    (a void function; arguments in LOW's variables), which maps it and makes
    it appBank meanwhile (its dialog boxes' routines).
@@ -60,6 +67,9 @@ void ide_frame(void);
 #define TK_TYPES "VeraBASIC:BAS"
 #define TK_UNTITLED "Untitled.bas"
 #define TK_TMPNAME "~VBASIC.TMP"
+#define TK_LINE_LEN 81                  /* (V640: its title kept within it, bars.c) */
+#define TK_COMMIT ide_commit            /* (V640: vr_commit in B_CMD's bank, ide/commit.s) */
+unsigned char __fastcall__ ide_commit(const char *tmp, const char *name);
 #define TK_OPEN_TITLE "Open a VeraBASIC program"
 #define TK_SAVE_TITLE "Save the program as"
 extern unsigned char tk_x0, tk_cols;
@@ -103,6 +113,8 @@ extern unsigned char lex_row;
 #define B_LEX  7
 #define B_DBG  8                /* the debugger (dbg.c, DECISIONS V97) */
 #define B_MK   9                /* Save program, Make application (mk.c, DECISIONS V99) */
+#define B_AI   10               /* AI help: the Ask menu (ai.c, DECISIONS V600) */
+#define B_AIT  11               /* its texts (aitext.c: data only) */
 extern unsigned char vx_dbg;    /* (its runtime's side, overlay 12: what the two share, dbgshare.h) */
 /* the scroll bar (Sunroom, V149; B_FMT's sbar.c): card columns SB_X,
    SB_X + 1 beside the text's rows (textkit's own, column SBX, is drawn
@@ -143,7 +155,6 @@ void message(const char *a, const char *b);
 unsigned char yesno(const char *a, const char *b);
 unsigned char yesnocancel(const char *a, const char *b);
 unsigned char ask(const char *prompt, char *buf, unsigned char max);
-void sys_dir(void);
 extern unsigned char fr_bank;           /* ide_fread: the bank, the address, the bytes at most */
 extern void *fr_at;
 extern unsigned int fr_n;
@@ -154,7 +165,7 @@ void ide_bget(void);
 void help_free(void);
 void ide_redraw_menu(void);
 extern void *const ide_menubar;
-extern unsigned int barx[6];
+extern unsigned int barx[7];
 void ide_log(const char *s);            /* (the test build: a line to the emulator's console) */
 void ide_logn(const char *s, unsigned long n);
 
@@ -186,7 +197,8 @@ void help_word(void), help_syntax(void);
 #define HF_ERRORS   2
 #define HF_EDITOR   3
 #define HF_MANUAL   4               /* (the manual, DECISIONS V99) */
-#define HF_N        5
+#define HF_ASK      5               /* (V600) Ask's answer: AIHELP.HLP in /VERANDA/.SYSTEM (ai.c) */
+#define HF_N        6
 
 /* B_FMT (fmt.c) */
 void fmt_format(void);
@@ -199,6 +211,48 @@ extern unsigned char ide_make;
 extern const char *file_types;
 void mk_answer(void);
 void mn_saveprog(void), mn_makeapp(void);
+
+/* B_AI (ai.c, DECISIONS V600): AI help through Veranda Ask; LOW's state:
+   ai_wait (bit 6 a request sent, bit 7 put aside since: ide_tick calls
+   ai_back; bit 5 (V673) Ask's program being checked: fmt_answer calls
+   ai_checked; bits 0-1 the action), ai_last (fmt_answer's last answer),
+   ai_h (Explain's AI.IN: dbg_ai writes into it) */
+extern unsigned char ai_wait, ai_last, ai_h;
+/* (V673) what B_AI keeps across Check (its banks given back meanwhile: a
+   run of Check needs them) */
+struct ai_state {
+    unsigned long lo, hi, sent_len;     /* what was sent (the text's place), the text's length then */
+    unsigned int ins0, ins1;            /* the lines Ask's program went into (from 1) */
+    unsigned char tries, from_sel;      /* answers so far; Write's description was the selection */
+};
+extern struct ai_state ai_st;
+void ai_menu(void), ai_back(void);     /* (ai_menu: the item in ai_h, LOW's mn_ai) */
+void mn_ai(void), do_ai(void), ai_free(void);   /* (B_CMD: AI help's banks loaded, given back) */
+void ai_up(void);                       /* (B_SYN's aiload.c: loaded, else its box) */
+extern const void *const ai_hdr[6];     /* (B_AI's first bytes: what it was linked against) */
+void ai_aside(void);                    /* (B_VIEW: asideVector) */
+void ai_dbg(void);                      /* (B_AIT: what happened, into ai_h) */
+void ai_lint(void);                     /* (B_AIT, V673: ailint.c; AI.OUT as ai_h, AIS[2] the pass) */
+void ai_copysys(void), ai_logtext(void);       /* (B_AIT, V670, V673) */
+void kw_is(void);                       /* (B_LEX, V673: XNAME a keyword? x_ok) */
+void ai_checked(void);                  /* (B_AI, V673: Check's answer on Ask's program, fmt_answer's) */
+void ai_resend(void);                   /* (B_AI, V676: ai_wait bit 4, a retry sent at the next pass) */
+void dbg_aiget(void);                   /* (B_DBG: its pane's state to AIS, its error's words to AIE) */
+/* (main RAM's scratch: Format's record, the Open and Save dialog's room;
+   neither is in use while AI help writes its request) */
+#define AIS ((unsigned char *)IDEDYN + 512)     /* 175: the pane's state */
+#define AS_SRC   0                      /* the line stopped at (2) */
+#define AS_WHY   2
+#define AS_PROC  3
+#define AS_NSTK  4
+#define AS_ARR   5
+#define AS_VTOP  6
+#define AS_VROWS 7
+#define AS_VREQ0 8
+#define AS_WBAD  9                      /* 4 */
+#define AS_WATCH 13                     /* 4 x 40 */
+#define AIE ((char *)IDEDYN + 1024)     /* 176: the error's words (dbg.c's ebuf, cut) */
+#define AIEN 176
 
 /* B_DBG (dbg.c), LOW's state of it (low.c) */
 extern unsigned char dbg_paused;        /* a program is stopped at a break */

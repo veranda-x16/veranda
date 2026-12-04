@@ -173,16 +173,20 @@ static unsigned char voices_shown = 0xFF;
 
 static void voices(void)
 {
-    unsigned char n = eng_voices_on();
+    unsigned char n = eng_voices_on(), m = eng_psg_on();
     char *p;
-    if (n == voices_shown)
+    if (n + m * 9 == voices_shown)
         return;
-    voices_shown = n;
+    voices_shown = n + m * 9;
     clear(ST_X, 457, 638, 466);
     strcpy(sb, "Voices FM ");
     p = ui_num(sb + 10, n);
     *p++ = '/';
-    ui_num(p, 8);
+    p = ui_num(p, 8);
+    strcpy(p, "  PSG ");               /* (V660) */
+    p = ui_num(p + 6, m);
+    *p++ = '/';
+    ui_num(p, psg_n);
     ft_text(ST_X, 457, sb, FT_SMALL);
 }
 
@@ -233,7 +237,7 @@ void ui_bar_more(void) { bars_by(1); }
 /* the editor of the current track's kind */
 void ui_edit_track(void)
 {
-    set_view(trk[cur_t].kind ? V_DRUMS : V_ROLL);
+    set_view(trk[cur_t].kind == 1 || trk[cur_t].kind == 2 ? V_DRUMS : V_ROLL);
 }
 
 /*---------------------------------------------------------------
@@ -355,7 +359,7 @@ struct item { const char *text; unsigned char type; void *p; };
 
 static void m_about(void), m_quit(void);
 static void rec_btn(void), m_undo(void), m_redo(void), m_rec(void);
-static void m_new(void), m_open(void), m_save(void), m_saveas(void), m_revert(void), m_zsm(void);
+static void m_new(void), m_open(void), m_save(void), m_saveas(void), m_revert(void), m_zsm(void), m_midx(void), m_midi(void);
 static void m_del(void), m_all(void), m_none(void);
 static void m_play(void), m_rew(void), m_loop(void), m_fast(void), m_slow(void), m_more(void), m_less(void), m_sig(void);
 static void m_prev(void), m_next(void), m_mute(void), m_solo(void);
@@ -363,10 +367,11 @@ static void m_arr(void), m_roll(void), m_drums(void), m_snd(void), m_smp(void), 
 
 static MENU(2) mapp = { 14, 14 + 2 * IH, 0, 0, VERTICAL | 2, {
     { "About Veranda Composer...", MENU_ACTION, m_about }, { "\x1f" "Quit\tCtrl Q", MENU_ACTION, m_quit } } };
-static MENU(6) mfile = { 14, 14 + 6 * IH, 0, 0, VERTICAL | 6, {
+static MENU(8) mfile = { 14, 14 + 8 * IH, 0, 0, VERTICAL | 8, {
     { "New\tCtrl N", MENU_ACTION, m_new }, { "Open...\tCtrl O", MENU_ACTION, m_open },
     { "\x1f" "Save\tCtrl S", MENU_ACTION, m_save }, { "Save As...", MENU_ACTION, m_saveas },
-    { "Revert", MENU_ACTION, m_revert }, { "\x1f" "Export ZSM...", MENU_ACTION, m_zsm } } };
+    { "\x1f" "Revert", MENU_ACTION, m_revert }, { "Import MIDI...", MENU_ACTION, m_midi },
+    { "Export MIDI...", MENU_ACTION, m_midx }, { "Export ZSM...", MENU_ACTION, m_zsm } } };
 static MENU(5) medit = { 14, 14 + 5 * IH, 0, 0, VERTICAL | 5, {
     { u_lab, MENU_ACTION, m_undo }, { r_lab, MENU_ACTION, m_redo }, { "\x1f" "Delete\tDel", MENU_ACTION, m_del }, { "\x1f" "Select all\tCtrl A", MENU_ACTION, m_all },
     { "Select none\tEsc", MENU_ACTION, m_none } } };
@@ -399,7 +404,7 @@ unsigned int barx[NMENU], barl[NMENU];
 static void m_about(void)
 {
     GotoFirstMenu();
-    ui_message("Veranda Composer 0.5: the YM2151 and VERA PCM.",
+    ui_message("Veranda Composer 0.6: the YM2151, PSG and VERA PCM.",
                "Tracks, notes, drums, sounds, samples. MIT licence.");
 }
 
@@ -430,6 +435,8 @@ static void m_save(void) { GotoFirstMenu(); FILE_(file_save); }
 static void m_saveas(void) { GotoFirstMenu(); FILE_(file_save_as); }
 static void m_revert(void) { GotoFirstMenu(); FILE_(file_revert); }
 static void m_zsm(void) { GotoFirstMenu(); ph_hide(); far_bank = regd_bank; far_call(zsm_export); }
+static void m_midx(void) { GotoFirstMenu(); ph_hide(); far_bank = mid_bank; far_call(mid_export); }   /* (V662) */
+static void m_midi(void) { GotoFirstMenu(); ph_hide(); far_bank = mid_bank; far_call(mid_import); }   /* (V663) */
 static void view_key(unsigned char k);
 static void m_del(void) { GotoFirstMenu(); view_key(KEY_DELETE); }
 static void m_all(void) { GotoFirstMenu(); view_key(1); }
@@ -507,7 +514,8 @@ static void do_btn(unsigned char k)
 {
     if (k == 0xFF)
         return;
-    flash(k);
+    if (k != B_QUANT)                   /* (V669: Q redraws its label at once; inverted back over it, broken) */
+        flash(k);
     switch (k) {
     case B_SOUNDS: set_view(V_SOUNDS); break;
     case B_TONE: tone_toggle(); break;
@@ -774,18 +782,8 @@ static void key(void)
         bars_by(1);
     else if (k == '[')
         bars_by(-1);
-    else if (k == KEY_F1)
-        set_view(V_TRACKS);
-    else if (k == KEY_F2)
-        set_view(V_ROLL);
-    else if (k == KEY_F3)
-        set_view(V_DRUMS);
-    else if (k == KEY_F4)
-        set_view(V_SOUNDS);
-    else if (k == KEY_F5)
-        set_view(V_SAMPLES);
-    else if (k == KEY_F6)
-        set_view(V_MIXER);
+    else if (k <= KEY_F6 && !(m & 2))  /* F1-F6: the views (V520: not Ctrl + A-F, their codes) */
+        set_view(k - KEY_F1);
     else if (k == KEY_TAB)
         set_view((unsigned char)((view + 1) % 6));
     else if (k == (SHORTCUT | 'q') || (k == 'q' - 96 && (m & (2 | KEYM_ARROW)) == 2))
@@ -808,7 +806,7 @@ static void key(void)
         track_step(k == KEY_UP ? -1 : 1);
     else if (k == 'm' || k == 'M')
         mute_solo(0);
-    else if ((k == 's' || k == 'S') && view != V_ROLL)
+    else if ((k == 's' || k == 'S') && view != V_ROLL && !(view == V_TRACKS && tone_on))   /* (V668: there S plays Try it's D) */
         mute_solo(1);
     else
         view_key(k);
@@ -862,6 +860,7 @@ static unsigned char was_run, menu_was, dirty_shown;
 static void update(void)
 {
     signed char w;
+    appUnsaved = dirty ? 0x80 : 0;      /* (V500: the desktop's Shut down asks, V381) */
     if (asided) {
         asided = 0;
         eng_silence();                  /* (V248) the YM2151 as Composer left it: another program's LFO, noise */

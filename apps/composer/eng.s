@@ -49,7 +49,10 @@
 
 .ifdef CO_TEST
 .export _t_cyc_max, _t_cyc_sum, _t_ticks, _t_gap_max, _t_log, _t_log_head, _t_fresh
-.export _eng_line_on, _eng_line_off, _t_lines, _t_noteon, _t_logh, _t_loga
+.export _t_logh, _t_loga
+.ifdef CO_SPIKE
+.export _eng_line_on, _eng_line_off, _t_lines, _t_noteon
+.endif
 .endif
 
 YM_ADDR = $9F40
@@ -151,11 +154,13 @@ _t_log_head:	.res 1
 _t_log:		.res LOGN * 4   ; kind, channel, note, the frame's low byte ... (the high in t_logh)
 _t_logh:	.res LOGN
 _t_loga:	.res LOGN      ; (V222) a key-on's attenuation
+.ifdef CO_SPIKE                 ; (V660: the spike's build only)
 _t_lines:	.res 1          ; the line interrupt's mode (the spike)
 line_no:	.res 2
 save_ctrl:	.res 1
 save_bank:	.res 1
 save_zp:	.res 16
+.endif
 .endif
 
 .segment "RODATA"
@@ -334,6 +339,7 @@ _eng_silence:
 	sta VERA_ADDR_L
 	pla
 	sta VERA_CTRL
+	jsr PsgClrM             ; (V660) the voices free
 	plp
 	rts
 
@@ -412,6 +418,7 @@ _eng_play:
 	lda #1
 	sta e_start
 	sta _e_run
+	sta sndOwner            ; (DECISIONS V532: no Robot UI sounds meanwhile)
 	plp
 	rts
 
@@ -420,6 +427,7 @@ _eng_stop:
 	php
 	sei
 	stz _e_run
+	stz sndOwner            ; (V532)
 	jsr AllOff
 	plp
 	rts
@@ -599,6 +607,7 @@ YmRec:	phx
 	cpx #255
 	bcs @f
 	sta _ft_colb,x
+	stz _ft_colb + 512,x    ; (V660: a YM2151 register; 1 a PSG one)
 	pha
 	tya
 	sta _ft_colb + 256,x
@@ -615,6 +624,7 @@ _eng_render:
 	lda RAMB                ; (the tracks' banks mapped: the caller's put back)
 	pha
 	jsr Serve
+	jsr PsgEnvM             ; (V660)
 	pla
 	sta RAMB
 	plp
@@ -648,6 +658,7 @@ KeyOff:
 
 ; every channel keyed off
 AllOff:	jsr PcmAll              ; (V246) the samples' voices too
+	jsr PsgAllM             ; (V660) the PSG's
 	ldx #NV - 1
 @l:	lda _v_note,x
 	cmp #$FF
@@ -781,6 +792,7 @@ rth:	.res 1
 .segment "CODE"
 
 .include "rec.inc"
+.include "psg.inc"
 
 ;---------------------------------------------------------------- the tick
 Tick:	inc _e_ticks
@@ -788,12 +800,17 @@ Tick:	inc _e_ticks
 	inc _e_ticks+1
 @t:
 .ifdef CO_TEST
+	lda _vel_bank           ; (V662: TStart and TEnd in overlay 7, the room)
+	sta RAMB
 	jsr TStart
 .endif
 	jsr Serve
+	jsr PsgEnvM             ; (V660) the PSG voices' envelopes
 	jsr MetTick             ; (V234) the count-in, the click
 	jsr PcmTick             ; (V224) the samples' stream
 .ifdef CO_TEST
+	lda _vel_bank
+	sta RAMB
 	jmp TEnd
 .else
 	rts
@@ -951,6 +968,7 @@ Emit:	lda _e_now
 	jsr KeyOff
 @on:	dex
 	bpl @o
+	jsr PsgDueM             ; (V660) the PSG voices' off ticks
 	ldx #QN - 1             ; (V229) the repeats and flams due
 @q:	lda q_on,x
 	beq @qn
@@ -1192,7 +1210,10 @@ NoteOn:	ldx trk
 @fl:	stz xatt
 	lda _tk_drum,x
 	beq @tr
-	cmp #2
+	cmp #3                  ; (V660) a PSG track
+	bne @ps
+	jmp PsgOnM
+@ps:	cmp #2
 	bne @dj
 	lda _tk_slot,x          ; (V224) a sample track: its slot at the note's pitch
 	ldy pit
@@ -1531,6 +1552,7 @@ TLog:	pha
 	sta _t_log_head
 	rts
 
+.segment "OVERLAY7"              ; (V662: TStart and TEnd, overlay 7 mapped by their callers)
 ; the emulator's cycle counter ($9FB8: the first read latches all four)
 TStart:	ldx #0
 @c:	lda $9FB8,x
@@ -1632,7 +1654,9 @@ TEnd:	lda _e_run
 	dex
 	bpl @g1
 @r:	rts
+.segment "CODE"
 
+.ifdef CO_SPIKE                 ; (V660: the spike's build only: the room)
 ; void t_noteon(unsigned char t, unsigned char pitch): (the spike, with the
 ; interrupt off) track t's note-on, held: its cost measured by the caller
 _t_noteon:
@@ -1726,8 +1750,12 @@ LineIrq:
 	bcc @h
 	ora #$80
 @h:	sta VERA_IEN
+	lda _vel_bank
+	sta RAMB
 	jsr TStart
 	jsr Serve
+	lda _vel_bank
+	sta RAMB
 	jsr TEnd
 	ldx #15
 @zr:	lda save_zp,x
@@ -1740,4 +1768,5 @@ LineIrq:
 	sta RAMB
 	sec
 	rts
+.endif
 .endif

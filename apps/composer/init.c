@@ -1,5 +1,5 @@
 /*
- * init.c -- Veranda Composer's start (overlay 16, with fwrite.c and imp.c: co.h), run once: the
+ * init.c -- Veranda Composer's start (overlay 19 since V660, with mid.c: co.h), run once: the
  * kernel's two fonts taken for the fast text (ft.s, DECISIONS V219).
  *
  * Each glyph of each font (the UI font, then the system font), characters
@@ -14,10 +14,10 @@
  */
 #include "co.h"
 
-#pragma code-name ("OVERLAY16")
-#pragma rodata-name ("OVL16RO")
-#pragma data-name ("OVL16DATA")
-#pragma bss-name ("OVL16BSS")
+#pragma code-name ("OVERLAY19")
+#pragma rodata-name ("OVL19RO")
+#pragma data-name ("OVL19DATA")
+#pragma bss-name ("OVL19BSS")
 
 #define VADDR_L (*(volatile unsigned char *)0x9F20)
 #define VADDR_M (*(volatile unsigned char *)0x9F21)

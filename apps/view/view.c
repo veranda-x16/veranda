@@ -1620,13 +1620,13 @@ static void m_zoom(void), m_find(void), m_again(void), m_next(void), m_prev(void
    dotted line above it (a group starts), its key after a tab is drawn
    at the list's right; the lists' widths from the texts (menu_widths) */
 static struct menu2 mview = { 15, 15 + 2 * 14, 0, 0, VERTICAL | 2, {
-    { "About View", MENU_ACTION, m_about }, { "\x1f" "Quit", MENU_ACTION, m_quit } } };
+    { "About View", MENU_ACTION, m_about }, { "\x1f" "Quit\tCtrl Q", MENU_ACTION, m_quit } } };
 static struct menu4 mfile = { 15, 15 + 4 * 14, 0, 0, VERTICAL | 4, {
-    { "Open...\tEsc", MENU_ACTION, m_open }, { "Open as text", MENU_ACTION, m_text },
-    { "\x1f" "Info", MENU_ACTION, m_info }, { "\x1f" "Copy", MENU_ACTION, m_copy } } };
+    { "Open...\tCtrl O", MENU_ACTION, m_open }, { "Open as text", MENU_ACTION, m_text },
+    { "\x1f" "Info", MENU_ACTION, m_info }, { "\x1f" "Copy\tCtrl C", MENU_ACTION, m_copy } } };
 static struct menu5 mshow = { 15, 15 + 5 * 14, 0, 0, VERTICAL | 5, {
-    { "Zoom: fit / 1:1", MENU_ACTION, m_zoom }, { "\x1f" "Find...", MENU_ACTION, m_find },
-    { "Find again", MENU_ACTION, m_again }, { "\x1f" "Next page\tPgDn", MENU_ACTION, m_next },
+    { "Zoom: fit / 1:1", MENU_ACTION, m_zoom }, { "\x1f" "Find...\tCtrl F", MENU_ACTION, m_find },
+    { "Find again\tCtrl G", MENU_ACTION, m_again }, { "\x1f" "Next page\tPgDn", MENU_ACTION, m_next },
     { "Previous page\tPgUp", MENU_ACTION, m_prev } } };
 static struct menu3 mbar = { 0, 14, 0, 160, HORIZONTAL | UN_CONSTRAINED | 3, {
     { "View", SUB_MENU, &mview }, { "File", SUB_MENU, &mfile }, { "Show", SUB_MENU, &mshow } } };
@@ -1782,6 +1782,8 @@ static void press(void)
 static void key(void)
 {
     unsigned char k = keyData;
+    if ((keyDataMods & (2 | KEYM_ARROW)) == 2)
+        return;                         /* (V520) Ctrl + a letter: the menus' (the kernel's), not an arrow's code */
     if (kind == K_TEXT) {
         if (k == KEY_DOWN) text_go((long)top + 1);
         else if (k == KEY_UP) text_go((long)top - 1);
@@ -1797,7 +1799,7 @@ static void key(void)
         else if (k == KEY_PGDN) { if (psrc == P_ALBUM) album_go(1); else pan(0, AREAH); }
         else if (k == KEY_PGUP) { if (psrc == P_ALBUM) album_go(-1); else pan(0, -AREAH); }
     }
-    if (k == KEY_ESC)
+    if (k == KEY_ESC)                   /* (Open..., as Ctrl O: back to the files) */
         choose();
 }
 #pragma code-name (pop)

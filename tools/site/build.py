@@ -309,10 +309,19 @@ FEATURES = [
      'A spreadsheet: 16 worksheets, formulas, bar, line and pie charts; it reads and writes Excel (.XLSX) and CSV '
      'files and reads LibreOffice (.ODS) files.'),
     ('Gemini, web pages and Wikipedia', 'manual/img/gemini-wiki.png', 'Veranda-Gemini',
-     'A browser for Gemini capsules; web pages as text through a proxy, PNG pictures, and Wikipedia.'),
+     'A browser for Gemini capsules; web pages as text through a proxy, PNG pictures, and Wikipedia. '
+     'From Veranda Shop.'),
+    ('Veranda Web', 'manual/img/web.png', 'Web',
+     'Simple web pages through the Wi-Fi modem, over http and https: their text in Veranda\'s fonts, links, '
+     'forms and GIF, JPEG and PNG pictures; FrogFind for searching and for reading big pages simplified, '
+     'bookmarks, Find, and Save as text.'),
+    ('Veranda Maps', 'manual/img/maps.png', 'Maps',
+     'OpenStreetMap\'s maps through the Wi-Fi modem, in colour: move with the arrows or the mouse, zoom, search '
+     'for places by name with Nominatim, go to a latitude and longitude, keep places; OpenStreetMap or '
+     'OpenTopoMap, the tiles kept on the SD card.'),
     ('Claude and Ask', 'manual/img/claude.png', 'Veranda-Claude',
      'Chat with Anthropic\'s Claude (or your own Claude Code on a PC) and with OpenAI\'s models '
-     '(Veranda Ask), through the Wi-Fi modem.'),
+     '(Veranda Ask), through the Wi-Fi modem. From Veranda Shop.'),
     ('Paint', 'img/paint.png', 'Paint',
      'Pictures of 592 x 464 with colour by 8 x 8 blocks: the drawing tools, 24 patterns, text in the fonts of '
      '/VERANDA/FONTS, cut and paste, export to BMP and print to PDF.'),
@@ -325,23 +334,35 @@ FEATURES = [
     ('VeraBASIC', 'img/verabasic.png', 'VeraBASIC',
      'A structured BASIC with Veranda\'s windows, menus, dialog boxes, graphics and sound. The editor colours '
      'the program and gives help on any keyword with F1; a debugger with breakpoints; File > Make application '
-     'turns a program into a program of its own on the desktop.'),
+     'turns a program into a program of its own on the desktop. From Veranda Shop.'),
     ('Bird Watch, made with VeraBASIC', 'img/birdwatch.png', 'VeraBASIC',
      'The tutorial\'s example, made into an application with File > Make application: its own window, menus '
      'and icon.'),
+    ('Veranda Console', 'manual/img/console.png', 'Console',
+     'A command line in a window: lines of VeraBASIC run at once, and files are handled with MS-DOS\'s commands '
+     '(DIR, CD, COPY ...) or the X16\'s DOS command; scripts, history and name completion.'),
+    ('Veranda Radio', 'manual/img/radio.png', 'Radio',
+     'Stations of music for the X16\'s own chips from the web: arcade and computer chip music (VGM and '
+     'vgmrips.net\'s packs, for the YM2151 and the SN76489) made ready by the Wi-Fi card\'s optional Veranda '
+     'Zimodem firmware, ZSM songs, and MIDI files played by Melodius; a meter for every voice.'),
     ('Music and video', [('manual/img/modplayer.png', 'MOD-Player', 'MOD Player'),
                          ('manual/img/sidplayer.png', 'SID-Player', 'SID Player'),
                          ('manual/img/midi-player.png', 'MIDI-Player', 'MIDI Player'),
                          ('manual/img/vidkit-player.png', 'VIDKIT-Player', 'VIDKIT Player')], 'MOD-Player',
      'MOD Player for Amiga modules, SID Player for C64 tunes on a SID card, MIDI Player for MIDI and ZSM songs on '
      'the YM2151 (a keyboard lit in each voice\'s colour, a meter a voice, the lyrics as they come), and VIDKIT '
-     'Player for SPV videos and WAV and ZCM audio from the SD card.',
+     'Player for SPV videos and WAV and ZCM audio from the SD card. From Veranda Shop.',
      'MIDI Player plays with Melodius and ZSMKit by MooingLemur; VIDKIT Player is by Anthony W. Henry.'),
     ('Games', [('img/game-pinball.png', 'Lighthouse-Pinball', 'Lighthouse Pinball'),
                ('img/game-harbour-walls.png', 'Harbour-Walls', 'Harbour Walls'),
                ('img/game-solitaire.png', 'Solitaire', 'Solitaire'),
                ('img/game-geochess.png', 'geoChess', 'geoChess')], 'Lighthouse-Pinball',
-     'Lighthouse Pinball, Harbour Walls, Solitaire (Klondike, FreeCell, Spider and more) and geoChess.'),
+     'Lighthouse Pinball, Harbour Walls, Solitaire (Klondike, FreeCell, Spider and more) and geoChess. '
+     'From Veranda Shop.'),
+    ('Veranda Shop', 'manual/img/shop.png', 'Shop',
+     'The optional programs, free: games, the music and video players and Veranda Composer, chat and AI '
+     'programs, Gemini and Gopher, VeraBASIC. Install, update and remove them one by one; each file checked '
+     'before it is put in place.'),
 ]
 # under the games' card (the gallery's geoChess is Scott Hutter's)
 GAMES_CREDIT = ('geoChess is by Scott Hutter and the authors in its history (github.com/geos64128/geochess); '
@@ -438,8 +459,9 @@ def build(a):
 <main>
 <section>
   <h2>The programs</h2>
-  <p>Twenty-odd programs come with it: a word processor, a spreadsheet, a paint program, a text editor, network
-  programs, music players, games and a BASIC. A few of them:</p>
+  <p>About forty programs: a word processor, a spreadsheet, a paint program, a text editor, network programs, music
+  players, games and a BASIC. The desktop and the everyday programs come in the main package; Veranda Shop adds the
+  others, one by one. A few of them:</p>
   <div class="cards">%s</div>
   <p>All of them, and the rest, are in the <a href="manual/index.html">manual</a>.</p>
 </section>
@@ -524,6 +546,8 @@ INSTALL = '''1. Download the SD-card zip above and unzip it.
         BOOT
 
 4. Later versions: **Veranda Update** (in `/VERANDA/APPS`) fetches only the files that changed.
+5. More programs (games, music, chat and AI, VeraBASIC): **Veranda Shop** (in `/VERANDA/APPS`) installs them over
+   the Wi-Fi modem; without it, unzip the release's shop-programs zip to the card's top too.
 
 You need a Commander X16 with 512 KB of banked RAM or more, its SD card and a mouse. The network programs need
 TexElec's Serial & ESP32 Network Card ([Network setup](Network-setup.md)).

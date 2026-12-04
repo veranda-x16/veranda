@@ -42,8 +42,10 @@ unsigned char look_load(void)
     fontSmall = LoadFont((void *)smallName, 9);    /* (once: then kept by the font service, V62) */
     if (fontSmall == FONT_NONE)
         fontSmall = FONT_UI;
-    theme_palette();
+    XCALL(bMenu, spl_pal, FV)();        /* (V626: theme_palette, but entries 0 and 1 while
+                                           the start screen shows: spl.s) */
     theme_menus();
+    uiLook |= LOOK_OWNKEYS;             /* (V520) the shell's keys are its table's (mouse.c: a key drops a drag first) */
     while (*s)
         *p++ = *s++;
     p = dec(p, theme.accent);

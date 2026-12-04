@@ -24,10 +24,11 @@ struct track trk[NT];
 unsigned char cur_t, dirty, hilite;
 char docname[64];
 unsigned char ui_bank, roll_bank, drum_bank, trk_bank, dlg_bank, file_bank, init_bank, frame_bank, pics_bank;
-unsigned char snd_bank, smp_bank, tone_bank, kbd_bank, vel_bank;
+unsigned char snd_bank, smp_bank, tone_bank, kbd_bank, vel_bank, mid_bank;
 struct drow drows[NDROW];
 unsigned char fio_fh, fio_err, fwr_bank;
 unsigned char nslots, t_slot, t_a2, reg_bank, trk_off, rgbuf[16], reg_sel = 0xFF, regd_bank, mix_bank, tpl_mode;
+unsigned char rg_to = 0xFF;             /* (V665) reg_apply's move or copy to another track (0xFF: its own) */
 struct sslot slots[NSLOT + 1];
 const char dlg_wav[] = "Sounds:WAV ZCM";
 const char dlg_zsm[] = "ZSM songs:ZSM";
@@ -39,6 +40,22 @@ unsigned char rec_q = 24;               /* (V234) the takes' quantize: ticks, 0 
 const char *dlg_ty = dlg_types;
 unsigned char pool_bank, smp_ob[64], imp_err, imp_bank;
 unsigned int imp_len, imp_page;
+
+/* (V661) up to n RAM banks into p (undo's), one left free if any was (Notes'
+   copy needs one): how many */
+unsigned char __fastcall__ banks_take(unsigned char *p, unsigned char n)
+{
+    unsigned char k = 0, b;
+    while (k < n && (b = BankAlloc(1)) != 0)
+        p[k++] = b;
+    if (k > 2) {
+        if ((b = BankAlloc(1)) != 0)
+            BankFree(b);
+        else
+            BankFree(p[--k]);
+    }
+    return k;
+}
 
 /*---------------------------------------------------------------
   (V224) the sample pool
@@ -245,7 +262,7 @@ void trk_apply(unsigned char t)
     tk_drum[t] = k->kind;
     tk_att[t] = (unsigned char)((15 - k->vol) * 2);
     tk_pan[t] = pans[k->pan];
-    tk_trans[t] = k->kind ? 0 : k->octave * 12;
+    tk_trans[t] = k->kind && k->kind != K_PSG ? 0 : k->octave * 12;
     tk_flat[t] = k->flat;
     tk_slot[t] = k->slot;
     eng_patch_gone(t);
@@ -297,8 +314,25 @@ static unsigned char overlay_bank(unsigned char n)
 unsigned long prof[8];
 #endif
 #ifdef CO_TEST
-unsigned char test_bank, test2_bank, t_a, t_b, t_c;
+unsigned char test_bank, test2_bank, test3_bank, t_a, t_b, t_c;
 unsigned int t_w;
+#endif
+
+#ifdef CO_TEST
+/* (V661) the test build's second and third drivers' banks found for the
+   sessions that use them (k: bit 0 composer_test2.c's, bit 1
+   composer_test5.c's), their BSS cleared: the main session's build packs
+   the first driver's record alone (ComposerM.cvt: every record takes a bank
+   at the start, and with two more Alt+Tab found no room at 512 KB) */
+void __fastcall__ t_load(unsigned char k)
+{
+    if (k & 1)
+        test2_bank = overlay_bank(TEST_OVL + 1);
+    if (k & 2)
+        test3_bank = overlay_bank(TEST_OVL + 2);
+    far_bank = pics_bank;
+    far_call(t_bss);
+}
 #endif
 
 int main(void)
@@ -329,27 +363,27 @@ int main(void)
     snd_bank = overlay_bank(12);
     kbd_bank = overlay_bank(14);
     smp_bank = overlay_bank(13);
+    mid_bank = overlay_bank(19);        /* (V660: init.c, mid.c) */
 #ifdef CO_TEST
     test_bank = overlay_bank(TEST_OVL);
-    test2_bank = overlay_bank(TEST_OVL + 1);
 #endif
     pre_bank = BankAlloc(1);
     ft_bank = BankAlloc(1);
     nbk = BankAlloc(NT);
-    if (!ui_bank || !roll_bank || !drum_bank || !trk_bank || !dlg_bank || !file_bank || !init_bank || !frame_bank || !pics_bank || !snd_bank || !smp_bank || !tone_bank || !vel_bank || !drow_bank || !fwr_bank || !imp_bank || !cor_bank || !reg_bank || !regd_bank || !mix_bank || !kbd_bank || !pre_bank || !ft_bank || !nbk) {
+    if (!ui_bank || !roll_bank || !drum_bank || !trk_bank || !dlg_bank || !file_bank || !init_bank || !frame_bank || !pics_bank || !snd_bank || !smp_bank || !tone_bank || !vel_bank || !drow_bank || !fwr_bank || !imp_bank || !cor_bank || !reg_bank || !regd_bank || !mix_bank || !kbd_bank || !mid_bank || !pre_bank || !ft_bank || !nbk) {
         LogText("CO NO BANKS");
         EnterDeskTop();
     }
     for (t = 0; t < NT; ++t)
         tk_bank[t] = nbk + t;
-    far_bank = snd_bank;                /* (V244) the overlays' BSS cleared (start.c, overlay 12) */
+    far_bank = pics_bank;               /* (V244) the overlays' BSS cleared (start.c, overlay 10) */
     far_call(ovl_bss_clear);
     SysPrefs(PREFS_GET, p);
     psg_n = (p[6] & PREFS_NOSOUND) ? 16 : 14;          /* (V218) */
     appBank = ui_bank;
     MAPBANK(ui_bank);
-    cr_a = doc;                         /* (V244: the start's work in start.c, overlay 12) */
-    far_bank = snd_bank;
+    cr_a = doc;                         /* (V244: the start's work in start.c, overlay 10) */
+    far_bank = pics_bank;
     far_call(init_start);
     ui_start();
     LogText("CO RUNNING");

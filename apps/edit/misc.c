@@ -130,7 +130,7 @@ char scrap_path[40];            /* the scrap library's path (it is in overlay 2)
 
 void sys_dir(void)
 {
-    vr_cd(VR_APPS);                     /* (vrpath.h: DECISIONS V71) */
+    vr_desk();                     /* (vrpath.h: DECISIONS V71; V491 the desk accessories, Office) */
 }
 
 void doc_dir(void)

@@ -11,7 +11,8 @@
    x 16 entries.
 
    The picture lives in 10 RAM banks (cpaint.h); undo keeps the changed
-   box's bytes in 10 more, in the same layout, and Undo exchanges them.
+   box's bytes in 10 more, in the same layout; (V523) the changes before
+   go into a history in more banks (hist.c): Undo and Redo, many levels.
 
    A document: an APPL_DATA VLIR file of class "PaintColour V1.0":
    record 0 the version (1), the width and height (320, 240: words), the
@@ -26,6 +27,7 @@
 #include <string.h>
 #include <vrcanvas.h>
 #include <vrchoose.h>
+#include <vrsave.h>
 #include <vrpath.h>
 #include <vrwin.h>
 #include "cpaint.h"
@@ -84,9 +86,9 @@ unsigned int pal[256];
 char docname[64];
 static char namebuf[64];
 static unsigned char dragging, popup, whole;
-unsigned char dirty;
+/* (V500) dirty is appUnsaved itself (cpaint.h): $80 changed since saved */
 static int x0, y0, lx, ly;              /* the press, the last sample (picture) */
-static int ul, ut, ur, ub;              /* undo's box (ul > ur: nothing) */
+int ul, ut, ur, ub;                     /* undo's box (ul > ur: nothing) */
 
 #ifdef CP_TEST
 void cp_test_start(void);
@@ -96,6 +98,7 @@ void cp_test_clock_reset(void);
 void cp_test_clock_log(const char *what);
 #define SAMPLE(x, y) cp_test_sample(x, y)
 #define CLOCK0() cp_test_clock_reset()
+static unsigned char cp_test_full = 1;  /* (V641: the first save runs out of banks at band 4, once) */
 #define CLOCK(w) cp_test_clock_log(w)
 #else
 #define SAMPLE(x, y)
@@ -305,6 +308,7 @@ static void palette_out(void)
 void keep_box(int l, int t, int r, int b)
 {
     unsigned char y;
+    OV7(h_push());                      /* (V523) the change before: into the history */
     ulazy = 0;
     if (l < 0) l = 0;
     if (t < 0) t = 0;
@@ -332,6 +336,7 @@ static void keep_all(void)
    box, the rows kept exchanged) */
 static void keep_lazy(void)
 {
+    OV7(h_push());
     memset(usaved, 0, sizeof usaved);
     ulazy = 1;
     ul = ut = 0;
@@ -356,22 +361,42 @@ static void keep_seg(int a, int b)
 
 static void menus_off(void);
 
+static void change_show(void);
+
+/* (V523) Undo: the last change of the history (hist.c) exchanged with the
+   picture; without the history's banks undo's copy is (one level) */
 static void m_undo(void)
 {
     unsigned char y;
     menus_off();
-    if (ul > ur)
+    OV7(y = h_undo());
+    if (y == 2) {
+        if (ul > ur)
+            return;
+        pa_x = ul;
+        pa_n = ur - ul + 1;
+        for (y = ut; ; ++y) {
+            pa_y = y;
+            urow_undo();
+            if (y == ub)
+                break;
+        }
+        dl = ul; dt = ut; dr = ur; db = ub;
+    } else if (!y)
         return;
-    pa_x = ul;
-    pa_n = ur - ul + 1;
-    for (y = ut; ; ++y) {
-        pa_y = y;
-        urow_undo();
-        if (y == ub)
-            break;
-    }
-    show(ul, ut, ur, ub);
+    change_show();
     LogText("CPAINT UNDONE");
+}
+
+static void m_redo(void)
+{
+    unsigned char r;
+    menus_off();
+    OV7(r = h_redo());
+    if (!r)
+        return;
+    change_show();
+    LogText("CPAINT REDONE");
 }
 
 /*---------------------------------------------------------------
@@ -413,53 +438,8 @@ void error(unsigned char e)
   documents
  ---------------------------------------------------------------*/
 #define hdr rowbuf                      /* (SaveFile reads it first) */
-static const char dclass[] = "PaintColour V1.0";
-static const char pclass[] = "ColourPaint V1.0";
-static const char ddesc[] = "A colour picture from Colour Paint.";
-static unsigned char head[7];
-
-/* the info block: kind 0 Colour Paint's picture (docname), 1 a black
-   and white picture for Paint (expname: V172) */
-static const char oclass[] = "Paint Image V1.0";
-static const char opclass[] = "Paint       V1.0";
-static const char odesc[] = "A picture for Paint, from Colour Paint.";
-
-void make_hdr(unsigned char kind)
-{
-    unsigned char i;
-    const char *nm = kind ? expname : docname;
-    memset(hdr, 0, 256);
-    hdr[0] = (unsigned int)nm & 255;
-    hdr[1] = (unsigned int)nm >> 8;
-    hdr[2] = 3;
-    hdr[3] = 21;
-    hdr[4] = 0xBF;
-    for (i = 0; i < 21; ++i) {          /* the icon: a page with a blot */
-        unsigned char *p = hdr + 5 + i * 3;
-        if (i == 0 || i == 20) {
-            p[0] = 0x7F; p[1] = 0xFF; p[2] = 0xFE;
-        } else {
-            p[0] = 0x40; p[1] = 0; p[2] = 0x02;
-        }
-        if (i >= 6 && i <= 14) {
-            p[0] |= 0x01; p[1] |= 0xFF; p[2] |= 0x80;
-        }
-    }
-    hdr[68] = 0x83;
-    hdr[69] = APPL_DATA;
-    hdr[70] = 1;                        /* VLIR */
-    memcpy(hdr + O_GH_AUTHOR, "Veranda", 8);
-    if (kind) {
-        memcpy(hdr + O_GHFNAME, oclass, sizeof oclass);
-        memcpy(hdr + O_GHP_FNAME, opclass, sizeof opclass);
-        memcpy(hdr + O_GHINFO_TXT, odesc, sizeof odesc);
-        return;
-    }
-    memcpy(hdr + O_GHFNAME, dclass, sizeof dclass);
-    memcpy(hdr + O_GHP_FNAME, pclass, sizeof pclass);
-    memcpy(hdr + O_GHINFO_TXT, ddesc, sizeof ddesc);
-}
-
+/* make_hdr (the info block, for SaveFile): export.c, overlay 7 (V524:
+   main RAM's room for the test build) */
 /* (V172) WriteRecord of the files' bank's first n bytes (overlay 7's
    export: its code cannot map the bank) */
 unsigned char __fastcall__ rec_write(unsigned int n)
@@ -476,18 +456,50 @@ unsigned char __fastcall__ rec_write(unsigned int n)
 unsigned char *pk;
 void pack_row(void);
 
+/* (V641) the picture is built whole as ~CPNT.cvt (SaveFile makes an
+   empty record file at once: before, that was the document itself), its
+   entry given the document's name, then vr_commit makes it the document:
+   the old picture stays whole until the new one has its name. A record
+   file gets 9 banks to write into (the kernel's rec.s) and a noisy
+   picture packs to more (up to 76 KB): when a band does not fit, the file
+   so far is written and opened again (with 9 banks more) and the band
+   written again. kept: vr_commit's error (the picture in ~CPNT.cvt).
+   vrsave.h's routines are in overlay 7 (the Makefile: main RAM's room),
+   called through OV7. */
+static char ctmp[] = "~CPNT", cfile[] = "~CPNT.cvt";
+#define cvtname ((char *)rowbuf)        /* (the name and ".cvt": rowbuf, 320 bytes, is free by then) */
+static unsigned char kept;
+
+#pragma code-name (push, "OVERLAY7")
+/* ~CPNT.cvt, written whole, becomes the document: 0 or DOS_ERROR (kept) */
+static unsigned char commit(void)
+{
+    strcpy(cvtname, docname);
+    strcat(cvtname, ".cvt");
+    vr_cvt_name(cfile, docname);
+    if ((kept = vr_commit(cfile, cvtname)) == 0)
+        return 0;
+    if (kept == VC_LONG)
+        FDelete(cfile);
+    return DOS_ERROR;
+}
+#pragma code-name (pop)
+
 static unsigned char save_doc(void)
 {
-    unsigned char e, b, r, y, rr;
+    unsigned char e, b, r, y, rr, since = 0;
     unsigned int n;
     CLOCK0();
-    make_hdr(0);
+    kept = 0;
+    OV7(make_hdr(0));
+    hdr[0] = (unsigned int)ctmp & 255;
+    hdr[1] = (unsigned int)ctmp >> 8;
     e = SaveFile(hdr, 0);
     if (e)
-        return e;
-    e = OpenRecordFile(docname);
+        goto gone;
+    e = OpenRecordFile(ctmp);
     if (e)
-        return e;
+        goto gone;
     /* record 0: the version, 320, 240, the colours, the palette */
     rr = RAMBANK;
     RAMBANK = sbank;
@@ -520,16 +532,41 @@ static unsigned char save_doc(void)
         n = pk - (unsigned char *)0xA000;
         if ((e = AppendRecord()) != 0)
             break;
+    again:
         RAMBANK = sbank;
         e = WriteRecord((void *)0xA000, n);
         RAMBANK = rr;
+#ifdef CP_TEST
+        if (cp_test_full && b == 4 && since) {
+            e = INSUFF_SPACE;               /* (the test build: as if the banks were full here) */
+            cp_test_full = 0;
+        }
+#endif
+        if (e == INSUFF_SPACE && since) {
+            since = 0;
+            LogText("CPAINT SAVE MORE BANKS");
+            if ((e = CloseRecordFile()) != 0 || (e = OpenRecordFile(ctmp)) != 0)
+                goto gone;
+            if ((e = PointRecord(b + 1)) != 0)
+                break;
+            goto again;
+        }
         if (e)
             break;
+        ++since;
     }
 out:
     r = CloseRecordFile();
+    if (!e)
+        e = r;
+    if (e) {
+gone:
+        FDelete(cfile);
+        return e;
+    }
+    OV7(e = commit());
     CLOCK("save");
-    return e ? e : r;
+    return e;
 }
 
 /* PackBits from the bank mapped (p .. end) into rows from row y; the rows
@@ -709,8 +746,9 @@ static struct menu8 mfile = { 14, 14 + 8 * IH, 0, 0, VERTICAL | 8, {
     { "\x1f" "Export for Paint...", MENU_ACTION, m_expaint }, { "Export as BMP...", MENU_ACTION, m_exbmp },
     { "Print...\tCtrl P", MENU_ACTION, m_print }, { "\x1f" "Quit\tCtrl Q", MENU_ACTION, m_quit } } };
 static void m_cut(void), m_copy(void), m_paste(void), m_palette(void);
-static struct menu4 medit = { 14, 14 + 4 * IH, 0, 0, VERTICAL | 4, {
-    { "Undo\tCtrl Z", MENU_ACTION, m_undo }, { "\x1f" "Cut\tCtrl X", MENU_ACTION, m_cut },
+char utext[24] = "Undo (16 left)\tCtrl Z", rtext[24] = "Redo (16 left)\tCtrl Y";
+static struct menu5 medit = { 14, 14 + 5 * IH, 0, 0, VERTICAL | 5, {
+    { utext, MENU_ACTION, m_undo }, { rtext, MENU_ACTION, m_redo }, { "\x1f" "Cut\tCtrl X", MENU_ACTION, m_cut },
     { "Copy\tCtrl C", MENU_ACTION, m_copy }, { "Paste\tCtrl V", MENU_ACTION, m_paste } } };
 static struct menu2 mview = { 14, 14 + 2 * IH, 0, 0, VERTICAL | 2, {
     { "Whole picture\tCtrl W", MENU_ACTION, m_whole }, { "Palette...", MENU_ACTION, m_palette } } };
@@ -721,6 +759,9 @@ static struct { unsigned char top, bottom; unsigned int left, right; unsigned ch
 static const char *const barnames[4] = { "Colour Paint", "File", "Edit", "View" };
 static unsigned int barend;
 
+/* (V524) the menus' widths: overlay 7, at the start only (main RAM's room) */
+#pragma code-name (push, "OVERLAY7")
+#pragma rodata-name (push, "OVL7RO")
 static unsigned int itemw(const char *s)
 {
     unsigned int w = 0;
@@ -735,7 +776,7 @@ static void layout(void)
     static unsigned int *const lefts[4] = { &mapp.left, &mfile.left, &medit.left, &mview.left };
     static unsigned int *const rights[4] = { &mapp.right, &mfile.right, &medit.right, &mview.right };
     static struct item *const items[4] = { mapp.i, mfile.i, medit.i, mview.i };
-    static const unsigned char nitems[4] = { 2, 8, 4, 2 };
+    static const unsigned char nitems[4] = { 2, 8, 5, 2 };
     unsigned int b = 0, w, m;
     unsigned char i, j;
     UseFont(FONT_UI);
@@ -756,6 +797,8 @@ static void layout(void)
     barend = vr_bar_end(barnames, 4);
     mbar.right = barend;
 }
+#pragma code-name (pop)
+#pragma rodata-name (pop)
 
 /* (V170) the window's title (tools4.c's t4_title) */
 char ttl[72];
@@ -775,7 +818,7 @@ void title(void)
    the program's own menu, over it, was the one) */
 static void menus_off(void)
 {
-    static const unsigned char under[3] = { 16 + 2 * IH, 16 + 8 * IH, 16 + 4 * IH };
+    static const unsigned char under[3] = { 16 + 2 * IH, 16 + 8 * IH, 16 + 5 * IH };
     unsigned char i;
     GotoFirstMenu();
     dispBufferOn = ST_WR_FORE;
@@ -808,14 +851,19 @@ static void fresh(void)
     title();
 }
 
+static unsigned char go_on(void);
+
 static void m_new(void)
 {
     menus_off();
+    if (!go_on())
+        return;
     clear_pic();
     memcpy(pal, defpal, sizeof pal);
     cola = 1;
     colb = 0;
-    ul = 1; ur = 0;
+    OV7(h_clear());
+    OV7(h_text());
     docname[0] = 0;
     dirty = 0;
     fresh();
@@ -825,9 +873,11 @@ static void m_new(void)
 static void do_save(void)
 {
     unsigned char e = save_doc();
-    if (e)
-        error(e);
-    else {
+    if (e) {
+        LogText("CPAINT SAVE FAILED");
+        message(kept ? "Not saved: the picture is in ~CPNT." : "The picture was not saved.",
+                kept == VC_BAK ? "The file before is " VR_BAK "." : "The file before is as it was.");
+    } else {
         dirty = 0;
         title();
         LogText("CPAINT SAVED");
@@ -837,6 +887,7 @@ static void do_save(void)
     }
 }
 
+#pragma code-name (push, "OVERLAY7")    /* (V641: main RAM's room) */
 static void nocvt(void)
 {
     unsigned char l = strlen(namebuf);
@@ -844,6 +895,7 @@ static void nocvt(void)
         && (namebuf[l - 1] | 0x20) == 't')
         namebuf[l - 4] = 0;
 }
+#pragma code-name (pop)
 
 static const char ptypes[] = "Pictures:CVT";
 
@@ -856,18 +908,46 @@ static unsigned char file_dlg(unsigned char mode, const char *ttl)
     RAMBANK = b;
     if (!r)
         return 0;
-    nocvt();
+    OV7(nocvt());
     return namebuf[0] != 0;
 }
 
 static void m_saveas(void)
 {
+    unsigned char r;
     menus_off();
     strcpy(namebuf, docname);
-    if (!file_dlg(VRF_SAVE, "Save the picture"))
-        return;
+    for (;;) {
+        if (!file_dlg(VRF_SAVE, "Save the picture"))
+            return;
+        if (FindFile(namebuf))
+            break;
+        LogText("CPAINT REPLACE?");     /* (V645: onto a file that is there only when asked) */
+        OV7(r = vr_ask_replace(namebuf));
+        if (r == YES)
+            break;
+    }
     strcpy(docname, namebuf);
     do_save();
+}
+
+/* (V642) the changes saved or dropped first: 1 go on, 0 stop */
+static unsigned char go_on(void)
+{
+    unsigned char r;
+    if (!(dirty & 0x80))
+        return 1;
+    LogText("CPAINT ASK SAVE");
+    OV7(r = vr_ask_save(docname));
+    if (r == NO)
+        return 1;
+    if (r != YES)
+        return 0;
+    if (docname[0])
+        do_save();
+    else
+        m_saveas();
+    return !(dirty & 0x80);
 }
 
 static void m_save(void)
@@ -883,7 +963,8 @@ static void m_save(void)
 static void opened(void)
 {
     unsigned char e = open_doc();
-    ul = 1; ur = 0;
+    OV7(h_clear());
+    OV7(h_text());
     dirty = 0;
     if (e) {
         error(e);
@@ -907,6 +988,8 @@ static void opened(void)
 static void m_open(void)
 {
     menus_off();
+    if (!go_on())
+        return;
     namebuf[0] = 0;
     if (!file_dlg(VRF_OPEN, "Open a picture"))
         return;
@@ -1003,7 +1086,7 @@ static void m_desk(void)
     r5 = (unsigned int)namebuf;
     r7L = DESK_ACC;
     r10 = 0;
-    vr_cd(VR_APPS);
+    vr_desk();
     r = DoDlgBox((void *)&filebox);
     vr_cdback();
     if (r == DBGETFILES) {
@@ -1012,7 +1095,7 @@ static void m_desk(void)
     }
     if (r != OPEN || !namebuf[0])
         return;
-    vr_cd(VR_APPS);
+    vr_desk();
     r = GetFile(namebuf, 0, 0, 0, 0);
     vr_cdback();
     if (r)
@@ -1022,6 +1105,8 @@ static void m_desk(void)
 static void m_quit(void)
 {
     menus_off();
+    if (!go_on())
+        return;
     vr_canvas_off();
     LogText("CPAINT QUIT");
     EnterDeskTop();
@@ -1151,8 +1236,9 @@ static void change_show(void)
 {
     if (dr >= 0)
         show(dl, dt, dr, db);
+    OV7(h_changed());                   /* (V523) the change's extent; Undo's text */
     if (!dirty) {
-        dirty = 1;
+        dirty = 0x80;
         title();
     }
 }
@@ -1643,14 +1729,13 @@ static void keys(void)
         return;
     }
 #endif
-    switch (k) {                        /* (left is backspace's code too) */
-    case KEY_RIGHT: scroll(8, 0); return;
-    case KEY_UP: scroll(0, -8); return;
-    case KEY_DOWN: scroll(0, 8); return;
-    case KEY_LEFT:
-        if (keyDataMods & KEYM_ARROW)
-            scroll(-8, 0);
-        return;
+    if (keyDataMods & KEYM_ARROW) {     /* (V520: an arrow, with Ctrl or not; Up, Down are Ctrl+P, Q's codes) */
+        switch (k) {
+        case KEY_RIGHT: scroll(8, 0); return;
+        case KEY_UP: scroll(0, -8); return;
+        case KEY_DOWN: scroll(0, 8); return;
+        case KEY_LEFT: scroll(-8, 0); return;
+        }
     }
     if (!(keyDataMods & 2))
         return;
@@ -1661,6 +1746,7 @@ static void keys(void)
     case 'Q' & 0x1F: m_quit(); break;
     case 'P' & 0x1F: m_print(); break;
     case 'Z' & 0x1F: m_undo(); break;
+    case 'Y' & 0x1F: m_redo(); break;
     case 'X' & 0x1F: m_cut(); break;
     case 'C' & 0x1F: m_copy(); break;
     case 'V' & 0x1F: m_paste(); break;
@@ -1696,6 +1782,7 @@ int main(void)
         message("Colour Paint needs 21 free", "RAM banks.");
         EnterDeskTop();
     }
+    OV7(h_init());                      /* (V523) undo's history: the banks there are room for */
     for (y = 0; y < PH; ++y) {
         rowbank[y] = y / BANDH;
         rowlo[y] = (unsigned char)(0xA000 + (y % BANDH) * PW);
@@ -1713,7 +1800,7 @@ int main(void)
         message("Colour Paint runs in the", "320 x 240 mode only.");
         EnterDeskTop();
     }
-    layout();
+    OV7((layout(), h_text()));
     uiLook = LOOK_BAR;
     DoMenu((void *)&mbar, 0);
     chrome();
@@ -1724,7 +1811,7 @@ int main(void)
     LogText("CPAINT RUNNING");
     if ((opts & ST_LD_DATA) && dataLongName[0]) {
         strcpy(namebuf, (char *)dataLongName);
-        nocvt();
+        OV7(nocvt());
         strcpy(docname, namebuf);
         opened();
     }

@@ -36,7 +36,7 @@ PROGS = {
 }
 for n in range(2, 8):
     PROGS['bird%d' % n] = (BIRD, ['Bird Watch', 'File', 'Birds'] if n > 2 else ['Bird Watch', 'File'], (1, 0))
-IDE_BAR = ['VeraBASIC', 'File', 'Edit', 'Search', 'Run', 'Help']
+IDE_BAR = ['VeraBASIC', 'File', 'Edit', 'Search', 'Run', 'Ask', 'Help']
 IDE_RUNBAR = ['VeraBASIC', 'Run']           # while a program without menus runs
 RUN_BAR = ['VeraBASIC Run', 'Program']
 # VeraBASIC Run's message box (main.c message()): its OK icon's middle

@@ -128,7 +128,7 @@ Status2:
 ; with secondary address 15; a second one confused CMDR-DOS on the SD
 ; card); x = 0 or the error
 DosCmd:	jsr DosSend
-	jsr Status
+DosSt:	jsr Status
 	cmp #20                 ; 00-19: no error (01: files scratched)
 	bcc Ok
 	bra Err
@@ -161,20 +161,26 @@ Err:	ldx #TOO_MANY_FILES     ; 70 NO CHANNEL: the DOS's contexts (four on
 Ok:	ldx #0
 	rts
 
-; kName = the text of a (low) x (high), from offset y; nameLen = the end
+; kName = the text of a (low) x (high), from offset y; nameLen = the end;
+; c set if it did not fit (76 bytes: the rest of kName's 80 for ",S,W";
+; FRename's old name, last, 80; V640: FRename and FDelete refuse a cut
+; name: "R:" new "=" old, the two names 77 bytes at most, as Ren2's)
 Append:	sta kPtr
 	stx kPtr+1
 	phy
 	ldy #0
 	plx
-@1:	lda (kPtr),y
-	beq @2
+Ap1:	lda (kPtr),y
+	clc
+	beq Ap2
+	cpx #76
+AppCap = * - 1                  ; (FRename's old name: 80, nothing follows it)
+	bcs Ap2
 	sta kName,x
 	iny
 	inx
-	cpx #70
-	bcc @1
-@2:	stx nameLen
+	bra Ap1
+Ap2:	stx nameLen
 	rts
 
 ; append the characters a, then (if not 0) x
@@ -383,8 +389,7 @@ k_FClose:
 	sta open - FIRST,x
 	txa
 	jsr DosClose
-	ldx #0
-	rts
+	jmp DosSt               ; (V646: the DOS's status: a write that failed)
 
 ; streams a program left open (V68): CloseAll (LdApplic: a program ends)
 ; closes every stream and the listing; FClose with a = 1 (DaRun: an
@@ -667,6 +672,28 @@ k_DirNext:
 k_ChDir:
 	lda #'C'
 	ldx #'D'
+	jsr Cmd2
+	txa
+	bne @r
+	bit kCwdH               ; (V616) an absolute path kept for bank W (kCwd:
+	bmi @ok                 ; the folder to come back to after
+	ldy #$FF                ; the task files'), else none known
+@c:	iny
+	cpy #KCWD_LEN           ; (a longer path not known)
+	bcs @z
+	lda (r0),y
+	sta kCwd,y
+	bne @c
+	lda kCwd
+	cmp #'/'
+	beq @r
+@z:	stz kCwd
+@ok:	txa                     ; (x = 0, z set)
+@r:	rts
+
+k_MkDir:
+	lda #'M'
+	ldx #'D'
 Cmd2:	stz nameLen
 	jsr Add2
 	lda #':'
@@ -677,11 +704,6 @@ Cmd2:	stz nameLen
 	ldy nameLen
 	jsr Append
 	jmp DosCmd
-
-k_MkDir:
-	lda #'M'
-	ldx #'D'
-	bra Cmd2
 
 ; "RD:" r0 (DECISIONS V45): an empty directory
 k_RmDir:
@@ -699,6 +721,7 @@ k_FDelete:
 	ldx r0H
 	ldy nameLen
 	jsr Append
+	bcs Ovf                 ; (V640: not a cut name)
 ; a scratch command (kName: "S:name"): the file is opened first (its
 ; absence is FILE_NOT_FOUND: the DOS's count of files scratched is 0 on
 ; the emulator's host folder whether it scratched one or not)
@@ -744,6 +767,9 @@ Scratch:
 	jmp DosCmd
 @r:	rts
 
+Ovf:	ldx #BFR_OVERFLOW       ; (V640)
+	rts
+
 ; "R:" r1 "=" r0 (new = old)
 k_FRename:
 	stz nameLen
@@ -754,11 +780,17 @@ k_FRename:
 	ldx r1H
 	ldy nameLen
 	jsr Append
-	lda #'='
+	bcs Ovf                 ; (V640: "R:" new "=" old longer than kName:
+	lda #'='                ; refused, not sent cut)
 	ldx #0
 	jsr Add2
+	lda #80                 ; (the old name may fill kName: nothing follows)
+	sta AppCap
 	lda r0L
 	ldx r0H
 	ldy nameLen
 	jsr Append
+	ldy #76
+	sty AppCap
+	bcs Ovf
 	jmp DosCmd

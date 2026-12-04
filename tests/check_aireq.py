@@ -31,12 +31,13 @@ fake = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fake)
 
 
-def c_strings(name):
-    """the string literals of rq.c's array or string `name`, in order"""
-    i = re.search(r'\b%s\[[A-Z_]*\]\s*=' % re.escape(name), SRC).end()
+def c_strings(name, src=None):
+    """the string literals of rq.c's (or src's) array or string `name`, in order"""
+    src = src or SRC
+    i = re.search(r'\b%s\[[A-Z_0-9]*\]\s*=' % re.escape(name), src).end()
     out = []
     while True:
-        m = re.compile(r'\s*([{},]|"((?:[^"\\]|\\.)*)")', re.S).match(SRC, i)
+        m = re.compile(r'\s*([{},]|"((?:[^"\\]|\\.)*)")', re.S).match(src, i)
         if not m:
             break
         if m.group(2) is not None:
@@ -46,8 +47,27 @@ def c_strings(name):
 
 
 WORDS = c_strings('a_word')
-TASKS = c_strings('a_task')
-SYS = ''.join(c_strings('rq_sys'))
+TASKS = c_strings('a_task', open(os.path.join(HERE, '..', 'apps', 'ask', 'rqsys.c'), encoding='utf-8').read())   # (V676)
+RQSYS = open(os.path.join(HERE, '..', 'apps', 'ask', 'rqsys.c'), encoding='utf-8').read()   # (V671)
+SYS = ''.join(c_strings('rq_sys', RQSYS))
+GEN = ''.join(c_strings('rq_gen', RQSYS))     # (V600: a custom request with no AI.SYS)
+# (V600) VeraBASIC's system prompt (apps/vbasic/ide/aitext.c), as its AI help sends it
+VBSRC = open(os.path.join(HERE, '..', 'apps', 'vbasic', 'ide', 'aitext.c'), encoding='utf-8').read()
+# (V670) VeraBASIC's system prompt: tools/vbgen.py makes it from the keyword table
+VBSYS = open(os.path.join(HERE, '..', 'vbasic', 'gen', 'AISYS.TXT'), encoding='latin-1').read()
+VB_FIX = ''.join(c_strings('t_fix', VBSRC)) + '\nThe program:\n```basic\n10 PRINT "Café ßé"\n20 FOR i = 1 TO 3\n  PRINT i\n```\n\nWhat to change (optional):\n'
+VB_EXPL = (''.join(c_strings('t_expl', VBSRC)) + 'What happened: Error 11, Division by zero, in line 2: b = 1 / a\n'
+           '\nThe program:\n```basic\na = 0\nb = 1 / a\n```\n')
+VB_LIMIT = ''.join(c_strings('t_write', VBSRC)) + 'RATELIMIT please\n'
+VB_BIG = ''.join(c_strings('t_write', VBSRC)) + 'big christmas\n'      # (V677: the fake's long program)
+# (V600) the custom runs: AI.SYS (None: none), the title, "answer code"
+CUSTOM = {
+    'vbfix':   (VBSYS, 'Fix my program', True),
+    'vbexpl':  (VBSYS, 'Explain the error', False),
+    'vblimit': (VBSYS, 'Write a program', True),
+    'vbnosys': (None, 'Fix my program', True),
+    'vbbig':   (VBSYS, 'Write a program', True),
+}
 POLISH = 'Zażółć gęślą jaźń.\rDrugi akapit: ŻÓŁTA ĆMA, ąćęłńóśźż.\r\nTrzeci, z tabem:\tkoniec.'
 ENGLISH = 'The quick brown fox jumps over the lazy dog.\n\nIt was a dark and stormy night; the rain fell in torrents.'
 
@@ -66,6 +86,14 @@ RUNS = {
     'nomodem':   ('grammar', None, POLISH, 's', 'error network', 0),    # (no modem on the port: at Send; V201: network)
     'toolong':   ('rewrite', None, ('Lorem ipsum dolor sit amet. ' * 330), 'n', 'error too-long', 0),
     'badreq':    ('improve', None, ENGLISH, 'n', 'error bad-request', 0),
+    # (V600) custom: VeraBASIC's AI help (the message and the system prompt its own)
+    'vbfix':     ('custom', None, VB_FIX, 's', 'ok', 1),
+    'vbexpl':    ('custom', None, VB_EXPL, 's', 'ok', 1),
+    'vblimit':   ('custom', None, VB_LIMIT, 'c', 'cancelled', 1),     # (an error reply: 429, its box, Cancel)
+    'vbnosys':   ('custom', None, VB_FIX, 's', 'ok', 1),
+    # (V677) a long answer (11,921 characters of program, some 800 KB of events) through tests/zimreal.py in
+    # real time, the line damaged now and then: every damaged packet asked again (ATL), AI.OUT whole
+    'vbbig':     ('custom', None, VB_BIG, 's', 'ok', 1),
 }
 
 
@@ -102,16 +130,26 @@ def text_in(b):
 
 
 def content(action, q, text):
-    """the request's message, as rq.c makes it"""
+    """the request's message, as rq.c makes it (V600: custom, the text as it is)"""
+    if action == 'custom':
+        return text_in(text).rstrip(' \n')
     t = TASKS[WORDS.index(action)]
     if q:
         t += '\nQuestion: ' + q
     return t + '\n\n<<<TEXT\n' + text_in(text) + '\nTEXT>>>'
 
 
-def out_bytes(answer):
-    """rq.c's out_write: the answer as AI.OUT holds it"""
+def out_bytes(answer, code=False):
+    """rq.c's out_write: the answer as AI.OUT holds it (V600: code, the
+    first fenced block's lines when there is one, their indentation kept)"""
     a = answer
+    if code:
+        ls = a.split('\n')
+        i = next((k for k, l in enumerate(ls) if l.startswith('```')), None)
+        if i is not None:
+            j = next((k for k in range(i + 1, len(ls)) if ls[k].startswith('```')), len(ls))
+            a = '\n'.join(ls[i + 1:j])
+            return a.lstrip('\n').rstrip('\n ').replace('\n', '\r').encode('iso8859_16')
     if len(a) >= 8:
         if a.startswith('<<<TEXT\n'):
             a = a[8:]
@@ -132,6 +170,13 @@ def prep(run, folder):
     lines = ['AIREQ 1', 'action ' + action]
     if q:
         lines.append('question ' + q)
+    if run in CUSTOM:                   # (V600) VeraBASIC's AI help, as ai.c writes it
+        sysp, title, code = CUSTOM[run]
+        lines.append('title ' + title)
+        if code:
+            lines.append('answer code')
+        if sysp:
+            open(os.path.join(d, 'AI.SYS'), 'wb').write(sysp.encode('iso8859_16'))
     lines.append('back Veranda Write')
     open(os.path.join(d, 'AI.REQ'), 'wb').write(('\r\n'.join(lines) + '\r\n').encode('iso8859_16'))
     open(os.path.join(d, 'AI.IN'), 'wb').write(raw_text(t))
@@ -151,8 +196,13 @@ def check(run, folder):
     log = open(os.path.join(folder, 'log.txt'), encoding='utf-8', errors='replace').read()   # (the emulator's echo: UTF-8 of the bytes)
     log = re.sub(r'(?<!\n)CL (?=[A-Z]{2,})', '\nCL ', log).split('\n')
     sysd = os.path.join(folder, 'VERANDA', '.SYSTEM')
-    for f in ('AI.REQ', 'AI.IN'):
+    for f in ('AI.REQ', 'AI.IN', 'AI.SYS'):
         need(not os.path.exists(os.path.join(sysd, f)), '%s: %s left on the card' % (run, f))
+    sysp, title, code = CUSTOM.get(run, (SYS, None, False))
+    ref = ''
+    if run in CUSTOM:                   # (V676: AI.SYS at the start of the user's message; the instructions rq_gen)
+        ref = text_in(sysp.encode('iso8859_16')) + '\n\n' if sysp else ''
+        sysp = GEN
     need(any(l.startswith('CL RQ REQUEST ' + (action if action in WORDS else '?') + ' back Veranda Write')
              for l in log), '%s: no CL RQ REQUEST' % run)
     need('CL RQ DONE' in [l.strip() for l in log], '%s: Veranda Ask did not end the request (CL RQ DONE)' % run)
@@ -162,16 +212,24 @@ def check(run, folder):
         if os.path.exists(os.path.join(folder, 'srv', 'requests.jsonl')) else []
     turns = [r for r in recs if r.get('path') == '/v1/responses']
     need(len(turns) == nreq, '%s: %d requests to the API, %d expected' % (run, len(turns), nreq))
-    exp = content(action, q, raw_text(t)) if nreq else None
+    exp = ref + content(action, q, raw_text(t)) if nreq else None
     for r in turns:
         need(not r['bad'], '%s: the request: %s' % (run, r['bad']))
         b = r['body']
-        need(b['instructions'] == SYS, '%s: the instructions are not rq.c\'s rq_sys: %r' % (run, b['instructions'][:80]))
+        need(b['instructions'] == sysp, '%s: the instructions are not %s: %r'
+             % (run, 'rq_gen' if run in CUSTOM else 'rq.c\'s rq_sys', b['instructions'][:80]))
+        need(not ref or ref in r['seen'], '%s: the reference is not in what the model is given' % run)
         need(b['input'] == [{'role': 'user', 'content': exp}],
              '%s: the input %r, expected %r' % (run, b['input'], exp))
         need(b['store'] is False and b['stream'] is True, '%s: store/stream' % run)
-        need(r['reply'] == 200, '%s: the fake replied %s' % (run, r['reply']))
-    if nreq:
+        need(r['reply'] == (429 if run == 'vblimit' else 200), '%s: the fake replied %s' % (run, r['reply']))
+    if run in CUSTOM:
+        ok('%s: custom ("%s"%s): the instructions %s (%d characters), the message AI.IN as it is (%d characters)'
+           % (run, title, ', answer code' if code else '', 'AI.SYS (VeraBASIC\'s)' if CUSTOM[run][0] else
+              'rq_gen (no AI.SYS)', len(sysp), len(exp or '')))
+        if run == 'vblimit':
+            need(any(l.startswith('CL BOX Too many requests') for l in log), '%s: no box for the 429' % run)
+    elif nreq:
         ok('%s: %d request%s: the system prompt rq_sys (%d characters, no "plain ASCII", no short-answers '
            'sentence), one message: "%s" and the text between its markers (%d characters%s), store false'
            % (run, nreq, 's' if nreq > 1 else '', len(SYS), TASKS[WORDS.index(action)][:40] + '...',
@@ -187,12 +245,13 @@ def check(run, folder):
         need(shown and int(shown[0].split()[-1]) == len(text_in(raw_text(t)).encode('iso8859_16')),
              '%s: CL RQ SHOWN %r' % (run, shown))
         ans = fake.Handler.request_answer(exp)
-        ob = out_bytes(ans)
+        ob = out_bytes(ans, code)
         got = open(outp, 'rb').read() if os.path.exists(outp) else None
         need(got == ob, '%s: AI.OUT %r, expected %r' % (run, got, ob))
         kv = dict(l.split(' ', 1) for l in rl[2:])
         need(kv.get('action') == action and kv.get('bytes') == str(len(ob)) and kv.get('model')
              and kv.get('service') in ('api', 'plan'), '%s: AI.RES %r' % (run, rl))
+        need(kv.get('code') == ('1' if code else None), '%s: AI.RES code %r' % (run, kv.get('code')))
         pre = [l for l in log if l.startswith('CL MSG a ')]
         need(pre and ans.lstrip('\n')[:20].replace('\n', '|').encode('iso8859_16').decode('latin-1') in pre[-1],
              '%s: the answer previewed: %r' % (run, pre))
@@ -207,6 +266,16 @@ def check(run, folder):
             need(any(l.startswith('CL BOX ') for l in log), '%s: no box' % run)
         ok('%s: AI.RES %s; no AI.OUT' % (run, ' | '.join(rl[1:])))
     need(not os.path.exists(os.path.join(folder, 'DOCUMENTS', 'Chats')), '%s: a chat saved' % run)
+    if run == 'vbbig':                  # (V677) the damaged packets, each asked again
+        ml = open(os.path.join(folder, 'modem.log'), errors='replace').read().split('\n')
+        dmg = [l for l in ml if l.startswith('DAMAGE ')]
+        rs = [l for l in ml if l.startswith('RESEND ')]
+        need(dmg and len(rs) >= len(dmg), '%s: %d packets damaged, %d asked again' % (run, len(dmg), len(rs)))
+        need(not any('(The reply was cut' in l for l in log), '%s: a reply cut' % run)
+        ok('%s: %d events (some 270 bytes each) through the Zimodem model in real time, %d packets damaged on the line '
+           '(%d a byte changed, %d a byte lost), %d asked again (ATL, ATL0), one request, the answer whole'
+           % (run, turns[0].get('events', 0), len(dmg), sum('corrupt' in l for l in dmg),
+              sum('lose' in l for l in dmg), len(rs)))
     return rl
 
 

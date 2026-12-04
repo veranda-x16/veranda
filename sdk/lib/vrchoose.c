@@ -87,6 +87,8 @@ static const unsigned int glyphs[4][11] = {
     { 0x0F80, 0x0F80, 0x0800, 0x0800, 0x0800, 0x0800, 0x7800, 0xF800, 0xF800, 0xF800, 0x7000 },  /* note */
     { 0xF3C0, 0xF3C0, 0xF3C0, 0xF3C0, 0x0000, 0x0000, 0xF3C0, 0xF3C0, 0xF3C0, 0xF3C0, 0x0000 },  /* apps */
 };
+/* the characters a name may not have; (V648) the first four not first */
+static const char bad[] = "$@ ./\\:*?\"<>|,=";
 static const char *const pname[4] = { "SD card", "Veranda", "Apps", "Documents" };
 static const char *const ppath[4] = { "/", VR_SYSDIR, VR_APPSDIR, VR_DOCSDIR };
 /* the kinds: extensions, the badge's colour, its glyph (the last: any) */
@@ -663,7 +665,7 @@ static void fd_key(void)
                 return;
             field[l - 1] = 0;
         } else if (k >= 32 && (k < 127 || k >= 160) && l < (nf ? VRF_NAME : vr_file_max) &&
-                   !strchr("/\\:*?\"<>|,=", k)) {
+                   !strchr(l ? bad + 4 : bad, k)) {     /* (V648: $ @ space dot not first) */
             field[l] = k;
             field[l + 1] = 0;
         } else {

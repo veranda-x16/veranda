@@ -82,6 +82,8 @@ static char ln_head[6];
 #define DEPTH   8
 static unsigned char js, jd, uc;
 static unsigned char jobj[DEPTH + 1], jk[DEPTH + 1];
+static unsigned char jdn;               /* (V638) levels deeper than DEPTH: counted, not kept (their
+                                           objects read as arrays: a key a string, its ':' then a value) */
 static char kb[28];                     /* (cache_creation_input_tokens: 27, V123) */
 static unsigned char kn;
 static unsigned int ju;
@@ -151,7 +153,7 @@ void p_begin(void)
 static void j_reset(void)
 {
     js = J_VAL;
-    jd = 0;
+    jd = jdn = 0;
     jk[0] = K_OTHER;
     evtype[0] = cbtype[0] = 0;
     skip_low = u8n = 0;
@@ -380,16 +382,20 @@ static void lit_end(void)
 
 static void __fastcall__ open_(unsigned char obj)
 {
-    if (jd < DEPTH)
+    if (jd < DEPTH) {
         ++jd;
-    jobj[jd] = obj;
-    jk[jd] = K_OTHER;
+        jobj[jd] = obj;
+        jk[jd] = K_OTHER;
+    } else
+        ++jdn;                  /* (V638: deeper, counted; its close then ends it, not the level under it) */
     js = obj ? J_KEY : J_VAL;
 }
 
 static void close_(void)
 {
-    if (jd)
+    if (jdn)
+        --jdn;
+    else if (jd)
         --jd;
     js = jd ? J_AFTER : J_DONE;
 #ifdef ASK
@@ -416,7 +422,10 @@ static void __fastcall__ jbyte(unsigned char c)
 #ifdef ASK
             jl = 0;
 #endif
-            str_begin();
+            if (jdn)
+                vto = V_NONE;   /* (V638: nothing kept that deep) */
+            else
+                str_begin();
             js = J_STR;
         } else if (c == '{')
             open_(1);
@@ -446,7 +455,8 @@ static void __fastcall__ jbyte(unsigned char c)
         if (c == '"') {
             if (uc) {
                 kb[kn] = 0;
-                jk[jd] = key_of();
+                if (!jdn)
+                    jk[jd] = key_of();
                 js = J_COLON;
             } else {
                 str_end();
@@ -497,12 +507,15 @@ static void __fastcall__ jbyte(unsigned char c)
                 nb[nn++] = c;
             return;
         }
-        lit_end();
+        if (!jdn)
+            lit_end();
         js = J_AFTER;
         /* (on: the byte that ended it) */
     case J_AFTER:
         if (c == ',')
-            js = jobj[jd] ? J_KEY : J_VAL;
+            js = jobj[jd] && !jdn ? J_KEY : J_VAL;
+        else if (c == ':')
+            js = J_VAL;         /* (V638: a key deeper than DEPTH, read as a string) */
         else if (c == '}' || c == ']')
             close_();
         return;

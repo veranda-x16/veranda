@@ -52,7 +52,13 @@ ROM. See the repository's [README](../../README.md).
 - `tools/mkdist.sh <folder>` builds the whole package for an SD card,
   with the programs from their sibling repositories when they are there.
   It also puts this manual in text form into `VERANDA/HELP`
-  (`tools/mkhelp.py`).
+  (`tools/mkhelp.py`). It keeps every program in place;
+  `MKDIST_SHOP=split` makes a release's main package, with the optional
+  programs' files beside it in `SHOP/`.
+- Which programs are optional is one file, `tools/shop.def`;
+  `tools/mkshop.py` makes from it [Veranda Shop](Shop.md)'s list,
+  `SHOP.LST`. Its format, and how programs of other developers can be
+  added to it later, is in `docs/SHOP.md`.
 
 ## The gates
 

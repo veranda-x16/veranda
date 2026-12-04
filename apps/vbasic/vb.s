@@ -3453,7 +3453,7 @@ to_errip:
 st_end:	jmp end_program
 
 st_stop:
-.ifdef VB_IDE
+.if .defined(VB_IDE) .and (.not .defined(VB_CON))   ; (the console: STOP stops, V402)
 	lda #<dbg_stop          ; (the editor: a break, DECISIONS V97)
 	ldx #>dbg_stop
 	ldy _vx_dbg
@@ -4797,6 +4797,10 @@ st_syn:	ERR E_SYNTAX
 .include "vbfile.s"
 .ifdef VB_IDE
 .include "vbdbg.s"
+.endif
+.ifdef VB_CON
+.segment "CODE"
+.include "vbcon.s"
 .endif
 .segment "CODE"
 .ifdef VB_IDE

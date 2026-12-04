@@ -2,8 +2,8 @@
    (overlay 2: the Sunroom column, the status, the colour map's moments in
    the classic map) and tools.c (overlay 4: the brush, the spray, the
    ovals, the fill); overlay 1 is the SDK's Open and Save dialog, overlay
-   3 the column's art (art.s, apps/paint/mkart.py). DECISIONS V20, V32,
-   V147.
+   3 the column's art (art.s, apps/paint/mkart.py); undo.c, overlay 5:
+   Undo and Redo (V523). DECISIONS V20, V32, V147.
 
    An overlay runs at $A000 in its own RAM bank: main RAM calls it through
    OV2() and OV4() (its bank mapped, then the one before). Whatever the
@@ -49,7 +49,7 @@ enum {
 extern unsigned char tool, pat, col, ink, dragging, texting;
 extern unsigned int x0, y0, lx, ly;
 extern unsigned int rl, rt, rr, rb;
-extern unsigned char ov2bank, ov3bank, ov4bank;
+extern unsigned char ov2bank, ov3bank, ov4bank, ov5bank;
 extern unsigned char band[BANDSZ], packed[BANDSZ + 16];
 extern char stbuf[12];
 
@@ -77,6 +77,21 @@ void __fastcall__ oval_band(unsigned char show);      /* the rubber band of rl, 
 void oval_draw(void);                   /* the oval (T_OVAL) or the filled one (T_DISC) */
 void __fastcall__ fill_at(unsigned int x, unsigned int y);
 
+/* undo.c (overlay 5: V523) Undo and Redo, the picture's copy and its
+   history in RAM banks */
+extern char utext[24], rtext[24];       /* the Edit menu's Undo and Redo items */
+void u_init(void);
+void u_reset(void);                     /* the history forgotten (New, Open) */
+void __fastcall__ u_new(int t, int b);  /* a change starts: screen rows t .. b kept before it draws */
+void __fastcall__ u_cap(int t, int b);  /* and rows t .. b more, before it draws there */
+void u_open(void);                      /* a stroke starts: its record */
+void __fastcall__ u_col(unsigned char c, unsigned char c1);     /* its colours of card rows c .. c1, before they are set */
+void __fastcall__ u_pix(int t, int b);  /* its release: its rows kept from the back screen, the foreground's copied there */
+unsigned char u_undo(void);
+unsigned char u_redo(void);
+void u_text(void);
+
+#define OV5(call) do { unsigned char _b = RAMBANK; RAMBANK = ov5bank; call; RAMBANK = _b; } while (0)
 #define OV2(call) do { unsigned char _b = RAMBANK; RAMBANK = ov2bank; call; RAMBANK = _b; } while (0)
 #define OV4(call) do { unsigned char _b = RAMBANK; RAMBANK = ov4bank; call; RAMBANK = _b; } while (0)
 

@@ -1,0 +1,10 @@
+# gate robot's desk accessory (tests/audio/robotda.c)
+name        = RobotDA
+class       = RobotDA
+type        = deskacc
+version     = 1.0
+author      = Veranda
+description = An OK box, a progress box, back.
+mode        = keep
+api         = 2
+icon        = icon.pbm

@@ -163,6 +163,7 @@ Get:	lda (r4)
 	phy
 	lda #TC_NEXT            ; (V145: bank W's, the next from the list or,
 	FARCALL k_TaskCtl       ; in Roomy mode, from the card)
+	bcs @fail               ; (V614: the card failed: out of PkGo, c set)
 	sta ram_bank
 	lda #$A0
 	sta r4H
@@ -170,8 +171,13 @@ Get:	lda (r4)
 	plx
 @r:	pla
 	rts
+@fail:	ldx pkSP
+	txs
+	lda pkHome
+	sta ram_bank
+	rts                     ; (c set)
 
 PkEnd:
 .reloc
 PkLenB = PkEnd - PkGo
-.assert PkLenB <= PK_MAX, error, "the unpack image does not fit $0600-PK_N"
+.assert PkLenB <= PK_MAX - 4, error, "the unpack image does not fit $0600-PK_N less 4 (V610: bank W's VTSK)"

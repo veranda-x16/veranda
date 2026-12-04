@@ -1,6 +1,8 @@
-/* gate gemini (DECISIONS V124): apps/gemini/png.c compiled for the host
-   (gcc), on a PNG file: what it leaves in VRAM's tiles and map, and the
-   rows it decoded, for tests/check_png.py to compare with png_ref.py.
+/* gate gemini (DECISIONS V124): the SDK's sdk/lib/pic/png.c compiled for
+   the host (gcc; V300: tests/png_model.c in place of pngcore.s and
+   Gemini's pngtile.s), on a PNG file: what it leaves in VRAM's tiles and
+   map, and the rows it decoded, for tests/check_png.py to compare with
+   png_ref.py.
 
    usage: png_host <file.png> <out>   writes <out>: a line "ok w h pw ph
           mode tw th tx ty" (or "err N"), the 16 colours, then the shown
@@ -26,7 +28,9 @@ static unsigned char png_sums = 1;
 
 #define PNG_TEST_PIXEL() (rsum_cur += cr + 2 * cg + 3 * cbl)
 #define PNG_TEST_IROW() (rsum[rsum_n++] = rsum_cur, rsum_cur = 0)
-#include "../apps/gemini/png.c"
+#include "../sdk/lib/pic/png.c"
+#include "../sdk/lib/pic/picvars.c"
+#include "png_model.c"
 #include "../apps/gemini/pngplan.c"
 
 int main(int argc, char **argv)

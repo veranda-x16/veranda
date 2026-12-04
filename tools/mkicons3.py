@@ -20,7 +20,8 @@ usage:
   mkicons3.py ovf <shell.bin.17> <shell.map> <icons3.txt> <icons3s.txt> <out>
                                 (V207) the shell's overlay 17 with the
                                 icons past those records after its code
-                                (OVF_SM, OVF_BIG)
+                                (OVF_SM; V492: the large past 24 are
+                                lib's third record, the shell's 18)
   mkicons3.py sheet <out.png> [files...]   a picture of them, 1x and 3x,
                                 on the paper and on the sage
 
@@ -335,6 +336,12 @@ def subjects():
     ic.s(U(ARC(16, 16, 7.5, 11.8, 215, 352), head(215, 182)), 'green', shade='round')
     ic.s(P((14, 10), (18, 10), (18, 15), (21, 15), (16, 21), (11, 15), (14, 15)), 'blue', shade='round')
 
+    # (V488) Veranda Shop: a shopping bag, its handle, an arrow down into it
+    ic = new('Veranda Shop', 'VerandaShop', 'app:shop')
+    ic.s(ARC(16, 12, 4, 6, 0, 180), 'dark', shade='round')
+    ic.s(P((6, 12), (26, 12), (28, 29), (4, 29)), 'orange')
+    ic.s(P((14, 15), (18, 15), (18, 20), (21.5, 20), (16, 26), (10.5, 20), (14, 20)), 'blue', shade='round')
+
     ic = new('About this X16', 'VerandaAbout', 'app:about')
     ic.s(RR(3, 3, 26, 19, 2), 'metal')
     ic.s(R(6, 6, 20, 13), 'screen', outline=True, shade='flat')
@@ -463,6 +470,81 @@ def subjects():
     ic.s(R(5, 8, 22, 16), 'sky', outline=True, shade='flat')
     ic.d(I(R(5, 8, 22, 16), U(E(11, 26, 9, 7), E(23, 27, 8, 6))), 'green')
     ic.d(E(21, 12, 2.5, 2.5), 'yellow')
+
+    # (V557) Veranda PDF: a printed page with a folded corner, its lines of
+    # text and a red bookmark ribbon over its top (a page read, not
+    # written: Veranda Write's is a page with a pen)
+    ic = new('Veranda PDF', 'VerandaPDF', 'app:pdf')
+    ic.s(P((5, 3), (20, 3), (26, 9), (26, 29), (5, 29)), 'paper')
+    ic.s(P((20, 3), (20, 9), (26, 9)), 'pale')
+    ic.d(R(8, 11, 10, 2), 'navy')
+    for y, w in ((15, 15), (18, 14), (21, 15), (24, 10)):
+        ic.d(R(8, y, w, 1), 'grey')
+    ic.s(P((10, 1), (15, 1), (15, 9), (12.5, 7), (10, 9)), 'red')
+
+    # (V310) Veranda Pictures: a print on a stack (a sky, the sun, two
+    # hills) and a blue badge with the next arrow (the folder's pictures in
+    # turn); (V324) in 24 x 23 pixels, 9 tiles: the Apps window's two pages
+    # and the desktop's icons fit the cache's tiles with it (gate tile's
+    # speed: a page turned read a page's icons again from the card)
+    ic = new('Veranda Pictures', 'VPictures', 'app:pictures')
+    ic.s(R(4, 9, 18, 13), 'pale', shade='flat')
+    ic.s(R(1, 12, 18, 15), 'paper')
+    ic.s(R(3, 14, 14, 11), 'sky', outline=True, shade='flat')
+    ic.d(E(13, 16.5, 1.8, 1.8), 'yellow')
+    ic.d(I(R(3, 14, 14, 11), E(6, 25.5, 6.5, 4)), 'green')
+    ic.d(I(R(3, 14, 14, 11), E(15, 26, 5.5, 3.5)), 'lgreen')
+    ic.s(E(18.3, 26.6, 3.8, 3.8), 'blue', shade='round')
+    ic.d(P((17, 24.2), (20.5, 26.6), (17, 29)), 'white')
+
+    # (V343) Veranda Web: a globe (sky, green land, a blue equator and
+    # meridian), in 24 x 24 pixels: 9 tiles, as Veranda Pictures' (V324:
+    # the colour icons' cache)
+    ic = new('Veranda Web', 'VerandaWeb', 'app:web')
+    g = E(12, 20, 10, 10)
+    ic.s(g, 'sky', shade='round')
+    ic.d(I(g, U(E(7.5, 15.5, 4, 3), E(15, 24.5, 4.5, 3.5), E(17.5, 14, 2.5, 2), E(5, 25, 2, 1.5))), 'green')
+    ic.d(I(g, R(2, 20, 20, 1)), 'blue')
+    ic.d(I(g, D(E(12, 20, 5, 10), E(12, 20, 4, 9))), 'blue')
+
+    # (V447) Veranda Maps: a map folded in three (green land, a pale
+    # middle, a river and a road across them) and a red pin, in 24 x 24
+    # pixels: 9 tiles, as Veranda Web's globe
+    ic = new('Veranda Maps', 'VerandaMaps', 'app:maps')
+    pa = P((1, 13), (8, 11), (8, 29), (1, 31))
+    pb = P((8, 11), (15, 13), (15, 31), (8, 29))
+    pc = P((15, 13), (22, 11), (22, 29), (15, 31))
+    ic.s(pa, 'lgreen', shade='flat')
+    ic.s(pb, 'paper', shade='flat')
+    ic.s(pc, 'lgreen', shade='flat')
+    ic.d(I(U(pa, pb, pc), L(1, 25, 22, 19, 2.2)), 'blue')
+    ic.d(I(U(pa, pb, pc), L(3, 16, 20, 28, 1.3)), 'yellow')
+    ic.s(U(E(15.5, 13, 4.2, 4.2), P((12, 15), (19, 15), (15.5, 22))), 'red', shade='round')
+    ic.d(E(15.5, 12.6, 1.4, 1.4), 'white')
+
+    # (V408) Veranda Console: a window, its title band blue, its body dark
+    # with a prompt and the cursor, in 24 x 24 pixels: 9 tiles (as Veranda
+    # Web's globe)
+    ic = new('Veranda Console', 'VerandaCons', 'app:console')
+    ic.s(RR(1, 9, 21, 21, 1.5), 'blue')
+    ic.s(R(3, 13, 17, 15), 'navy', shade='flat')
+    ic.d(U(L(5, 16, 7.5, 18.5, 1.3), L(7.5, 18.5, 5, 21, 1.3)), 'lgreen')
+    ic.d(R(9, 20, 4, 1.5), 'white')
+    ic.d(U(R(5, 24, 8, 1), R(5, 26, 12, 1)), 'grey')
+
+    # (V436) Veranda Radio: a table radio, its antenna up, the speaker's
+    # grille, the tuning dial with its needle, two knobs; in 24 x 24
+    # pixels: 9 tiles (as Veranda Console's)
+    ic = new('Veranda Radio', 'VerandaRadio', 'app:radio')
+    ic.s(P((4, 10), (6, 10), (12.5, 15.5), (10.5, 15.5)), 'metal', shade='flat')
+    ic.s(E(4.5, 10, 1.8, 1.8), 'red', shade='round')
+    ic.s(RR(1, 15, 22, 15, 2), 'amber')
+    ic.s(E(7.5, 22.5, 4.5, 4.5), 'dark', shade='flat')
+    ic.d(U(R(4, 20, 7, 1), R(3.5, 22, 8, 1), R(4, 24, 7, 1)), 'grey')
+    ic.s(R(14, 18, 7, 4), 'yellow', shade='flat')
+    ic.d(R(17, 18, 1, 4), 'red')
+    ic.s(E(15.5, 26, 1.7, 1.7), 'white', shade='round')
+    ic.s(E(19.8, 26, 1.7, 1.7), 'white', shade='round')
 
     ic = new('Veranda FTP', 'VerandaFTP', 'app:ftp')   # (v2) a folder, an arrow up and an arrow down
     ic.s(U(RR(1, 8, 21, 19, 2), RR(1, 5, 10, 5, 1.5)), 'amber')
@@ -676,6 +758,96 @@ def subjects():
         ic.d(R(x, 13, 1, 1), 'pale')
         ic.d(R(x, 24, 1, 1), 'pale')
     ic.s(P((13, 15.5), (19, 19), (13, 22.5)), 'red', outline=False, shade='flat')
+
+    # (V305) the plan's stage S1 (veranda-dist VERANDA_WEB_PLAN.md 3.3): a
+    # picture (.JPG .JPEG .PNG .GIF .BMP: two photo prints, the front one a
+    # sky, the sun and hills, its white border wider at the foot; not Colour
+    # Paint's page) and a web page (.HTM .HTML: a page, its heading, its text
+    # with a blue link, a globe at its foot)
+    ic = new('Picture', '*Picture', 'lib')
+    ic.s(R(3, 3, 21, 20), 'pale', shade='flat')
+    ic.s(R(8, 8, 21, 21), 'paper')
+    ic.s(R(10, 10, 17, 13), 'sky', outline=True, shade='flat')
+    ic.d(E(22, 14, 2.2, 2.2), 'yellow')
+    ic.d(I(R(10, 10, 17, 13), E(14, 25, 9, 6)), 'green')
+    ic.d(I(R(10, 10, 17, 13), E(25, 26, 7, 6)), 'lgreen')
+
+    ic = new('Web page', '*Web page', 'lib')
+    ic.s(P((4, 2), (17, 2), (24, 9), (24, 30), (4, 30)), 'paper')
+    ic.s(P((17, 2), (17, 9), (24, 9)), 'pale')
+    ic.d(R(7, 5, 8, 2), 'navy')
+    ic.d(R(7, 11, 13, 1), 'grey')
+    ic.d(R(7, 14, 5, 1), 'blue')
+    ic.d(R(7, 15, 5, 1), 'blue')
+    ic.d(R(13, 14, 4, 1), 'grey')
+    ic.d(R(7, 18, 8, 1), 'grey')
+    globe = E(21.5, 22.5, 7, 7)
+    ic.s(globe, 'sky', shade='round')
+    ic.d(I(globe, U(E(18.5, 19.5, 3, 2.4), E(25, 26, 2.4, 3), E(17.5, 26, 1.6, 1.2))), 'green')
+    ic.d(I(globe, D(E(21.5, 22.5, 3.4, 7), E(21.5, 22.5, 2.4, 6))), 'blue')
+    ic.d(I(globe, R(15, 22, 13, 1)), 'blue')
+
+    # (V492) the eight category folders of /VERANDA/APPS (V490): the
+    # folder, its emblem on its front (the shell's keys "*Office" ...;
+    # past the 24 of records 13 and 14: record 18, tools/mkicons3.py big2)
+    def cat(name, key):
+        ic = new(name + ' folder', key, 'lib')
+        ic.s(U(RR(2, 7, 28, 21, 2), RR(2, 4, 12, 6, 1.5)), 'amber')
+        ic.s(RR(2, 11.5, 28, 16.5, 1.5), 'yellow')
+        return ic
+
+    ic = cat('Office', '*Office')           # a page of text
+    ic.s(P((10, 12), (19, 12), (23, 16), (23, 28), (10, 28)), 'paper')
+    ic.s(P((19, 12), (19, 16), (23, 16)), 'pale')
+    ic.d(R(12, 15, 5, 1), 'navy')
+    for y, w in ((18, 9), (20, 8), (22, 9), (24, 6)):
+        ic.d(R(12, y, w, 1), 'grey')
+
+    ic = cat('Internet', '*Internet')       # a globe
+    g = E(16, 20, 7, 7)
+    ic.s(g, 'sky', shade='round')
+    ic.d(I(g, U(E(13, 17, 3, 2.4), E(19.5, 23.5, 2.4, 3), E(12, 23.5, 1.6, 1.2))), 'green')
+    ic.d(I(g, D(E(16, 20, 3.4, 7), E(16, 20, 2.4, 6))), 'blue')
+    ic.d(I(g, R(9, 20, 14, 1)), 'blue')
+
+    ic = cat('AI', '*Ai')                   # a sparkle, a small one beside it
+    ic.s(P((15, 12), (17, 18), (23, 20), (17, 22), (15, 28), (13, 22), (7, 20), (13, 18)), 'purple')
+    ic.s(P((23, 12), (24, 14.5), (26.5, 15.5), (24, 16.5), (23, 19), (22, 16.5), (19.5, 15.5), (22, 14.5)), 'lilac')
+
+    ic = cat('Graphics', '*Graphics')       # a painter's palette and a brush
+    pal = D(E(15, 20.5, 8, 6.5), E(19.5, 24, 1.8, 1.4))
+    ic.s(pal, 'paper')
+    ic.d(E(10.5, 19, 1.6, 1.4), 'red')
+    ic.d(E(14, 16.5, 1.6, 1.4), 'yellow')
+    ic.d(E(18.5, 17, 1.6, 1.4), 'blue')
+    ic.d(E(11.5, 23.5, 1.6, 1.4), 'green')
+    ic.s(L(19, 26, 27, 13, 2.2), 'wood', shade='flat')
+    ic.s(L(25.5, 15.5, 27.5, 12.5, 2.6), 'purple', shade='flat')
+
+    ic = cat('Music and Video', '*Media')   # a note and a film frame
+    ic.s(R(17, 15, 11, 11), 'dark', shade='flat')
+    for y in (16, 18, 20, 22, 24):
+        ic.d(R(18, y, 1, 1), 'pale')
+        ic.d(R(26, y, 1, 1), 'pale')
+    ic.d(R(20, 17, 5, 7), 'sky')
+    ic.s(U(E(9.5, 24.5, 3.2, 2.4), R(11.4, 12.5, 1.8, 12), P((11.4, 12.5), (17, 15), (17, 17.5), (13.2, 15.5))),
+         'navy', shade='flat')
+
+    ic = cat('Games', '*Games')             # a joystick
+    ic.s(RR(8, 22, 17, 6, 2), 'dark')
+    ic.s(R(15, 14, 3, 9), 'metal', shade='flat')
+    ic.s(E(16.5, 14.5, 4, 4), 'red', shade='round')
+    ic.d(E(21.5, 24.5, 1.6, 1.1), 'red')
+
+    ic = cat('Programming', '*Programming')     # a screen with a prompt
+    ic.s(RR(7, 13, 19, 14, 1.5), 'dark', shade='flat')
+    ic.d(pix(['#...', '.#..', '..#.', '.#..', '#...'], 10, 17), 'lgreen')
+    ic.d(R(15, 21, 5, 1), 'white')
+
+    ic = cat('Tools', '*Tools')             # a wrench
+    w = U(R(14.8, 15, 3.4, 13), E(16.5, 15, 5, 5))
+    w = D(w, R(15, 8, 3, 7.5))
+    ic.s(rot(w, 16.5, 20, -40), 'metal')
     return out
 
 
@@ -1015,6 +1187,120 @@ def small_subjects():
     page(ic, ())
     ic.s(R(5, 6, 7, 7), 'dark', outline=False, shade='flat')
     ic.s(P((7, 7.5), (10.5, 9.5), (7, 11.5)), 'red', outline=False, shade='flat')
+    # (V305) a picture and a web page (VERANDA_WEB_PLAN.md stage S1)
+    ic = new('Picture', '*Picture')
+    ic.s(R(4, 1, 11, 10), 'pale', shade='flat')
+    ic.s(R(1, 4, 12, 11), 'paper')
+    ic.s(R(2, 5, 10, 7), 'sky', outline=False, shade='flat')
+    ic.d(R(9, 6, 2, 2), 'yellow')
+    ic.d(I(R(2, 5, 10, 7), E(5, 12.5, 5, 3)), 'green')
+    ic = new('Web page', '*Web page')
+    page(ic, ((5, 5), (5, 7)), 5)
+    globe = E(10.5, 11, 4.5, 4.5)
+    ic.s(globe, 'sky', shade='flat')
+    ic.d(I(globe, U(E(9, 9.3, 2, 1.5), E(12.5, 12.5, 1.5, 2))), 'green')
+    ic.d(I(globe, R(6, 11, 10, 1)), 'blue')
+    # (V343) Veranda Web: its globe small (the eighth of the shell's small
+    # icons past the record, OVF_SMN)
+    ic = new('Veranda Web', 'VerandaWeb')
+    g = E(8, 8, 6.5, 6.5)
+    ic.s(g, 'sky', shade='round')
+    ic.d(I(g, U(E(5.5, 5.5, 2.5, 2), E(10.5, 11, 2.5, 2))), 'green')
+    ic.d(I(g, R(1, 8, 14, 1)), 'blue')
+    # (V324) Veranda Pictures: its print on a stack small, the blue badge
+    # with the next arrow (its list icon was the generic program's)
+    ic = new('Veranda Pictures', 'VPictures')
+    ic.s(R(4, 1, 11, 9), 'pale', shade='flat')
+    ic.s(R(1, 3, 12, 10), 'paper')
+    ic.s(R(2, 4, 10, 7), 'sky', outline=False, shade='flat')
+    ic.d(R(8, 5, 2, 2), 'yellow')
+    ic.d(I(R(2, 4, 10, 7), E(5, 11.5, 5, 3)), 'green')
+    ic.s(E(12, 12, 3.6, 3.6), 'blue', shade='round')
+    ic.d(P((10.8, 10.2), (13.8, 12), (10.8, 13.8)), 'white')
+    # (V421) Veranda Console: its window small (the blue band, the dark
+    # body, the green prompt and the cursor; the ninth past the record)
+    ic = new('Veranda Console', 'VerandaCons')
+    ic.s(RR(1, 1, 14, 14, 1), 'blue')
+    ic.s(R(3, 4, 10, 9), 'navy', shade='flat')
+    ic.d(pix(['#..', '.#.', '#..'], 4, 6), 'lgreen')
+    ic.d(R(8, 8, 3, 1), 'white')
+    # (V488) Veranda Shop: its bag small (the tenth past the record)
+    ic = new('Veranda Shop', 'VerandaShop')
+    ic.s(ARC(8, 6, 2, 3.2, 0, 180), 'dark', shade='flat')
+    ic.s(P((3, 6), (13, 6), (14, 15), (2, 15)), 'orange', shade='flat')
+    ic.d(pix(['.##.', '.##.', '####', '.##.'], 6, 8), 'white')
+    # (V447) Veranda Maps: its folded map and pin small (the eleventh
+    # past the record)
+    ic = new('Veranda Maps', 'VerandaMaps')
+    pa = P((1, 4), (5, 3), (5, 14), (1, 15))
+    pb = P((5, 3), (10, 4), (10, 15), (5, 14))
+    pc = P((10, 4), (14, 3), (14, 14), (10, 15))
+    ic.s(pa, 'lgreen', outline=False, shade='flat')
+    ic.s(pb, 'paper', outline=False, shade='flat')
+    ic.s(pc, 'lgreen', outline=False, shade='flat')
+    ic.d(I(U(pa, pb, pc), L(1, 12, 14, 9, 1.4)), 'blue')
+    ic.s(U(E(10, 5, 2.8, 2.8), P((7.6, 6.2), (12.4, 6.2), (10, 11))), 'red', shade='round')
+    # (V436) Veranda Radio: the table radio small (the antenna, the
+    # speaker, the dial; the twelfth past the record)
+    ic = new('Veranda Radio', 'VerandaRadio')
+    ic.s(P((2, 1), (3.5, 1), (8, 5.5), (6.5, 5.5)), 'metal', shade='flat')
+    ic.s(RR(1, 5, 14, 10, 1.5), 'amber')
+    ic.s(E(5.5, 10, 3, 3), 'dark', shade='flat')
+    ic.s(R(10, 7, 4, 3), 'yellow', shade='flat')
+    ic.d(R(11, 7, 1, 3), 'red')
+    ic.d(E(12, 12.5, 1.2, 1.2), 'white')
+    # (V558) Veranda PDF: its page with the red ribbon small (the
+    # thirteenth past the record)
+    ic = new('Veranda PDF', 'VerandaPDF')
+    ic.s(P((2, 1), (11, 1), (14, 4), (14, 15), (2, 15)), 'paper', shade='flat')
+    ic.d(P((11, 1), (11, 4), (14, 4)), 'metal')
+    ic.d(R(4, 7, 7, 1), 'dark')
+    ic.d(R(4, 9, 8, 1), 'dark')
+    ic.d(R(4, 11, 6, 1), 'dark')
+    ic.d(P((5, 1), (8, 1), (8, 6), (6.5, 4.5), (5, 6)), 'red')
+
+    # (V492) the eight category folders (V490), small: the folder and its
+    # emblem on its front, without outlines (past the record, after
+    # overlay 17's code)
+    def cat(name, key):
+        ic = new(name + ' folder', key)
+        folder(ic)
+        return ic
+
+    def m(ic, mask, mat):
+        ic.s(mask, mat, outline=False, shade='flat')
+
+    ic = cat('Office', '*Office')
+    m(ic, R(5, 6, 6, 7), 'paper')
+    for y in (7, 9, 11):
+        ic.d(R(6, y, 4, 1), 'grey')
+    ic = cat('Internet', '*Internet')
+    g = E(8, 10, 3.6, 3.6)
+    m(ic, g, 'sky')
+    ic.d(I(g, U(E(6.8, 8.6, 1.6, 1.3), E(9.6, 11.6, 1.3, 1.6))), 'green')
+    ic = cat('AI', '*Ai')
+    m(ic, P((8, 6), (9, 9), (12, 10), (9, 11), (8, 14), (7, 11), (4, 10), (7, 9)), 'purple')
+    ic = cat('Graphics', '*Graphics')
+    m(ic, E(8, 10, 4.5, 3.3), 'paper')
+    ic.d(R(5, 9, 1, 1), 'red')
+    ic.d(R(7, 8, 1, 1), 'blue')
+    ic.d(R(9, 8, 1, 1), 'green')
+    ic.d(R(10, 11, 1, 1), 'amber')
+    ic = cat('Music and Video', '*Media')
+    m(ic, U(R(5, 12, 3, 2), R(7, 7, 1, 6), R(8, 7, 2, 1)), 'navy')
+    m(ic, R(10, 8, 4, 6), 'dark')
+    ic.d(R(11, 9, 2, 4), 'sky')
+    ic = cat('Games', '*Games')
+    m(ic, R(4, 12, 8, 2), 'dark')
+    m(ic, R(7, 9, 2, 3), 'metal')
+    m(ic, E(8, 8, 2, 2), 'red')
+    ic = cat('Programming', '*Programming')
+    m(ic, R(3, 7, 10, 6), 'dark')
+    ic.d(pix(['#..', '.#.', '#..'], 4, 8), 'lgreen')
+    ic.d(R(8, 10, 3, 1), 'white')
+    ic = cat('Tools', '*Tools')
+    w = D(U(R(7.4, 8, 2, 7), E(8.4, 8, 2.8, 2.8)), R(7.6, 4, 1.6, 4.2))
+    m(ic, rot(w, 8.4, 10, -40), 'metal')
     return out
 
 
@@ -1262,17 +1548,18 @@ def key(what):
 
 
 PER = 12            # icons a library record: [count, 12-byte keys ...] at 0, icon i at 160 + 658 i
-# (V207) the icons past the records (24 large, SM_MAX small) go in the
-# shell's overlay 17 (prg.c, record 17: its code, data and BSS below
-# OVF_CODE), after its code: the small ones at OVF_SM ([count, 12-byte
-# keys ...], icon j at OVF_SM_AT + SM_LEN j, OVF_SMN at most), the large
-# ones at OVF_BIG (a record as above, OVF_BIGN at most)
-OVF_CODE = 0x1000
-OVF_SMN = 8
+# (V207) the icons past the records (SM_MAX small) go in the shell's
+# overlay 17 (prg.c, record 17: its code, data and BSS below OVF_CODE),
+# after its code: [count, 12-byte keys ...] at OVF_SM, icon j at
+# OVF_SM_AT + SM_LEN j, OVF_SMN at most. (V492) The large ones past the
+# 24 of records 13 and 14 are record 18's (lib's third out; they were at
+# $1500 of overlay 17, 4 at most), which left overlay 17 the room for 21
+# small ones (were 13) and its code up to $1100 (was $0C00)
+OVF_CODE = 0x1100     # (V492; V305: $0C00; shell/look3.c's OVF, NOVF)
+OVF_SMN = 21
 OVF_SM = OVF_CODE
 OVF_SM_AT = OVF_SM + 1 + OVF_SMN * 12
-OVF_BIG = 0x1600
-OVF_BIGN = (8192 - OVF_BIG - 160) // ICON_LEN
+assert OVF_SM_AT + OVF_SMN * SM_LEN <= 8192
 
 
 def record(icons):
@@ -1309,11 +1596,11 @@ def lib(src, outs):
     return sum(len(r) for r in recs), len(recs)
 
 
-def ovf(code, mapf, big, small, out, nbig=2 * PER):
-    """(V207) overlay 17's record (code) with the icons past the records
-    after it: the large ones of big past nbig, the small ones of small
-    past SM_MAX; its code, data and BSS (mapf: the linker's map) below
-    OVF_CODE"""
+def ovf(code, mapf, big, small, out, nbig=3 * PER):
+    """(V207) overlay 17's record (code) with the small icons of small
+    past SM_MAX after it (V492: the large ones of big all in records 13,
+    14 and 18: nbig); its code, data and BSS (mapf: the linker's map)
+    below OVF_CODE"""
     import re
     end = 0
     for ln in open(mapf):
@@ -1324,9 +1611,9 @@ def ovf(code, mapf, big, small, out, nbig=2 * PER):
     if max(end, len(c)) > OVF_CODE:
         raise SystemExit('mkicons3: overlay 17 ends at %d, past %d (its icons)' % (max(end, len(c)), OVF_CODE))
     bi, sm = read(big)[nbig:], read(small)[SM_MAX:]
-    if len(bi) > OVF_BIGN or len(sm) > OVF_SMN:
-        raise SystemExit('mkicons3: %d large and %d small icons past the records, %d and %d at most'
-                         % (len(bi), len(sm), OVF_BIGN, OVF_SMN))
+    if bi or len(sm) > OVF_SMN:
+        raise SystemExit('mkicons3: %d large icons past records 13, 14 and 18 (none fit), %d small past the record'
+                         ' (%d at most)' % (len(bi), len(sm), OVF_SMN))
     b = bytearray(c) + bytes(OVF_SM - len(c))
     b.append(len(sm))
     for n, kv, g in sm:
@@ -1334,8 +1621,6 @@ def ovf(code, mapf, big, small, out, nbig=2 * PER):
     b += bytes(OVF_SM_AT - len(b))
     for n, kv, g in sm:
         b += pack(g)[0]
-    b += bytes(OVF_BIG - len(b))
-    b += record(bi)
     open(out, 'wb').write(bytes(b))
     return len(bi), len(sm)
 
@@ -1404,7 +1689,7 @@ def main():
         print('mkicons3: %d icons in %d records' % (n, r))
     elif a[0] == 'ovf' and len(a) == 6:
         nb, ns = ovf(*a[1:])
-        print('mkicons3: overlay 17 with %d large and %d small icons after it' % (nb, ns))
+        print('mkicons3: overlay 17 with %d small icons after it' % ns)
     elif a[0] == 'sheet':
         sheet(a[1], a[2:] or all_sources())
     else:

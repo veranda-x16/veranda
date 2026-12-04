@@ -65,7 +65,8 @@ connection the modem holds).
 | `net_state()` | `NET_SYNC` (looking for the modem's rate), `NET_SETUP` (its profile), `NET_READY`, `NET_FAULT` (`net_error()` says why), `NET_OFF`. |
 | `net_poll()` | One step. Call it on every pass of `appMain`. |
 | `net_ahead_on()` | (V210) From now on, the next XON goes as soon as a packet's header comes in (one XON ahead), so the next packet follows on the line with no gap. Links `vrahead.c` (about 200 bytes); a program that never calls it is as before. See "Speed" below. |
-| `net_stop()` | `ATH0` sent, the UART off, the banks freed, `intFirstVector` and `asideVector` cleared. |
+| `net_resend_on()` | (V677) Call before `net_start`. From now on a packet that comes damaged (its CRC-8) or cut short (bytes lost on the line, or the modem held past 3 s in it) is asked for again with Zimodem's `ATL<id>` (up to 3 times) instead of failing its socket, and the packets carry their numbers (`ATS45=4`: `[ id num size crc ]`) so that one lost or repeated is seen (a repeat dropped, a gap `NET_EIO`). Links `vrresend.s` (about 340 bytes); Veranda Ask uses it. |
+| `net_stop()` | `ATH` sent (every connection hung up: V633), the UART off, the banks freed, `intFirstVector` and `asideVector` cleared. |
 | `net_xtal` | Set it before `net_start` for another crystal (Hz / 1600; `SER_X14`, 14.7456 MHz, the TexElec card's, is the default; `SER_X1` 1.8432 MHz). |
 
 **The modem's rate.** Zimodem keeps the rate it was last set to until it
@@ -75,11 +76,14 @@ is powered off (115200 when it starts). vrnet sends `AT` at 115200,
 new rate. With nothing on the line, after about 2.5 s: `NET_FAULT`,
 `NET_ENOMODEM`.
 
-**The profile** (Packet16's, one line at a time): `ATE0V1X1Q0&M&D`
-(no echo, verbose results with channel numbers, the global mask and
-delimiters cleared, which would delete payload bytes), `ATS40=254S45=0S0=0`
-(packets of at most 254 bytes, raw binary), `ATF3` (one packet for each
-XON), `ATH0` (connections left by an earlier program hung up).
+**The profile** (Packet16's, one line at a time): `ATH` (connections left
+by an earlier program hung up; V633: bare, as Zimodem's `ATH0` hangs up
+only the current one), `ATE0V1X1Q0&M&D` (no echo, verbose results with
+channel numbers, the global mask and delimiters cleared, which would
+delete payload bytes), `ATS40=254S45=0S0=0` (packets of at most 254
+bytes, raw binary), `ATF3` (one packet for each XON). The modem numbers
+its connections from 1 at power-on and never starts again: ids past 255
+are usual (V630).
 
 **Speed** (DECISIONS V210). With an XON after each packet, the line
 stands still between packets while the modem turns round and while the
@@ -157,6 +161,7 @@ rate): do not use it.
 |---|---|
 | `net_open(host, port)` | A socket number `0 .. NET_SOCKS - 1` (4) at once, in state `NET_OPENING`; `NET_DIAL` while the modem connects; `NET_OPEN`, or `NET_FAILED`. `host`: letters, digits, `.` and `-`, at most 61 characters (63 before V114, whose TLS modifier takes the room; an `AT` command cannot be slipped in); errors `NET_EBADARG`, `NET_ENOSOCK`, `NET_ESTATE`. |
 | `net_tls` | (V114) Set to 1 before `net_open`: that connection is TLS, made by the modem (`ATCS"host:port"`: Zimodem's `WiFiClientSecure`, which does **not** check the server's certificate); the program reads and writes plain bytes over it. 0 (the default): plain TCP. Not in Zimodem's README: check the card's firmware (`ATI`). The emulator's modem takes `ATCS` as a plain TCP connection and logs it `SECURE`. |
+| `net_opencmd(at, n)` | (V410; `vrnetcmd.c`, linked only by a program that calls it, or compiled into an overlay from the SDK's `src/vrnetcmd.c`: it reaches the sockets' bank by `BankCopy`) A connection inside the modem: the command `AT <at>:<n>"` (Zimodem skips the space) in place of `ATC"host:port"` (`at` starts with `+` and its opening quote, 62 characters at most, below `$A000`), answered `CONNECT <id>` as `ATC` is (`NET_OPEN`), or `ERROR` (`NET_FAILED`, `NET_ERR`). Veranda Web's `AT+VPIC"368,0,912,15,T4,FFF,R:57"` asks the optional Veranda Zimodem firmware for a picture: it then writes the URL's 57 bytes and reads the reply until `NET_ECLOSED`; Zimodem itself says `ERROR`. |
 | `net_sock(s)` | Its state: `NET_FREE`, `NET_OPENING`, `NET_DIAL`, `NET_OPEN`, `NET_CLOSING`, `NET_EOF` (the other side closed: read what is left), `NET_FAILED`. |
 | `net_sockerr(s)` | Why it failed: `NET_ERR` (the modem said ERROR: refused, no such host), `NET_ETIMEOUT`, `NET_EBADCRC`, `NET_EIO`. |
 | `net_write(s, buf, n)` | Queues up to `n` bytes (a 255-byte buffer a socket); returns how many it took (0: full, try after `net_poll`), or an error. Allowed while the socket is opening. |
@@ -183,7 +188,11 @@ program is put aside.
 | a command's `OK` | 3 s | the socket `NET_FAILED`, `NET_ETIMEOUT` |
 | a connection (`ATC`) | 15 s | the socket `NET_FAILED`, `NET_ETIMEOUT` |
 | an XON's packet | 0.5 s; (V213) 3 s once its header has come | XON again (the firmware drops an XON when its buffer is full), 4 tries; a packet cut short: NET_EIO |
-| after any timeout | 30 s | `AT` until the modem answers `OK` (it may still be busy with what timed out; a late `CONNECT` is hung up); else `NET_FAULT` |
+| after any timeout, or `ERROR` to `ATT` | 0.5 s, then 30 s | (V631) a CR, and what the modem says let go by for 0.5 s; then `AT` until the modem answers `OK` (it may still be busy with what timed out; a late `CONNECT` is hung up); else `NET_FAULT`; then the profile again from `ATE0`. Zimodem answers `ATT` `ERROR` at once when the connection has just gone and reads its bytes as command lines: an `ATZ` among them is undone. (V632) A packet cut short: its rest, if it comes, is swallowed, not read as the modem's lines |
+
+(V631) A send goes only within 0.5 s of a pull's answer (else a pull
+first): a connection the server closed while the program was not calling
+`net_poll` says `NO CARRIER` before anything is written to it.
 
 Your program keeps running through all of them.
 

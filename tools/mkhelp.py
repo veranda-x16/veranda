@@ -36,13 +36,21 @@ START = 'Veranda manual.txt'
 # _Sidebar.md's groups into the parts (a group not named here: an error)
 PARTS = [
     ('Getting started', ['Getting started']),
-    ('Programs', ['Programs', 'Desk accessories']),
+    ('Programs', ['Programs']),
     ('Network', ['Network']),
     ('Music, games and BASIC', ['Music, games, BASIC']),
     ('Reference', ['Reference']),
     # (a part of its own since Veranda Write's page grew: added last so
     # that parts 1-5 keep their names on cards that have them; V202)
     ('Writing and numbers', ['Writing and numbers']),
+    # (V459: the desk accessories a part of their own since Veranda
+    # Pictures' page: last, as part 6)
+    ('Desk accessories', ['Desk accessories']),
+    # (V448: Veranda Maps a part of its own, parts 2 and 3 being full: last)
+    ('Maps', ['Maps']),
+    # (V650: What's new and the lessons after the first, parts 1 and 4
+    # being full: last)
+    ('News and lessons', ['News and lessons']),
 ]
 
 errors = []

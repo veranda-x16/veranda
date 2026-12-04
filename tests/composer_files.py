@@ -9,6 +9,12 @@ by tools/vcs.py into a folder (the card's DOCUMENTS):
             6 channels they share (stealing)
   CRC.VCS   ENG1 with a note's byte changed (PATT's CRC), V2.VCS version
             2, UNK.VCS ENG1 with a chunk not known (META) before END_
+  LONG.VCS  (V330) 72 bars (Tracks: a card a bar): eight tracks with
+            regions and notes over bars 41-72, to the timeline's right
+            end (x 512-623); LONGE.VCS the same tracks with no notes
+  PSG.VCS   (V660) PSG tracks beside FM ones (psg_song)
+  IMP.MID   (V663) a MIDI file to import (imp_mid)
+  EDIT.VCS  (V664, V665) drum steps and regions to edit (edit_song)
 usage: composer_files.py <folder>
 MIT licence (see LICENSE)."""
 import os
@@ -39,6 +45,118 @@ def eng1():
             s.add(2, t, 360, p, 90)
     s.add(3, 0, 96, 72)
     s.tracks[3]['mute'] = 1
+    return s
+
+
+def psg_song():
+    """(V660) PSG.VCS: 120 BPM, 4/4, 2 bars, looping: FM kick and bass, a
+    PSG lead (Square lead) in eighths, PSG hats (Noise hat) in sixteenths at
+    the left, a PSG pad (Triangle pad, Tone's Attack -2) of three-note chords"""
+    s = vcs.Song()
+    s.title = 'PSG one'
+    s.bpm, s.beats, s.bars, s.loop = 120, 4, 2, 1
+    for b in range(8):
+        s.add(0, b * 96, 24, 36, 120)
+    for i, p in enumerate((33, 33, 36, 38)):
+        s.add(1, i * 192, 180, p, 100)
+    s.psg(2, 0)
+    s.tracks[2]['name'] = 'Chip'
+    for i, p in enumerate((72, 76, 79, 76, 74, 77, 81, 77, 72, 76, 79, 84, 83, 79, 76, 74)):
+        s.add(2, i * 48, 40, p, 64 + 4 * i)
+    s.psg(3, 6)
+    s.tracks[3].update(name='Hats', vol=9, pan=0)
+    for i in range(32):
+        s.add(3, i * 24, 6, 84, 100 if i % 4 == 0 else 70)
+    s.psg(4, 3)
+    s.tracks[4].update(name='Pad', attack=-2)
+    for t in (0, 384):
+        for p in (60, 64, 67):
+            s.add(4, t, 360, p, 90)
+    return s
+
+
+def vlq(v):
+    b = [v & 0x7F]
+    v >>= 7
+    while v:
+        b.insert(0, 0x80 | (v & 0x7F))
+        v >>= 7
+    return bytes(b)
+
+
+def smf(tracks, div, fmt=1):
+    """(V663) a Standard MIDI File: tracks [[(tick, bytes)]] (any order:
+    sorted here, stable)"""
+    out = b'MThd' + struct.pack('>IHHH', 6, fmt, len(tracks), div)
+    for evs in tracks:
+        evs = sorted(evs, key=lambda e: e[0])
+        body, last = b'', 0
+        for t, e in evs:
+            body += vlq(t - last) + e
+            last = t
+        body += vlq(0) + b'\xff\x2f\x00'
+        out += b'MTrk' + struct.pack('>I', len(body)) + body
+    return out
+
+
+def imp_mid():
+    """(V663) IMP.MID: type 1, 480 a quarter note, 100 BPM, 3/4: Piano
+    (channel 1: program 5 then 7, volume 100, pan 20; chords, a note 7
+    ticks late, a note past bar 128), Bass (channel 2, program 33, running
+    status, note-ons of velocity 0 as offs), Drums (channel 10: kick, snare,
+    hats, a hat 5 ticks after another, note 20 the kit lacks), More
+    (channels 3-9 and 11-12: a note each, more channels than tracks)"""
+    d = 480
+    bar = 3 * d
+    cond = [(0, b'\xff\x03\x06Import'), (0, b'\xff\x51\x03' + (600000).to_bytes(3, 'big')),
+            (0, b'\xff\x58\x04\x03\x02\x18\x08')]
+    pno = [(0, b'\xff\x03\x05Piano'), (0, b'\xc0\x05'), (0, b'\xb0\x07\x64'), (0, b'\xb0\x0a\x14'),
+           (bar, b'\xc0\x07')]
+    for i, (t, n) in enumerate([(0, 60), (0, 64), (0, 67), (d + 7, 62), (2 * d, 65), (bar, 60), (bar, 64),
+                                (bar + d, 72)]):
+        pno += [(t, bytes([0x90, n, 80 + i])), (t + d - 30, bytes([0x80, n, 0]))]
+    pno += [(129 * bar, b'\x90\x30\x50'), (129 * bar + d, b'\x80\x30\x00')]
+    bass = [(0, b'\xff\x03\x04Bass'), (0, b'\xc1\x21')]
+    ev = b''
+    for i in range(6):
+        bass += [(i * d, bytes([0x91, 36 + i, 100])), (i * d + d // 2, bytes([36 + i, 0]))]   # (running status)
+    drums = [(0, b'\xff\x03\x05Drums')]
+    for b in range(2):
+        for k in range(3):
+            t = b * bar + k * d
+            drums += [(t, bytes([0x99, 36 if k == 0 else 38 if k == 1 else 36, 110])), (t + 60, bytes([0x89, 36 if k != 1 else 38, 0]))]
+        for e in range(6):
+            t = b * bar + e * d // 2
+            drums += [(t, b'\x99\x2a\x46'), (t + 40, b'\x89\x2a\x00')]
+    drums += [(5, b'\x99\x2a\x46'), (45, b'\x89\x2a\x00'), (d, b'\x99\x14\x50'), (d + 50, b'\x89\x14\x00')]
+    more = [(0, b'\xff\x03\x04More')]
+    for i, c in enumerate([2, 3, 4, 5, 6, 7, 8, 10, 11]):
+        more += [(i * 120, bytes([0x90 | c, 70 + i, 90])), (i * 120 + 240, bytes([0x80 | c, 70 + i, 0]))]
+    return smf([cond, pno, bass, drums, more], d)
+
+
+def edit_song():
+    """(V664, V665) EDIT.VCS: 120 BPM, 4/4, 2 bars: drums in bar 1 (kick on
+    the beats, a repeat on the third; snare on 2 and 4; hats on the
+    eighths, a flam on the second), Bass's region over bar 1 (four notes),
+    Keys' over bar 2 (two notes), track 4 a PSG one"""
+    s = vcs.Song()
+    s.title = 'Edit'
+    s.bpm, s.beats, s.bars, s.loop = 120, 4, 2, 1
+    n = s.tracks[0]['notes']
+    for st in (0, 4, 8, 12):
+        n.append((st * 24, 24, 36, 120, 0, 1 if st == 8 else 0))
+    for st in (4, 12):
+        n.append((st * 24, 24, 38, 100, 0, 0))
+    for st in range(0, 16, 2):
+        n.append((st * 24, 24, 42, 80, 0, 4 if st == 2 else 0))
+    n.sort(key=lambda x: (x[0], x[2]))
+    for i, p in enumerate((36, 38, 40, 41)):
+        s.add(1, i * 96, 96, p, 100)
+    s.add(2, 384, 192, 60, 90)
+    s.add(2, 576, 192, 64, 90)
+    s.psg(3, 0)
+    s.regions = [(0, 0, 768, 0, 'Drums'), (1, 0, 384, 0, 'Bass'), (2, 384, 384, 0, 'Keys')]
     return s
 
 
@@ -173,12 +291,33 @@ def reg_song():
     return s
 
 
+def long_song(empty):
+    """(V330) LONG.VCS: 72 bars at 120 BPM, not looping; each track a
+    region a 8 bars from bar 41 to the end, a note a beat in them (the
+    drums a kick); LONGE.VCS (empty) the same tracks, no notes or regions"""
+    s = vcs.Song()
+    s.title = 'Long'
+    s.bpm, s.beats, s.bars, s.loop = 120, 4, 72, 0
+    s.regions = []
+    if empty:
+        return s
+    for t in range(8):
+        for r in range(4):
+            a = (40 + 8 * r) * 384
+            s.regions.append((t, a, 8 * 384, 0, 'L%d' % r))
+            for b in range(32):
+                s.add(t, a + b * 96, 48, 36 if t == 0 else 48 + (b * 5 + t) % 24, 100)
+    return s
+
+
 def main():
     d = sys.argv[1]
     b1 = vcs.write(eng1())
     for name, b in (('ENG1.VCS', b1), ('ENG2.VCS', vcs.write(eng2())), ('ENG3.VCS', vcs.write(eng3())),
                     ('ENG4.VCS', vcs.write(eng4())), ('ENG5.VCS', vcs.write(eng5())),
-                    ('REG.VCS', vcs.write(reg_song())), ('REC.VCS', vcs.write(rec_song()))):
+                    ('REG.VCS', vcs.write(reg_song())), ('REC.VCS', vcs.write(rec_song())),
+                    ('LONG.VCS', vcs.write(long_song(0))), ('LONGE.VCS', vcs.write(long_song(1))),
+                    ('PSG.VCS', vcs.write(psg_song())), ('IMP.MID', imp_mid()), ('EDIT.VCS', vcs.write(edit_song()))):
         open(os.path.join(d, name), 'wb').write(b)
     kit = dict((n, mksamples.wav(f())) for n, f in mksamples.KIT)
     for n in ('KICK.WAV', 'BASS.WAV'):

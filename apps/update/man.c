@@ -219,7 +219,7 @@ static const char *__fastcall__ bad2(const char *s)
 
 const char *__fastcall__ man_load_o(const char *dir, const char *name)
 {
-    unsigned char ended = 0, i, j;
+    unsigned char ended = 0, i, j, nopt = 0;
     char *p;
     unsigned int k;
     nents = nnotes = 0;
@@ -258,18 +258,27 @@ const char *__fastcall__ man_load_o(const char *dir, const char *name)
                 strncpy(notes[nnotes], ln + 5, 76);
                 notes[nnotes++][76] = 0;
             }
-        } else if (!memcmp(ln, "file ", 5)) {
+        } else if (!memcmp(ln, "file ", 5) || !memcmp(ln, "opt ", 4)) {
+            /* (V483) "opt": a file of a Veranda Shop program, brought up
+               to date only when the card has it (an Update from before
+               V483 skips the line, a word it does not know: end counts
+               the file lines alone) */
+            i = ln[0] == 'o';
             if (nents == ENT_MAX)
                 return bad("too many files");
             strcpy(why, "a file it may not write: ");
             k = strlen(ln);
             strncat(why, ln + (k > 40 ? k - 40 : 5), 44);
-            if (!file_line(ln + 5)) {
+            if (!file_line(ln + 5 - i)) {
                 FClose(ih);
                 return why;
             }
-            if (xmode && (memcmp(E.path, X_DIR, sizeof X_DIR - 1) || E.kind != K_APP))
+            if (xmode && (i || memcmp(E.path, X_DIR, sizeof X_DIR - 1) || E.kind != K_APP))
                 return bad("a file outside VERANDA/DICT");     /* (V198: the dictionaries' list) */
+            if (i) {
+                E.shared = 2;
+                ++nopt;
+            }
             ent_put(nents++);
         } else if (!memcmp(ln, "pack ", 5)) {
             p = strchr(ln + 5, ' ');
@@ -290,7 +299,7 @@ const char *__fastcall__ man_load_o(const char *dir, const char *name)
             }
         } else if (!memcmp(ln, "end ", 4)) {
             p = ln + 4;
-            if (dnum(&p) != nents)
+            if (dnum(&p) != nents - nopt)
                 return bad("its end line does not count its files");
             ended = 1;
         }
@@ -320,7 +329,7 @@ const char *__fastcall__ man_load_o(const char *dir, const char *name)
         }
         if (k) {
             ent_get(i);
-            E.shared = 1;
+            E.shared |= 1;
             ent_put(i);
         }
     }

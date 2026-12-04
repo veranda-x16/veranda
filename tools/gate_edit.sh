@@ -149,7 +149,7 @@ sdsession() {
 	[ -f "$S/dump.bin" ] || { tail -5 "$S/out/console.txt"; fail "SD card: the session did not finish"; }
 	mkdir -p "$S/out/Docs" "$S/out/VERANDA/.SYSTEM" "$S/out/A folder with a long name"
 	for f in BIG.TXT HUGE.TXT "Docs/Copy of big.txt" "Docs/CRLF Long Name File.txt" Docs/Lone.txt \
-		"Docs/OLD MAC.TXT" "VERANDA/.SYSTEM/Text  Scrap.cvt" "A folder with a long name/Notes from the dialog.txt" ZAZOLC.TXT Polski.txt; do
+		"Docs/OLD MAC.TXT" "VERANDA/.SYSTEM/Text  Scrap.cvt" "A folder with a long name/Notes from the dialog - the longest name an Open box lists.txt" ZAZOLC.TXT Polski.txt; do
 		$PY tools/vcard.py get "$S/sd.img" "$f" "$S/out/$f" >/dev/null || fail "SD card: no $f"
 	done
 	echo "== the same on an SD card image ($2)"

@@ -35,7 +35,7 @@ unsigned char cursor_on;
 static unsigned char cur_row;
 static unsigned int cur_x;
 unsigned int tk_ccol;                   /* the cursor's column (view_col) */
-char tk_line[81];                       /* (the bars' texts) */
+char tk_line[TK_LINE_LEN];              /* (the bars' texts) */
 #define line tk_line
 static unsigned char thumb_a;
 unsigned char thumb_n;                  /* the scroll bar as drawn (0: not yet) */

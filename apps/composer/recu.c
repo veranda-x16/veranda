@@ -20,6 +20,8 @@ void rec_qdraw(void)
     static const char *const qn[4] = { "off", "16", "8", "16T" };
     const char *n = qn[rec_q == 24 ? 1 : rec_q == 48 ? 2 : rec_q == 16 ? 3 : 0];
     theme_rect(36, 2, 2, 4, CHROME);
+    SetPattern(0);                      /* (V669) the label cleared first: the fast text ORs its letters in */
+    WRectangle(36 * 8, 18, 38 * 8 - 2, 44);
     ft_text(36 * 8 + 8 - ft_width("Q", FT_SMALL) / 2, 20, "Q", FT_SMALL);
     ft_text(36 * 8 + 8 - ft_width(n, FT_SMALL) / 2, 31, n, FT_SMALL);
 }

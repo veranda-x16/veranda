@@ -1,0 +1,77 @@
+# Veranda Radio's stations (the manual's Radio page says more).
+# Copy this file to /DOCUMENTS/STATIONS.TXT and edit it there (Notepad):
+# Veranda Radio reads that one when it is there, else this one
+# (/VERANDA/STATIONS.TXT).
+#
+# A line "[Name]" begins a station; the lines after it are its songs, one a
+# line (163 characters at most):
+#   an address ending .vgm .vgz (chip music) or .zip (a pack: every track
+#   in it, one at a time): played through the Wi-Fi card's optional
+#   Veranda Zimodem firmware;
+#   an address ending .zsm (the X16's own music): the firmware, else
+#   fetched whole;
+#   an address ending .mid or .midi: fetched whole, played by Melodius
+#   (works with the card's usual Zimodem too);
+#   a file on the card: /MUSIC/SONG.ZSM, /MUSIC/SONG.MID;
+#   "list <address>": the station's songs read from a text file on the
+#   web, in this same form;
+#   (.mod: Amiga modules, a later version).
+# Lines starting # are notes. Songs are fetched one at a time, when they
+# play; nothing is downloaded ahead.
+
+[Capcom CP System (vgmrips.net)]
+https://vgmrips.net/files/Arcade/Capcom/Forgotten_Worlds_%28CP_System%29.zip
+https://vgmrips.net/files/Arcade/Capcom/Strider_%28Arcade%29.zip
+https://vgmrips.net/files/Arcade/Capcom/Ghouls%27n_Ghosts_%28CP_System%29.zip
+https://vgmrips.net/files/Arcade/Capcom/UN_Squadron_%28CP_System%29.zip
+https://vgmrips.net/files/Arcade/Capcom/Final_Fight_%28CP_System%29.zip
+https://vgmrips.net/files/Arcade/Capcom/Captain_Commando_%28CP_System%29.zip
+
+[Sega System 16 (vgmrips.net)]
+https://vgmrips.net/files/Arcade/Golden_Axe_%28Sega_System_16B%29.zip
+https://vgmrips.net/files/Arcade/SegaSys/Altered_Beast_%28Sega_System_16B%29.zip
+https://vgmrips.net/files/Arcade/SegaSys/Fantasy_Zone_%28Sega_System_16A%29.zip
+https://vgmrips.net/files/Arcade/SegaSys/Alex_Kidd_-_The_Lost_Stars_%28Sega_System_16A%29.zip
+https://vgmrips.net/files/Arcade/SegaSys/Wonder_Boy_III_-_Monster_Lair_%28Sega_System_16B%29.zip
+https://vgmrips.net/files/Arcade/SegaSys/Shinobi.zip
+https://vgmrips.net/files/Arcade/SegaSys/Aurail_%28Sega_System_16B%29.zip
+
+[Sharp X68000 (vgmrips.net)]
+https://vgmrips.net/files/Computers/Sharp/Space_Harrier_%28Sharp_X68000%29.zip
+https://vgmrips.net/files/Computers/Sharp/Gradius_II_-_Gofer_no_Yabou_%28Sharp_X68000%29.zip
+https://vgmrips.net/files/Computers/Sharp/Akumajo_Dracula_%28Sharp_X68000%29.zip
+https://vgmrips.net/files/Computers/Sharp/Dragon_Spirit_%28Sharp_X68000%29.zip
+https://vgmrips.net/files/Computers/Sharp/Sol-Feace_%28Sharp_X68000%29.zip
+https://vgmrips.net/files/Computers/Sharp/Ys_III_-_Wanderers_from_Ys_%28Sharp_X68000%29.zip
+https://vgmrips.net/files/Computers/Sharp/Chase_H.Q._%28Sharp_X68000%29.zip
+
+[Tandy 1000 on the PSG (vgmrips.net)]
+https://vgmrips.net/files/Computers/IBM_PC/Zeliard_%28Tandy_1000%29.zip
+https://vgmrips.net/files/Computers/IBM_PC/Maniac_Mansion_%28Tandy_1000%29.zip
+https://vgmrips.net/files/Computers/IBM_PC/Thexder_%28IBM_PCjr%2C_Tandy_1000%29.zip
+https://vgmrips.net/files/Computers/IBM_PC/DuckTales_-_The_Quest_for_Gold_%28Tandy_1000%29.zip
+https://vgmrips.net/files/Computers/IBM_PC/Lemmings_Series_%28Tandy_1000%29.zip
+
+[Commander X16: ZSMKit's demo songs]
+https://raw.githubusercontent.com/mooinglemur/zsmkit/main/demo/SONG1.ZSM
+https://raw.githubusercontent.com/mooinglemur/zsmkit/main/demo/SONG2.ZSM
+https://raw.githubusercontent.com/mooinglemur/zsmkit/main/demo/SONG3.ZSM
+https://raw.githubusercontent.com/mooinglemur/zsmkit/main/demo/SONG4.ZSM
+https://raw.githubusercontent.com/mooinglemur/zsmkit/main/demo/SONG5.ZSM
+https://raw.githubusercontent.com/mooinglemur/zsmkit/main/demo/SONG6.ZSM
+https://raw.githubusercontent.com/mooinglemur/zsmkit/main/cdemo/CANYON.ZSM
+https://raw.githubusercontent.com/mooinglemur/zsmkit/main/llvmdemo/BACK_AGAIN.ZSM
+
+[Classical MIDI (The Mutopia Project)]
+https://www.mutopiaproject.org/ftp/BachJS/BWV772/bach-invention-01/bach-invention-01.mid
+https://www.mutopiaproject.org/ftp/BachJS/BWV773/bach-invention-02/bach-invention-02.mid
+https://www.mutopiaproject.org/ftp/BachJS/BWV775/bach-invention-04/bach-invention-04.mid
+https://www.mutopiaproject.org/ftp/BachJS/BWV779/bach-invention-08/bach-invention-08.mid
+https://www.mutopiaproject.org/ftp/BachJS/BWV784/bach-invention-13/bach-invention-13.mid
+https://www.mutopiaproject.org/ftp/SatieE/gymnopedie_1/gymnopedie_1.mid
+https://www.mutopiaproject.org/ftp/SatieE/gymnopedie_2/gymnopedie_2.mid
+https://www.mutopiaproject.org/ftp/SatieE/gymnopedie_3/gymnopedie_3.mid
+https://www.mutopiaproject.org/ftp/JoplinS/maple/maple.mid
+https://www.mutopiaproject.org/ftp/JoplinS/entertainer/entertainer.mid
+https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.mid
+https://www.mutopiaproject.org/ftp/MozartWA/KV331/KV331_3_RondoAllaTurca/KV331_3_RondoAllaTurca.mid

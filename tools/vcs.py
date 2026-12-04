@@ -46,7 +46,11 @@ Layout (little-endian):
   Tone's offsets. 1.2 (V226): SONG's loop end is the cycle's end and its
   end the song's; REGN. 1.3 (V229): DROW's bytes 4-5 a row's own length in
   steps (0: the pattern's) and its choke group (0-3); PATT notes' spare byte
-  a drum step's repeats less one (bits 0-1) and flam (bit 2).
+  a drum step's repeats less one (bits 0-1) and flam (bit 2). 1.4 (V660):
+  a PSG track, TRKS kind 3 (its vibrato byte the wave: 0 pulse, 1 saw, 2
+  triangle, 3 noise; Bright the pulse's width), INST backend 3: source its
+  preset (0-7), 6 bytes: wave, width (0-63), attack, decay (0-15, 15 the
+  fastest), sustain (0-15), release (0-15, 15 the shortest).
   A chunk not known is skipped; counts past the limits, a CRC that does
   not match or a major version other than 1 refuse the file.
 
@@ -90,6 +94,10 @@ def gm_names():
 DEF_NAMES = ['Drums', 'Bass', 'Keys', 'Lead', 'Pad', 'Strings', 'Arp', 'Bells']
 DEF_PROG = [0, 38, 4, 80, 89, 48, 81, 14]
 DEF_COL = [10, 13, 8, 9, 6, 7, 11, 15]
+# (V660) the PSG's presets (apps/composer/snd.c's): name, wave, width, attack, decay, sustain, release
+PSG_PRESETS = [('Square lead', 0, 63, 15, 8, 10, 10), ('Thin pulse', 0, 16, 15, 6, 8, 9), ('Saw bass', 1, 63, 15, 9, 9, 12),
+               ('Triangle pad', 2, 63, 6, 2, 12, 5), ('Chip arp', 0, 32, 15, 11, 4, 13), ('Soft bell', 2, 63, 15, 5, 0, 4),
+               ('Noise hat', 3, 63, 15, 13, 0, 14), ('Noise snare', 3, 63, 15, 10, 0, 11)]
 
 
 def test_patch(n):
@@ -127,6 +135,11 @@ class Song:
         for k in self.tracks:
             k.update(bright=0, attack=0, release=0, vib=0, octave=0, flat=0, custom=0, pname='')
 
+    def psg(self, t, preset):
+        """(V660) track t a PSG one, its sound preset (0-7)"""
+        p = PSG_PRESETS[preset]
+        self.tracks[t].update(kind=3, prog=preset, pname=p[0], psg=bytes(p[1:]), vib=p[1], custom=0)
+
     def length(self):
         return self.bars * self.beats * PPQ
 
@@ -157,6 +170,8 @@ def write(s):
     for t, k in enumerate(s.tracks):
         if k['kind'] == 2:                          # (V243) a sample track: its slot in TRKS
             nm, src, data = 'Sample', 0xFF, b''
+        elif k['kind'] == 3:                        # (V660) a PSG sound: its preset, its base
+            nm, src, data = k['pname'], k['prog'], k['psg']
         elif k['kind']:
             nm, src, data = 'GM drum kit', 0xFF, s.kit
         elif k['custom']:
@@ -197,7 +212,7 @@ def write(s):
     body = chunk('SONG', song) + chunk('TRKS', trks) + chunk('INST', inst) + chunk('PATT', patt) + \
         chunk('DROW', drow) + chunk('SECT', sect) + chunk('REGN', regn) + smpl + \
         chunk('END_', b'')
-    return b'VCS\x1a\x01\x03' + struct.pack('<HIHH', 16, 16 + len(body), 0, 0) + body
+    return b'VCS\x1a\x01\x04' + struct.pack('<HIHH', 16, 16 + len(body), 0, 0) + body
 
 
 def read(b):
@@ -261,7 +276,7 @@ def read(b):
             for i in range(n):
                 d = pay[1 + 32 * i:33 + 32 * i]
                 t = d[0]
-                if t >= NT or d[13] > 2 or d[15] > 15 or d[16] > 2:
+                if t >= NT or d[13] > 3 or d[15] > 15 or d[16] > 2:
                     raise VcsError(cid, 'damaged')
                 k = s.tracks[t]
                 k.update(name=d[1:13].split(b'\0')[0].decode('latin-1'), kind=d[13], vol=d[15], pan=d[16],
@@ -283,7 +298,8 @@ def read(b):
                 src = pay[q + 18]
                 dl = struct.unpack('<H', pay[q + 19:q + 21])[0]
                 data = pay[q + 21:q + 21 + dl]
-                if len(data) != dl or be > 2 or (be == 0 and dl != 26) or (be == 1 and dl != KIT_LEN) or (be == 2 and dl):
+                if len(data) != dl or be > 3 or (be == 0 and dl != 26) or (be == 1 and dl != KIT_LEN) or (be == 2 and dl) \
+                        or (be == 3 and dl != 6):
                     raise VcsError(cid, 'damaged')
                 q += 21 + dl
                 for t in range(NT):
@@ -292,6 +308,9 @@ def read(b):
                         s.tracks[t]['patch'] = bytes(data)
                         s.tracks[t]['pname'] = pay[q - 19 - dl:q - 3 - dl].split(b'\0')[0].decode('latin-1')
                         s.tracks[t]['custom'] = 2 if src == 0xFF else s.tracks[t]['custom']
+                    if ins[t] == iid and s.tracks[t]['kind'] == 3 and be == 3:
+                        s.tracks[t].update(prog=src & 127, psg=bytes(data), custom=0,
+                                           pname=pay[q - 19 - dl:q - 3 - dl].split(b'\0')[0].decode('latin-1'))
                 if be == 1:
                     s.kit = bytes(data)
             if q != ln:
@@ -369,7 +388,8 @@ def dump(s):
     names = gm_names()
     for t, k in enumerate(s.tracks):
         out.append('track %d %r: %s, volume %d, pan %s%s%s, %d notes' % (
-            t + 1, k['name'], 'drums' if k['kind'] else names[k['prog']], k['vol'], 'LCR'[k['pan']],
+            t + 1, k['name'], 'drums' if k['kind'] == 1 else 'sample' if k['kind'] == 2 else
+            'PSG ' + k['pname'] if k['kind'] == 3 else names[k['prog']], k['vol'], 'LCR'[k['pan']],
             ', muted' if k['mute'] else '', ', solo' if k['solo'] else '', len(k['notes'])))
         for n in k['notes']:
             out.append('    tick %5d  length %4d  pitch %3d  velocity %3d' % n[:4])

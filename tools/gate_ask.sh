@@ -74,6 +74,7 @@ EMU_NET=${EMU_NET:-$HOME/Projects/x16-emulator-modem/build/x16emu}
 PLAIN=plain; grep -q -a "plain TCP here: no TLS" "$EMU_NET" 2>/dev/null && PLAIN=
 export CC65_HOME=${CC65_HOME:-$HOME/.local/share/cc65}
 
+. tools/zimreal.inc.sh
 ok() { echo "ok    $*"; }
 fail() { echo "FAIL  $*"; exit 1; }
 
@@ -112,14 +113,15 @@ def sizes(d):
 e, o = sizes(sys.argv[1])
 te, to = sizes(sys.argv[2])
 cvt = len(open(sys.argv[1] + '/Ask.cvt', 'rb').read())
+TL = 0x8580                                     # (V678: the test build's C stack 640 bytes)
 print('ok    the sizes: Ask.cvt %d bytes; main RAM $0801-$%04X (%d bytes free below the C stack; the test build to '
-      '$%04X, %d free); overlays %s (the test build %s; of 8192 each); RAM banks: 6 (the conversation, its rows, '
+      '$%04X, %d free below its C stack of 640 bytes); overlays %s (the test build %s; of 8192 each); RAM banks: 6 (the conversation, its rows, '
       'the font), 2 (the credentials), vrnet 2, the overlays 11 (V123: code.c, file.c, conv.c, hist.c; V129: '
       'log.c; V149: the scroll bar and the menus, sbar.c, beside it; V199: rq.c, a request, overlay 11; 21 in all; '
       'the test build'"'"'s player overlay 12, 22)'
-      % (cvt, e, 0x8400 - e - 1, te, 0x8400 - te - 1, ', '.join('%d: %d' % kv for kv in sorted(o.items())),
+      % (cvt, e, 0x8400 - e - 1, te, TL - te - 1, ', '.join('%d: %d' % kv for kv in sorted(o.items())),
          ', '.join('%d: %d' % kv for kv in sorted(to.items()))))
-if e >= 0x8400 or te >= 0x8400 or max(list(o.values()) + list(to.values())) > 8191:
+if e >= 0x8400 or te >= TL or max(list(o.values()) + list(to.values())) > 8191:
     sys.exit('FAIL  out of room')
 EOF
 ca65 --cpu 65C02 -I "$SDK/include" -o "$A/desk.o" tests/term_desk.s || fail "tests/term_desk.s"
@@ -187,6 +189,9 @@ rm -f "$R"/*.RAW "$R/dump.bin"
 grep -q "^CL END$" "$R/log.txt" || { grep "^CL" "$R/log.txt" | tail -40; cat "$R/helper/helper.log"; fail "main: the test failed"; }
 [ "$GL" = 0 ] || fail "the Polish glyphs"
 $PY tests/check_ask.py main "$R" "$SPORT" "$PLAIN" || { cat "$R/helper/helper.log"; fail "main"; }
+STK=$(grep -a -o "^CL STACK [0-9]*" "$R/log.txt" | tail -1 | cut -d' ' -f3)
+[ -n "$STK" ] && [ "$STK" -le 576 ] || fail "main: the C stack's depth ${STK:-not logged} (the test build has 640 bytes: V678)"
+ok "($SWNAME) the C stack $STK bytes deep at most (the test build's 640)"
 grep -a -o "TASK \(ASIDE\|CARD\) AUTOSTART [0-9A-F]*\|TASK BACK AUTOSTART [0-9A-F]*" "$R/log.txt" | sed 's/^/ok    ('"$SWNAME"') /'
 SWMODE=
 
@@ -331,7 +336,13 @@ EOF2
 	cp "$R/VERANDA/.SYSTEM/ASK.CFG" "$R/ASK.CFG.before"
 	UART="modem:baud=57600,log=$R/modem.log"
 	[ "$s" = nomodem ] && UART="file:,$R/out.bin"      # (no modem on the port)
-	run "$R" "q $SPORT 9 $PLAIN m=$MODE" 300 "$UART"
+	WARP=-warp ZMUL=1
+	if [ "$s" = vbbig ]; then       # (V677) through tests/zimreal.py in real time, the line damaged now and then
+		MODEM=real ZIMREAL=${ZIMREAL_BIG---corrupt 0.003 --lose 0.002 --stallp 0.004 --stall 3500} \
+			zim_uart "$R" "modem:baud=57600,log=$R/modem.log"
+	fi
+	run "$R" "q $SPORT 9 $PLAIN m=$MODE" $((300 * ZMUL * (ZMUL > 1 ? 2 : 1))) "$UART"
+	zim_end
 	kill "$SRVPID" 2>/dev/null || true
 	wait "$SRVPID" 2>/dev/null || true
 	for f in RQ STREAM FIRST PREVIEW FAIL; do
@@ -365,6 +376,7 @@ cp "$A/test/Ask.cvt" "$H/VERANDA/APPS/Veranda Ask.cvt"
 cp "$R/standin.cvt" "$H/VERANDA/APPS/Veranda Write.cvt"
 printf '/VERANDA/APPS/Veranda Write\r\n' > "$H/VERANDA/.SYSTEM/START.REQ"
 : > "$H/VERANDA/.SYSTEM/LAYOUT.LOG"
+: > "$H/VERANDA/.SYSTEM/FOLDERS.LOG"
 # (V201: mem in Fast mode: the stand-in stays aside in RAM, nothing is put onto the card for Ask)
 [ "$K" = mem ] && $PY -c 'import sys; d=bytearray(open("tests/sound_prefs_v65.cvt","rb").read()); d[508+6] = (d[508+6] & ~0x30) | 16; open(sys.argv[1],"wb").write(d)' "$H/VERANDA/.SYSTEM/Veranda Prefs.cvt"
 SEED=

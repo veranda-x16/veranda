@@ -38,7 +38,24 @@
    it ran), keeps /DOCUMENTS as the shell's folder (SysPrefs DESK_SET, so
    the shell does not start it again before the next start of Veranda)
    and quits to the shell. Each move is also on the emulator's console
-   ("SETUP MOVED ..."), for the gate (tools/gate_layout.sh). */
+   ("SETUP MOVED ..."), for the gate (tools/gate_layout.sh).
+
+   (V493) The category folders (DECISIONS V490). The shell starts Setup
+   also when .SYSTEM has no FOLDERS.LOG (a card set up before V490, its
+   programs all in APPS; the first start after the update that brings
+   them): the V71 step above runs only without LAYOUT.LOG; then Setup
+   makes the eight folders in APPS (VR_CATS) and moves each program of
+   APPS it knows (cats below: the package's and the Shop's, by their file
+   names; geoWrite too) into its category's folder; one that
+   folder has already (the update put the new copy there) goes to
+   .SYSTEM/OLD instead, as V71 did. Veranda Update, Preferences (the
+   menu bar starts it from APPS: V120) and TopDesk (which Preferences
+   looks for there) stay in APPS; any
+   other file there (the user's own programs, documents, folders) stays
+   where it is. When a program moved, the last update's undo is given
+   up (.SYSTEM/OLD/LAST.UPD deleted: undoing it would take away the
+   programs it put in the folders, the old copies being in OLD); its
+   files stay in OLD. Then FOLDERS.LOG (what moved). */
 #include <veranda.h>
 #include <string.h>
 #include <vrpath.h>
@@ -348,7 +365,76 @@ static unsigned char geos_type(const char *name)
     return t;
 }
 
+/* (V493) the programs Setup knows: their file names and categories (the
+   VR_CATS names; tools/mkdist.sh puts them there, tools/shop.def too) */
+static const char cOff[] = "Office", cInt[] = "Internet", cAI[] = "AI", cGfx[] = "Graphics",
+    cMus[] = "Music and Video", cGam[] = "Games", cPrg[] = "Programming", cToo[] = "Tools";
+static const char *const cats[] = {
+    "Veranda Write.cvt", cOff, "Veranda Edit.cvt", cOff, "View.cvt", cOff, "Veranda PDF.cvt", cOff,
+    "Veranda Calc.cvt", cOff,
+    "Calculator.cvt", cOff, "Note Pad.cvt", cOff, "Calendar.cvt", cOff, "Dex.cvt", cOff,
+    "PhotoMgr.cvt", cOff, "TextMgr.cvt", cOff, "geoWrite.cvt", cOff,
+    "Veranda Web.cvt", cInt, "Veranda FTP.cvt", cInt, "Veranda Gopher.cvt", cInt,
+    "Veranda Gemini.cvt", cInt, "Wikipedia.cvt", cInt, "Veranda Chat.cvt", cInt, "Term.cvt", cInt,
+    "Veranda Maps.cvt", cInt,
+    "Veranda Claude.cvt", cAI, "Veranda Ask.cvt", cAI,
+    "Paint.cvt", cGfx, "Colour Paint.cvt", cGfx, "Veranda Pictures.cvt", cGfx, "FontEd.cvt", cGfx,
+    "Veranda Composer.cvt", cMus, "MOD Player.cvt", cMus, "MIDI Player.cvt", cMus, "SID Player.cvt", cMus,
+    "VIDKIT Player.cvt", cMus, "Veranda Radio.cvt", cMus,
+    "Lighthouse Pinball.cvt", cGam, "Harbour Walls.cvt", cGam, "Solitaire.cvt", cGam, "geoChess.cvt", cGam,
+    "VeraBASIC.cvt", cPrg, "VeraBASIC Run.cvt", cPrg, "Veranda Console.cvt", cPrg, "Bird Watch.cvt", cPrg,
+    "Disk Tools.cvt", cToo, "Archive.cvt", cToo, "About this X16.cvt", cToo, "Veranda Shop.cvt", cToo,
+    0
+};
+
 #define S_ "VERANDA"
+#define A_ S_ "/APPS"
+static void folders(void)
+{
+    static char d[48];
+    const char *c = VR_CATS;
+    const char *const *q;
+    unsigned int i, top;
+    unsigned char before = moved;
+    ChDir("/");
+    MkDir(A_);
+    for (; *c; c += strlen(c) + 1) {
+        strcpy(d, A_ "/");
+        strcat(d, c);
+        ChDir("/");
+        MkDir(d);
+    }
+    ptop = 0;
+    i = list(A_);
+    if (i == 0xFFFF)
+        return;
+    top = ptop;
+    while (i < top) {
+        char k = pool[i];
+        const char *n = pool + i + 1;
+        i += strlen(n) + 2;
+        if (k != 'F')
+            continue;
+        for (q = cats; *q && !same(n, *q); q += 2)
+            ;
+        if (!*q)
+            continue;                   /* (Veranda Update, the user's own: they stay) */
+        strcpy(d, A_ "/");
+        strcat(d, q[1]);
+        if (exists(d, n)) {             /* (the update put the new copy there) */
+            ChDir("/");
+            MkDir(S_ "/.SYSTEM/OLD");
+            move_file(A_, S_ "/.SYSTEM/OLD", n);
+        } else
+            move_file(A_, d, n);
+    }
+    if (moved != before) {              /* (the undo would take the programs away) */
+        ChDir(VR_DATADIR "/OLD");
+        if (FDelete("LAST.UPD") == 0)
+            say("The last update can no longer be undone (its programs moved).");
+    }
+}
+
 static void migrate(void)
 {
     unsigned int i, top;
@@ -426,20 +512,23 @@ int main(void)
 {
     static unsigned char dk[64];
     static char nb[3][4];
-    unsigned char h;
+    unsigned char h, v71;
     dispBufferOn = ST_WR_FORE | ST_WR_BACK;
     theme_load();
     theme_palette();
     vr_win(&win, "Veranda Setup");
     text("Your files go into their new folders.", 16, 22, 1);
-    text("Applications: /VERANDA/APPS.  Documents: /DOCUMENTS.  Settings: hidden.", 16, 40, 0);
+    text("Programs: /VERANDA/APPS, a folder for each kind.  Documents: /DOCUMENTS.", 16, 40, 0);
     LogText("SETUP RUNNING");
     if (ChDir(VR_SYSDIR)) {
         EnterDeskTop();
         return 0;
     }
     say("Veranda Setup: the card's new folders");
-    migrate();
+    v71 = !exists(S_ "/.SYSTEM", VR_SETUP_LOG);
+    if (v71)
+        migrate();
+    folders();                          /* (V493) */
     numtxt(nb[0], moved);
     numtxt(nb[1], kept);
     numtxt(nb[2], failed);
@@ -452,11 +541,16 @@ int main(void)
     strcat(line, " failed");
     say(line);
     vr_win_status(&win, line + 12, "Done");  /* (the counts) */
-    vr_cd(VR_DATA);
-    h = FOpen(VR_SETUP_LOG, 'w');
-    if (h >= 2 && h <= 9) {
-        FWrite(h, logbuf, loglen);
-        FClose(h);
+    for (h = 0; h < 2; ++h) {           /* (LAYOUT.LOG when the V71 step ran; FOLDERS.LOG, V493) */
+        unsigned char f;
+        if (!h && !v71)
+            continue;
+        vr_cd(VR_DATA);
+        f = FOpen(h ? VR_FOLDERS_LOG : VR_SETUP_LOG, 'w');
+        if (f >= 2 && f <= 9) {
+            FWrite(f, logbuf, loglen);
+            FClose(f);
+        }
     }
     /* the shell's folder: /DOCUMENTS (and no second start of Setup) */
     SysPrefs(DESK_GET, dk);

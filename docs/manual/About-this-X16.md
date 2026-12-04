@@ -7,7 +7,7 @@ window. Use it for a quick look, or to copy the facts into a bug report.
 
 ## Start it
 
-Double-click **About this X16** in `/VERANDA/APPS`.
+Double-click **About this X16** in `/VERANDA/APPS/Tools`.
 
 ## What it shows
 

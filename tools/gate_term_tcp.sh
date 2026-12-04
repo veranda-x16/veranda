@@ -141,7 +141,7 @@ need(not bad, 'the page: %d cells differ from the reference (the first %s)' % (l
 need((m[-5], m[-4]) == (vt.x, vt.y), 'the cursor at %d,%d, want %d,%d' % (m[-5], m[-4], vt.x, vt.y))
 print('ok    the ANSI page (colours, bold, reverse, CUP, 0xFF glyphs) as the reference terminal has it, cell for cell')
 ml = open(os.path.join(r, 'modem.log'), encoding='latin-1').read()
-order = ['ATI', 'ATE0V1X1Q0&M&D', 'ATS40=254S45=0S0=0', 'ATF3', 'ATH0', 'ATC"127.0.0.1:', 'ATZ']
+order = ['ATI', 'ATE0V1X1Q0&M&D', 'ATS40=254S45=0S0=0', 'ATF3', 'ATH', 'ATC"127.0.0.1:', 'ATZ']
 at = 0
 for w in order:
     i = ml.find(w, at)

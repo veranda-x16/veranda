@@ -455,6 +455,9 @@ static void aside(void)
 void net_restart(void)
 {
     net_stop();
+#ifdef ASK
+    net_resend_on();                    /* (V677: a damaged packet asked again, not the answer cut) */
+#endif
     net_on = net_start(0, 576) == NET_OK;
     net_aside = net_on ? asideVector : 0;
     asideVector = VR_FN(aside);

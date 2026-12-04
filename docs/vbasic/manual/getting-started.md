@@ -13,7 +13,7 @@ editor writes programs too: on the PC, or Veranda Edit on the X16.
 
 | Where | What |
 |---|---|
-| the X16 (or the emulator) | Veranda, and `VeraBASIC.cvt` and `VeraBASIC Run.cvt` in `/VERANDA/APPS`, the help in `/VERANDA/HELP` |
+| the X16 (or the emulator) | Veranda, and `VeraBASIC.cvt` and `VeraBASIC Run.cvt` in `/VERANDA/APPS/Programming`, the help in `/VERANDA/HELP` |
 | the PC (optional) | Python 3 and the Veranda SDK's tools: `vbasic.py`, with `vbtokens.py`, `vbtokens_gen.py`, `vbrom.py`, `vpack.py` and `vicon.py` beside it ([the tools](../TOOLS.md)) |
 
 ## A first program

@@ -43,6 +43,13 @@ app.hdr, one "key = value" a line (# comments):
   stay         yes: never put aside by the switcher, which asks to
                quit it instead (flags bit 2, APPF_STAY; API 6,
                DECISIONS V83)                                   default no
+  pure         yes (with overlays = banked): the overlays' bytes are
+               never written while it runs: no initialised
+               variables in them (no OVLnDATA), no code that
+               changes itself; only their BSS, which every start
+               clears. The kernel may then keep the desktop's
+               overlays in free RAM banks between its runs
+               (flags bit 4, APPF_PURE; DECISIONS V561)         default no
 The output defaults to "<name>.cvt" next to app.hdr. Inputs are only read.
 
 --icon3: a copy of a GEOS file (an application of another repository,
@@ -221,6 +228,10 @@ def pack(hdr, hdr_dir, main, load, overlays):
     flags = 1 if ovmode == 'banked' else 0
     if hdr.get('stay', 'no').lower() in ('yes', '1', 'true'):
         flags |= 4                              # APPF_STAY (V83)
+    if hdr.get('pure', 'no').lower() in ('yes', '1', 'true'):
+        if not flags & 1:
+            raise PackError('pure = yes needs overlays = banked')
+        flags |= 0x10                           # APPF_PURE (V561)
     tile = tile_bytes(os.path.join(hdr_dir, hdr['tile'])) if 'tile' in hdr else None
     if tile:
         flags |= TILE_FLAG

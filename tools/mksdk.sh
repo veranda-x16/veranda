@@ -4,6 +4,7 @@
 #   tools/mksdk.sh [dest]        default build/sdk; needs `make api` first
 #
 # dest/include  veranda.h veranda.inc macros.inc x16hw.inc vr.h scrap.h vrchoose.h fontpick.h theme.h vrpath.h vrwin.h wallcfg.h vrcs.h vralert.h
+#               vrsave.h (saving safely: vr_commit, vr_ask_save, vr_ask_replace, vr_cvt_name; V640)
 #               vrser.h vrnet.h vrpic.h
 #      cfg      app.cfg (assembly) app-c.cfg (C) app-c-ovl.cfg (C, banked overlays)
 #      lib      veranda.lib (C bindings, crt0, the interrupt trampoline, the clipboard,
@@ -20,7 +21,12 @@
 #               find, the clipboard, the files), compiled into a program;
 #               vrsync.c, vrserc.c, vrnet.c (the serial driver's C half, the modem's
 #               rate, the sockets: Term compiles vrsync.c into an overlay of its own);
-#               vrcs.s, the character set and UTF-8 (V140; -D VRCS_OVL=n: overlay n)
+#               vrcs.s, the character set and UTF-8 (V140; -D VRCS_OVL=n: overlay n);
+#               vrcsnear.c, the nearest character (V503: cs_ascii, cs_near);
+#               pic/: the shared picture decoders (V300; pixsink.h: PNG, JPEG, GIF,
+#               BMP, inflate, gzip and CRC-32, compiled into a program's overlays);
+#               net/: vrhttp.c (HTTP on vrnet, include/vrhttp.h) and vrcard.inc (a
+#               card's files replaced safely), Veranda Update's and Veranda Shop's (V481)
 #      tools    vpack.py mkicons3.py vicon.py vcard.py vram2png.py mkwall.py (and wallcv.c, its C helper) vrun
 #      bin      VERANDA.PRG VERANDA.SYS (when built)
 #      template c/ asm/
@@ -34,21 +40,25 @@ export CC65_HOME=${CC65_HOME:-$HOME/.local/share/cc65}
 
 rm -rf "$DEST"
 mkdir -p "$DEST"/{include,cfg,lib,src,tools,template,docs}
-cp build/gen/veranda.h build/gen/veranda.inc inc/macros.inc inc/x16hw.inc sdk/lib/vr.h sdk/lib/scrap.h sdk/lib/vrchoose.h sdk/lib/fontpick.h sdk/lib/theme.h sdk/lib/vrpath.h sdk/lib/vrwin.h sdk/lib/wallcfg.h sdk/lib/vrser.h sdk/lib/vrnet.h sdk/lib/vrpic.h sdk/lib/vrcanvas.h sdk/lib/vrcs.h sdk/lib/vralert.h "$DEST/include/"
+cp build/gen/veranda.h build/gen/veranda.inc inc/macros.inc inc/x16hw.inc sdk/lib/vr.h sdk/lib/scrap.h sdk/lib/vrchoose.h sdk/lib/fontpick.h sdk/lib/theme.h sdk/lib/vrpath.h sdk/lib/vrwin.h sdk/lib/wallcfg.h sdk/lib/vrser.h sdk/lib/vrnet.h sdk/lib/vrpic.h sdk/lib/vrcanvas.h sdk/lib/vrcs.h sdk/lib/vralert.h sdk/lib/vrhttp.h sdk/lib/vrprog.h sdk/lib/vrsave.h "$DEST/include/"
 cp sdk/cfg/app.cfg sdk/cfg/app-c.cfg sdk/cfg/app-c-ovl.cfg "$DEST/cfg/"
 O=$(mktemp -d)
 python3 -I -B tools/splitc.py build/gen/veranda_c.s "$O/src"     # one object a call
-for s in "$O"/src/*.s sdk/lib/crt0.s sdk/lib/irq.s sdk/lib/vrfile.s sdk/lib/vrdlg.s sdk/lib/vrboxw.s sdk/lib/vrtramp.s sdk/lib/fontpick.s sdk/lib/vrser.s sdk/lib/vrnetcrc.s sdk/lib/vrpic.s sdk/lib/vrcanvas.s sdk/lib/vrcs.s sdk/lib/vrkbd.s sdk/lib/vrkmap.s sdk/lib/vrroom.s; do
+for s in "$O"/src/*.s sdk/lib/crt0.s sdk/lib/irq.s sdk/lib/vrfile.s sdk/lib/vrdlg.s sdk/lib/vrboxw.s sdk/lib/vrtramp.s sdk/lib/fontpick.s sdk/lib/vrser.s sdk/lib/vrnetcrc.s sdk/lib/vrresend.s sdk/lib/vrpic.s sdk/lib/vrcanvas.s sdk/lib/vrcs.s sdk/lib/vrkbd.s sdk/lib/vrkmap.s sdk/lib/vrroom.s sdk/lib/vrbusy.s sdk/lib/vrprog.s sdk/lib/vrcommit.s; do
 	ca65 --cpu 65C02 -I "$DEST/include" -I "$CC65_HOME/asminc" "$s" -o "$O/$(basename "$s" .s).o"
 done
-for c in sdk/lib/scrapio.c sdk/lib/scraptbeg.c sdk/lib/scraptput.c sdk/lib/scraptget.c sdk/lib/scrapphoto.c sdk/lib/vrchoose.c sdk/lib/theme.c sdk/lib/themedraw.c sdk/lib/themecov.c sdk/lib/vrpath.c sdk/lib/vrwin.c sdk/lib/vrscroll.c sdk/lib/vralert.c sdk/lib/vrbar.c sdk/lib/vrtile.c sdk/lib/vrserc.c sdk/lib/vrsync.c sdk/lib/vrnet.c sdk/lib/vrahead.c; do     # the clipboard (scrap.h)
+for c in sdk/lib/scrapio.c sdk/lib/scraptbeg.c sdk/lib/scraptput.c sdk/lib/scraptget.c sdk/lib/scrapphoto.c sdk/lib/vrchoose.c sdk/lib/theme.c sdk/lib/themedraw.c sdk/lib/themecov.c sdk/lib/vrpath.c sdk/lib/vrhome.c sdk/lib/vrdesk.c sdk/lib/vrapp.c sdk/lib/vrwin.c sdk/lib/vrscroll.c sdk/lib/vralert.c sdk/lib/vrbar.c sdk/lib/vrtile.c sdk/lib/vrserc.c sdk/lib/vrsync.c sdk/lib/vrnet.c sdk/lib/vrahead.c sdk/lib/vrnetcmd.c sdk/lib/vrcsnear.c sdk/lib/vrcomtxt.c sdk/lib/vrask.c sdk/lib/vrcvtnm.c; do     # the clipboard (scrap.h)
 	cl65 -t none --cpu 65C02 -O -I "$DEST/include" --asm-include-dir "$DEST/include" -c -o "$O/$(basename "$c" .c).o" "$c"
 done
 ar65 a "$DEST/lib/veranda.lib" "$O"/*.o
 rm -rf "$O"
-cp sdk/lib/scrap*.c sdk/lib/vrchoose.c sdk/lib/vrwin.c sdk/lib/vrscroll.c sdk/lib/vralert.c sdk/lib/vrtile.c sdk/lib/vrserc.c sdk/lib/vrsync.c sdk/lib/vrnet.c sdk/lib/vrahead.c sdk/lib/vrnetp.h sdk/lib/vrcs.s "$DEST/src/"   # (to compile into an overlay of one's own)
+cp sdk/lib/scrap*.c sdk/lib/vrchoose.c sdk/lib/vrwin.c sdk/lib/vrscroll.c sdk/lib/vralert.c sdk/lib/vrtile.c sdk/lib/vrserc.c sdk/lib/vrsync.c sdk/lib/vrnet.c sdk/lib/vrahead.c sdk/lib/vrnetcmd.c sdk/lib/vrnetp.h sdk/lib/vrcs.s sdk/lib/vrcsnear.c sdk/lib/vrprog.s sdk/lib/vrcommit.s sdk/lib/vrcomtxt.c sdk/lib/vrask.c sdk/lib/vrcvtnm.c "$DEST/src/"   # (to compile into an overlay of one's own)
 mkdir -p "$DEST/src/textkit"
 cp sdk/lib/textkit/*.c sdk/lib/textkit/*.s sdk/lib/textkit/textkit.h "$DEST/src/textkit/"   # (Veranda Edit's text parts: V93)
+mkdir -p "$DEST/src/pic"
+cp sdk/lib/pic/*.c sdk/lib/pic/*.s sdk/lib/pic/*.h sdk/lib/pic/*.inc "$DEST/src/pic/"   # (the shared picture decoders: V300)
+mkdir -p "$DEST/src/net"
+cp sdk/lib/net/vrhttp.c sdk/lib/net/vrcard.inc "$DEST/src/net/"   # (V481: HTTP and the card's safe file calls, Veranda Update's and Veranda Shop's)
 cp tools/vrcs.py tools/vpack.py tools/mkicons3.py tools/vicon.py tools/vcard.py tools/vram2png.py tools/mkwall.py tools/wallkit.py tools/wall_dusk.py tools/wallcv.c tools/vrun "$DEST/tools/"
 if [ -f build/VERANDA.PRG ] && [ -f build/VERANDA.SYS ]; then
 	mkdir -p "$DEST/bin"

@@ -429,7 +429,8 @@ ColorHide:
 	sei
 	stz VERA_CTRL
 	lda VERA_DC_VIDEO
-	and #%11011111
+	ora screenSaver         ; (V350: the layers as the program has them; the
+	and #%11011111          ; saver sees layer 0 on and ends)
 	sta VERA_DC_VIDEO
 	ldx #6
 @l:	lda VERA_L1_CONFIG,x

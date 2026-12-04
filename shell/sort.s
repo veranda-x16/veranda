@@ -16,12 +16,22 @@
 ;                              type string: type_cmp in C), then the name,
 ;                              case ignored
 ; signed char cmp_low(a, b):   the strings a and b, case ignored: -1, 0, 1
+; unsigned char smFind(k):     (V572; look3.c's, overlay 12) the small
+;                              icons' library: the key k (12 bytes) among
+;                              the smN keys smKeys read into buf (12 bytes
+;                              each from buf + 1; the overflow's, from
+;                              key NSM on, a byte further: its count):
+;                              its number, $FF none
 .include "veranda.inc"
 
 .importzp ptr1, ptr2, tmp1
 .import popax, _sortKey, _type_cmp
 .exportzp _sx, _sy, _sortO
 .export _sort_ins, _sortN, _cmp_low
+.export _smFind
+.import _smN, _buf
+
+NSM     = 46                    ; (look3.c)
 
 E_SIZE  = 4
 E_DATE  = 8
@@ -213,4 +223,44 @@ cmpl:	ldy #0
 	rts
 @lt:	lda #$FF
 	tax
+	rts
+
+;---------------------------------------------------------------
+; smFind (V572)
+;---------------------------------------------------------------
+.segment "OVERLAY12"
+_smFind:
+	sta ptr1
+	stx ptr1+1
+	lda #<(_buf + 1)
+	sta ptr2
+	lda #>(_buf + 1)
+	sta ptr2+1
+	ldx #0
+@l:	cpx _smN
+	bcs @none
+	cpx #NSM
+	bne @c
+	inc ptr2
+	bne @c
+	inc ptr2+1
+@c:	ldy #11
+@m:	lda (ptr2),y
+	cmp (ptr1),y
+	bne @n
+	dey
+	bpl @m
+	txa
+	ldx #0
+	rts
+@n:	lda ptr2
+	clc
+	adc #12
+	sta ptr2
+	bcc @x
+	inc ptr2+1
+@x:	inx
+	bne @l
+@none:	lda #$FF
+	ldx #0
 	rts

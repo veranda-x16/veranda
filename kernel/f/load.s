@@ -6,13 +6,30 @@
 ; into RAM banks as overlays), resets GEOS's state (AppReset, bank S:
 ; the video mode from the info block) and jumps to the start address with
 ; the stack empty and MainLoop as its return address (StartAppl).
+;
+; (V561) The desktop kept: EnterDeskTop's load (kDesk) takes the overlays'
+; banks from the top down (bank W's BankAlloc), the last banks a program
+; is given. A desktop whose info block says its banked overlays are never
+; written (APPF_PURE: no initialised variables, no code that changes
+; itself; their BSS is cleared at every start) is kept when it has come
+; from the card (DkKeep): its overlays stay where they are (kDkLo their
+; first bank), with the directory entry, the info block and LdVars in the
+; bank of record 0, which nothing else uses; and record 0 is copied into
+; the highest free banks under them (kDkC), which stay free. A bank of
+; either given out (bank W's Tch) and that part is kept no more. The next
+; EnterDeskTop finds the file and reads its info block as before; when
+; both are the kept ones' (DkHit), the overlays' banks are taken again
+; and, with the copy, the load reads nothing more from the card; without
+; it, record 0 alone (and the copy is made again when banks are free).
+; Not in the DIRTY_BANKS test kernel, which fills the free banks.
 
 .include "kernel.inc"
 
 .export k_GetFile, k_LdApplic, k_LoadOverlay
 .import CvtName, CvtOpen, CvtClose, CvtSeek, CvtRead, CvtEntryName, k_FindFile, k_GetFHdrInfo
 .import k_LdFile, k_CloseRecordFile, RecTable, recTab, RecN, RecLenL, RecLenH, RecT
-.import gA, gT, FarGo, E_Short, E_Hooks
+.import gA, gT, FarGo, E_Short, E_Hooks, kDesk, kDkLo, kDkC, IsEmu, LogStr
+.global S_k_BankFree
 .import kXA, kXN, kXB, kVolume, k_StartAppl, k_BankCopy, k_ChDir, CallerBank, CloseAll, DocMap
 .global S_k_BankAlloc, S_BanksInit, S_AppReset, S_DaRun, S_AudioReset, S_k_EnterDeskTop, S_k_TaskCtl
 .export LdVars, LdVarsEnd       ; (the switcher keeps them per task: V83)
@@ -21,17 +38,28 @@ MAXREC = 127
 
 .segment "BSS"
 
+; (V561: the overlays' places are worked out from their lengths, OvWhere;
+; a table of them, 3 bytes a record, was 381 bytes of this bank)
 LdVars:
 opt:	.res 1
 ovN:	.res 1                  ; overlays: records 0 .. ovN - 1 (0 unused)
 ovFirst: .res 1
-ovL:	.res MAXREC             ; offset from ovFirst's $A000
-ovM:	.res MAXREC
-ovH:	.res MAXREC
+ovBk:	.res 1                  ; $80: each in a bank of its own (flags bit 0)
 ovLL:	.res MAXREC             ; length (ovLH $FF: empty)
 ovLH:	.res MAXREC
-heap:	.res 3
 LdVarsEnd:
+; (V561) the desktop kept
+dkV:	.res 1                  ; not 0: one is kept (while kDkLo is not 0)
+dkOv:	.res 1                  ; its overlays' first bank
+dkN:	.res 1                  ; and their count
+dkM:	.res 1                  ; this load: $80 its overlays were kept,
+				; $C0 record 0 too (nothing read), 0 neither
+
+DK_SCR  = dbFileNames           ; the kept directory entry and info block, to compare
+DK_META = 30 + 256              ; dirEntryBuf follows fileHeader
+DK_VARS = $A200                 ; in bank dkOv after them: LdVars from ovN on
+.assert dirEntryBuf = fileHeader + 256, error, "DkMeta copies both at once"
+.assert DK_META <= DK_VARS - $A000, error, "DK_META"
 
 .segment "CODE"
 
@@ -75,12 +103,12 @@ k_GetFile:
 	sta r0L
 	jmp k_LdApplic
 @da:	cmp #DESK_ACC           ; (bank S: kernel/s/desk.s)
-	bne @inc
+	bne Incomp
 	lda opt                 ; (V168: ST_DA_ROOM)
 	FARCALL DaRun
-	rts
-@inc:	ldx #INCOMPATIBLE
 @r:	rts
+Incomp:	ldx #INCOMPATIBLE
+	rts
 
 ; r9 directory entry, r0L options
 k_LdApplic:
@@ -91,7 +119,7 @@ k_LdApplic:
 	rts
 @1:	lda fileHeader + O_GHGEOS_TYPE
 	cmp #APPLICATION
-	bne @inc
+	bne Incomp
 	ldx #3
 @v:	lda fileHeader + 137,x
 	cmp Vrnd,x
@@ -121,6 +149,7 @@ k_LdApplic:
 	jsr CloseAll            ; the old program's streams, the listing (V68)
 	FARCALL BanksInit
 	stz ovN
+	stz dkM
 	lda fileHeader + O_GHSTR_TYPE
 	bne @vlir
 	jsr k_LdFile
@@ -129,8 +158,6 @@ k_LdApplic:
 @vlir:	jsr Vlir
 	bne @fail
 	bra Start
-@inc:	ldx #INCOMPATIBLE
-	rts
 @nv:	ldx #NOT_VERANDA
 	rts
 @new:	ldx #TOO_NEW
@@ -141,7 +168,8 @@ k_LdApplic:
 Vrnd:	.byte "VRND"
 
 ; the state, the video mode, the jump
-Start:	MoveW fileHeader + O_GHST_VEC, r7
+Start:	jsr DkKeep              ; (V561)
+	MoveW fileHeader + O_GHST_VEC, r7
 	lda fileHeader + 142
 	FARCALL AppReset
 	lda opt
@@ -151,7 +179,18 @@ Start:	MoveW fileHeader + O_GHST_VEC, r7
 	jmp k_StartAppl
 
 ; a VLIR application: record 0 to the load address, the rest to banks
-Vlir:	lda r9L
+Vlir:	jsr DkHit               ; (V561) the desktop kept, record 0 too:
+	bit dkM                 ; nothing to read, its overlays' BSS cleared
+	bvc @go                 ; as at every start
+	ldy #1
+@z:	cpy ovN
+	bcc @zc
+	ldx #0
+	rts
+@zc:	jsr Clr
+	iny
+	bra @z
+@go:	lda r9L
 	ldx r9H
 	jsr CvtEntryName
 	lda #'r'
@@ -177,9 +216,11 @@ Vlir:	lda r9L
 	beq @bad                ; record 0 must be there
 	; banks for the overlays (and record 0's padding); banked: one a
 	; record, and one for the last one's padding
+	stz ovBk
 	lda fileHeader + 143
 	lsr
-	bcc @pb
+	ror ovBk
+	bpl @pb
 	lda RecN
 	ina
 	bra @ba
@@ -195,7 +236,11 @@ Vlir:	lda r9L
 	lsr RecT+2
 	ror
 	ina
-@ba:	FARCALL k_BankAlloc
+@ba:	bit dkM                 ; (V561: the kept overlays' banks, taken
+	bpl @al                 ; again by DkHit)
+	lda dkOv
+	bra @got
+@al:	FARCALL k_BankAlloc
 	cpx #0
 	beq @got
 	jsr CvtClose
@@ -222,53 +267,32 @@ Vlir:	lda r9L
 	stz kXB
 	lda RecLenL
 	ldx RecLenH
-	jsr CvtRead
-	jsr Pad0                ; (V268: z clear, the file was short)
+	jsr Rd                  ; (V268: z clear, the file was short)
+	bne @bad
+	bit dkM                 ; (V561: the overlays kept: record 0 was all)
+	bmi @ov
+	jsr Pad0
 	bne @bad
 	; the overlays, one after the other (flags bit 0: each in a bank of
 	; its own, from its $A000: record y in bank ovFirst + y)
-	stz heap
-	stz heap+1
-	stz heap+2
-	ldy #1
+@ov:	ldy #1
 @o:	cpy ovN
 	beq @done
-	lda fileHeader + 143
-	lsr
-	bcc @pk
-	stz heap                ; heap = y * $2000
-	tya
-	asl
-	asl
-	asl
-	asl
-	asl
-	sta heap+1
-	tya
-	lsr
-	lsr
-	lsr
-	sta heap+2
-	lda RecLenH,y           ; (V268: 8192 bytes at most, a whole bank)
-	cmp #$FF
-	beq @pk
-	cmp #>8192
-	bcc @pk
-	bne @bad
-	lda RecLenL,y
-	bne @bad
-@pk:	lda RecLenH,y
+	lda RecLenH,y
 	sta ovLH,y
 	cmp #$FF
 	beq @on
+	bit ovBk
+	bpl @ln
+	cmp #>8192              ; (V268: 8192 bytes at most, a whole bank)
+	bcc @ln
+	bne @bad
 	lda RecLenL,y
+	bne @bad
+@ln:	lda RecLenL,y
 	sta ovLL,y
-	lda heap
-	sta ovL,y
-	lda heap+1
-	sta ovM,y
-	lda heap+2
-	sta ovH,y
+	bit dkM
+	bmi @on
 	phy
 	jsr OvWhere
 	ply
@@ -277,16 +301,16 @@ Vlir:	lda r9L
 	jsr Rd
 	bne @short              ; (V268: a short file is refused)
 	ply
-	lda heap
-	clc
-	adc ovLL,y
-	sta heap
-	lda heap+1
-	adc ovLH,y
-	sta heap+1
-	bcc @on
-	inc heap+2
 @on:	jsr Clr                 ; (V260: banked, its bank's rest zeroed)
+	tya                     ; (V620) the start screen's bar, SplTo checks splash
+	                        ; (SPL_REC + 5/8 y: y / 2 + y / 8)
+	lsr
+	sta kTmp
+	lsr
+	lsr
+	adc kTmp
+	adc #SPL_REC
+	FARCALL SplTo
 	iny
 	bra @o
 @done:	jsr CvtClose
@@ -301,16 +325,15 @@ Vlir:	lda r9L
 ; holds what was there before): a 0 at the first byte, then BankCopy,
 ; forward and in order, from it to the next byte carries it to the end.
 ; Only here: LoadOverlay and the switcher keep a bank as it is. y kept
-Clr:	lda fileHeader + 143
-	lsr
-	bcc @r
+Clr:	bit ovBk
+	bpl @r
 	tya
 	clc
 	adc ovFirst
 	sta r3L
 	sta r3H
-	lda RecLenL,y
-	ldx RecLenH,y
+	lda ovLL,y
+	ldx ovLH,y
 	inx                     ; (empty, $FF: from $A000)
 	bne @1
 	txa
@@ -391,26 +414,55 @@ Padded:	lda RecLenL,y
 	bne @1
 @r:	rts
 
-; overlay y's place: kXB, kXA
+; overlay y's place: kXB, kXA (y kept). Banked: its own bank's $A000; else
+; after the records before it, from ovFirst's $A000 on (V561: the sum of
+; their lengths, not kept in a table of 3 bytes a record)
 OvWhere:
-	lda ovM,y
-	and #$1F
-	ora #$A0
-	sta kXA+1
-	lda ovL,y
+	stz kXA
+	tya
+	bit ovBk
+	bmi @bk
+	sty kTmp
+	stz kXA+1
+	stz kXB
+	ldx #1
+@s:	cpx kTmp
+	bcs @e
+	lda ovLH,x
+	cmp #$FF
+	beq @n
+	lda kXA
+	clc
+	adc ovLL,x
 	sta kXA
-	lda ovM,y
+	lda kXA+1
+	adc ovLH,x
+	sta kXA+1
+	bcc @n
+	inc kXB
+@n:	inx
+	bra @s
+@e:	lda kXA+1               ; bits 8-12 the address, 13-23 the bank
 	lsr
 	lsr
 	lsr
 	lsr
 	lsr
-	sta kXB
-	lda ovH,y
+	sta kTmp
+	lda kXB
 	asl
 	asl
 	asl
-	ora kXB
+	ora kTmp
+	tax
+	lda kXA+1
+	and #$1F
+	bra @a
+@bk:	tax
+	lda #0
+@a:	ora #$A0
+	sta kXA+1
+	txa
 	clc
 	adc ovFirst
 	sta kXB
@@ -427,16 +479,15 @@ k_LoadOverlay:
 	cmp #$FF
 	beq @inv
 	jsr OvWhere
+	MoveW kXA, r0
 	lda r7L
 	ora r7H
 	bne @cp
-	MoveW kXA, r0
 	lda kXB
 	sta r1L
 	ldx #0
 	rts
-@cp:	MoveW kXA, r0
-	MoveW r7, r1
+@cp:	MoveW r7, r1
 	lda ovLL,y
 	sta r2L
 	lda ovLH,y
@@ -450,3 +501,161 @@ k_LoadOverlay:
 	rts
 @inv:	ldx #INV_RECORD
 	rts
+
+;---------------------------------------------------------------
+; (V561) the desktop kept in free RAM banks (the header's note)
+;---------------------------------------------------------------
+.ifdef DIRTY_BANKS
+DkKeep:	stz kDesk
+DkHit:	rts
+.else
+; Start: the desktop that has just come from the card is kept, if its
+; overlays are pure and banked; record 0 too, where banks are free for it
+DkKeep:	bit kDesk
+	bpl DkR
+	stz kDesk
+	bit dkM
+	bvs DkR                 ; (nothing was read)
+	bmi @copy               ; (its overlays were kept)
+	stz dkV
+	lda fileHeader + 143
+	and #APPF_PURE | 1
+	cmp #APPF_PURE | 1
+	bne DkR
+	lda ovN
+	beq DkR
+	ina
+	sta dkN
+	lda ovFirst
+	sta dkOv
+	sta kDkLo
+	ldx #>fileHeader
+	clc
+	jsr DkMeta
+	clc
+	jsr DkVars
+	dec dkV
+@copy:	stz kDkC
+	jsr DkLen               ; record 0's banks: where the highest free
+	lda r2H                 ; run of them is; none taken, none given up
+	lsr                     ; for it
+	lsr
+	lsr
+	lsr
+	lsr
+	ina
+	ldx #$C0
+	stx kDesk
+	FARCALL k_BankAlloc
+	stz kDesk
+	cpx #0
+	bne DkR
+	sta kDkC
+	clc
+	jsr DkRec0
+DkR:	rts
+
+; Vlir: dkM for this load. The desktop asked for is the kept one (its
+; directory entry and info block): its overlays' banks taken again; with
+; the copy, LdVars and record 0 as the card's load left them
+DkHit:	bit kDesk
+	bpl DkR
+	lda dkV
+	beq DkR
+	lda kDkLo
+	beq DkR
+	ldx #>DK_SCR
+	sec
+	jsr DkMeta
+	ldx #0
+@c:	lda fileHeader,x
+	cmp DK_SCR,x
+	bne DkR
+	lda fileHeader + DK_META - 256,x
+	cmp DK_SCR + DK_META - 256,x
+	bne DkR
+	inx
+	bne @c
+	lda kDkC                ; (BankAlloc gives the banks out: Tch)
+	pha
+	lda dkN
+	FARCALL k_BankAlloc     ; (kDesk: from the top down)
+	ply
+	cpx #0
+	bne DkR
+	cmp dkOv
+	beq @hit
+	FARCALL k_BankFree      ; (another place: all of it from the card)
+	rts
+@hit:	sta kDkLo
+	sty kDkC
+	lda #$80
+	sta dkM
+	jsr IsEmu               ; (x16emu's console, for the gates: "DESK KEPT")
+	bne @q
+	ldx #<MsgKept
+	ldy #>MsgKept
+	jsr LogStr
+@q:	lda kDkC
+	beq DkR                 ; (no copy: record 0 from the card)
+	sec
+	jsr DkVars
+	sec
+	jsr DkRec0
+	lda #$C0
+	sta dkM
+	rts
+
+MsgKept: .byte 10, "DESK KEPT", 10, 0
+
+; r2 = record 0's bytes (the info block's end less its load address)
+DkLen:	lda fileHeader + O_GHEND_ADDR
+	sec
+	sbc fileHeader + O_GHST_ADDR
+	sta r2L
+	lda fileHeader + O_GHEND_ADDR + 1
+	sbc fileHeader + O_GHST_ADDR + 1
+	sta r2H
+	rts
+
+; the three parts, c clear to keep them, c set to bring them back: the
+; directory entry and the info block (x: the page they are at, or go
+; to) and LdVars from ovN on, in the kept overlays' first bank (record
+; 0's, unused); record 0, in the copy's banks
+DkMeta:	stx r1H
+	stz r1L
+	LoadW r2, DK_META
+	lda #$A0
+	bra DkOvB
+DkVars:	LoadW r1, ovN
+	LoadW r2, LdVarsEnd - ovN
+	lda #>DK_VARS
+DkOvB:	ldy dkOv
+	bra DkCp
+DkRec0:	php
+	MoveW fileHeader + O_GHST_ADDR, r1
+	jsr DkLen
+	plp
+	lda #$A0
+	ldy kDkC
+; r1 the other side (in this bank or below $A000), r2 the count; the kept
+; side: page a of bank y, on into the next banks
+DkCp:	sta r0H
+	stz r0L
+	sty r3L
+	lda ram_bank
+	sta r3H
+	bcs @go
+	ldx #1                  ; to keep: the sides change places
+@x:	lda r0L,x
+	ldy r1L,x
+	sta r1L,x
+	sty r0L,x
+	dex
+	bpl @x
+	lda r3L
+	ldy r3H
+	sta r3H
+	sty r3L
+@go:	jmp k_BankCopy
+.endif

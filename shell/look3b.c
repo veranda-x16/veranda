@@ -71,12 +71,14 @@ static void lines(unsigned int x, unsigned char bold)
     shown(&E, str);
     n = 1;
     if (width(str) > LW) {
-        for (sp = str; (sp = strchr(sp, ' ')) != 0; ++sp) {
-            *sp = 0;
-            if (width(str) <= LW)
-                best = sp;
-            *sp = ' ';
-        }
+        if ((best = strchr(str, '/')) == 0)     /* (V512) a search's "<folder>/<name>": the
+                                                   folder, the name below it */
+            for (sp = str; (sp = strchr(sp, ' ')) != 0; ++sp) {
+                *sp = 0;
+                if (width(str) <= LW)
+                    best = sp;
+                *sp = ' ';
+            }
         if (best) {
             *best = 0;
             strcpy(tmp, best + 1);
@@ -149,7 +151,7 @@ void ic3_plain(unsigned char b)
 #define NST     36
 #define IC_LEN  658
 
-static unsigned char stB = 0, stN = 0, stNext = 0;     /* (DATA: an overlay's BSS is not cleared) */
+static unsigned char stB, stN, stNext;                 /* (BSS, 0 at every start: V260; no DATA in an overlay, V561) */
 static char stKey[NST][12];
 
 static unsigned char stFind(void)
@@ -252,7 +254,7 @@ void ic3_ahead(void);
 
 /* (V165) window w's entry i (dir.c's dir_read: the listing's entries,
    the folder the current one): dir_info, once (rDone) */
-static unsigned char rNi, rNt, rW = 0xFF, rDone[(MAXE + 7) / 8];
+static unsigned char rNi, rNt, rW1, rDone[(MAXE + 7) / 8];    /* (rW1: the window + 1, 0 none: BSS, V561) */
 
 static void info(unsigned char w, unsigned char i)
 {
@@ -278,7 +280,7 @@ void dir_infos(unsigned char w, unsigned char lazy)
 {
     struct win *p = &wins[w];
     unsigned char i, f, per, n = p->n;
-    rW = 0xFF;
+    rW1 = 0;
     rNi = rNt = 0;
     memset(rDone, 0, sizeof rDone);
     ic3_stfree();
@@ -292,7 +294,7 @@ void dir_infos(unsigned char w, unsigned char lazy)
         f -= f % vCols;
         for (i = f; i < n && i < f + per; ++i)
             info(w, p->order[i]);
-        rW = w;
+        rW1 = w + 1;
     } else
         for (i = 0; i < n; ++i)
             info(w, i);
@@ -304,9 +306,9 @@ void dir_rest(unsigned char w)
     struct win *p = &wins[w];
     unsigned char i;
     ic3_clock(1);
-    if (rW != w)
+    if (rW1 != w + 1)
         goto done;
-    rW = 0xFF;
+    rW1 = 0;
     play_busy = 1;
     if (ChDir(p->path) == 0)
         for (i = 0; i < p->n; ++i)
@@ -355,16 +357,18 @@ unsigned char ic3_page(unsigned char w)
 {
     struct win *p = &wins[w];
     unsigned char i, side;
-    if (clipOn || colClip || !ic3On || !(dispBufferOn & ST_WR_FORE))
+    if (clipOn || colClip || !ic3On || !(allBack || (dispBufferOn & ST_WR_FORE)))
         return 0;                       /* (not drawn whole on the screen) */
     XCALL(bLook3, ic3_mark, FB)(w);
     if (p->view != V_ICON)
         return 0;
     cells(w, 0, (void *)ic3_want);
+    ic3Next = w + 1;
+    if (allBack & 2)                    /* (V570: the whole screen drawn: win_colours */
+        return 0;                       /* writes every card's colours after it) */
     side = p->w >= 40 ? 12 : 0;
     i = (p->y + 40) >> 3;
     look_rect(p->x + side, p->w - side - 2, i, ((p->y + p->h - 17) >> 3) - i + 1, 0);
-    ic3Next = w + 1;
     return 1;
 }
 
@@ -504,7 +508,11 @@ void ic3_tset(unsigned int t, unsigned int n, unsigned char v)
     unsigned char *q;
     for (; n; --n, ++t) {
         q = tb + (t >> 3);
-        if (v)
+        if (!(t & 7) && n >= 8) {       /* (V572: eight tiles a step; ic3_tinit's */
+            *q = v ? 0xFF : 0;          /* 500 tiles, a bit each, took 36 ms) */
+            t += 7;
+            n -= 7;
+        } else if (v)
             *q |= bit[t & 7];
         else
             *q &= ~bit[t & 7];

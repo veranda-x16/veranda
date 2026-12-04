@@ -21,6 +21,57 @@
 #pragma data-name ("OVL7DATA")
 #pragma bss-name ("OVL7BSS")
 
+/* (V524: from cpaint.c, main RAM had no room in the test build) the
+   info block of a document (SaveFile reads it from rowbuf) */
+#define hdr rowbuf
+static const char dclass[] = "PaintColour V1.0";
+static const char pclass[] = "ColourPaint V1.0";
+static const char ddesc[] = "A colour picture from Colour Paint.";
+
+/* the info block: kind 0 Colour Paint's picture (docname), 1 a black
+   and white picture for Paint (expname: V172) */
+static const char oclass[] = "Paint Image V1.0";
+static const char opclass[] = "Paint       V1.0";
+static const char odesc[] = "A picture for Paint, from Colour Paint.";
+
+void make_hdr(unsigned char kind)
+{
+    unsigned char i;
+    const char *nm = kind ? expname : docname;
+    memset(hdr, 0, 256);
+    hdr[0] = (unsigned int)nm & 255;
+    hdr[1] = (unsigned int)nm >> 8;
+    hdr[2] = 3;
+    hdr[3] = 21;
+    hdr[4] = 0xBF;
+    for (i = 0; i < 21; ++i) {          /* the icon: a page with a blot */
+        unsigned char *p = hdr + 5 + i * 3;
+        if (i == 0 || i == 20) {
+            p[0] = 0x7F; p[1] = 0xFF; p[2] = 0xFE;
+        } else {
+            p[0] = 0x40; p[1] = 0; p[2] = 0x02;
+        }
+        if (i >= 6 && i <= 14) {
+            p[0] |= 0x01; p[1] |= 0xFF; p[2] |= 0x80;
+        }
+    }
+    hdr[68] = 0x83;
+    hdr[69] = APPL_DATA;
+    hdr[70] = 1;                        /* VLIR */
+    memcpy(hdr + O_GH_AUTHOR, "Veranda", 8);
+    if (kind) {
+        memcpy(hdr + O_GHFNAME, oclass, sizeof oclass);
+        memcpy(hdr + O_GHP_FNAME, opclass, sizeof opclass);
+        memcpy(hdr + O_GHINFO_TXT, odesc, sizeof odesc);
+        return;
+    }
+    memcpy(hdr + O_GHFNAME, dclass, sizeof dclass);
+    memcpy(hdr + O_GHP_FNAME, pclass, sizeof pclass);
+    memcpy(hdr + O_GHINFO_TXT, ddesc, sizeof ddesc);
+}
+
+#undef hdr
+
 static unsigned char lvl[256];          /* each entry's ink dots of 4 */
 
 static void levels(void)
@@ -122,7 +173,7 @@ out:
 /* a BMP file named expname: 0, or an error */
 unsigned char x7_bmp(void)
 {
-    unsigned char h, i, k;
+    unsigned char h, i, k, e;
     unsigned int v;
     static const unsigned char head[54] = {
         'B', 'M', 0x36, 0x30, 0x01, 0, 0, 0, 0, 0, 0x36, 4, 0, 0,     /* 77,878 bytes; the pixels at 1078 */
@@ -134,7 +185,7 @@ unsigned char x7_bmp(void)
     if (!h)
         return vr_ferr;
     memcpy(mbuf, head, 54);
-    FWrite(h, mbuf, 54);
+    e = FWrite(h, mbuf, 54);            /* (V646: every write's error, and the close's) */
     for (i = 0; i < 16; ++i) {          /* the palette: B, G, R, 0 */
         for (k = 0; k < 16; ++k) {
             v = pal[i * 16 + k];
@@ -143,17 +194,18 @@ unsigned char x7_bmp(void)
             mbuf[k * 4 + 2] = (v >> 8 & 15) * 17;
             mbuf[k * 4 + 3] = 0;
         }
-        FWrite(h, mbuf, 64);
+        e |= FWrite(h, mbuf, 64);
     }
     pa_x = 0;
     pa_n = PW;
-    for (i = PH; i--; ) {               /* the rows bottom up */
+    for (i = PH; i-- && !e; ) {         /* the rows bottom up */
         pa_y = i;
         row_get();
-        FWrite(h, rowbuf, PW);
+        e = FWrite(h, rowbuf, PW);
     }
-    FClose(h);
-    return 0;
+    if (FClose(h) && !e)
+        e = DOS_ERROR;
+    return e;
 }
 
 /* a print (a PDF named expname, A4 at 150 dpi): the picture dithered to

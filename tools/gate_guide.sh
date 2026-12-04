@@ -35,7 +35,7 @@ done
 ok "the SDK installs README.md, GUIDE.md and API.md"
 
 # the names in `backticks` that look like calls or variables must exist
-$PY - "$SDK/docs/GUIDE.md" "$SDK/include/veranda.h" "$SDK/include/vr.h" "$SDK/include/scrap.h" "$SDK/include/vrchoose.h" "$SDK/include/fontpick.h" "$SDK/include/vrpic.h" "$SDK/include/vralert.h" "$SDK/include/vrwin.h" <<'EOF' || fail "the guide names something the API does not have"
+$PY - "$SDK/docs/GUIDE.md" "$SDK/include/veranda.h" "$SDK/include/vr.h" "$SDK/include/scrap.h" "$SDK/include/vrchoose.h" "$SDK/include/fontpick.h" "$SDK/include/vrpic.h" "$SDK/include/vralert.h" "$SDK/include/vrwin.h" "$SDK/include/vrpath.h" "$SDK"/src/pic/*.h "$SDK"/src/pic/*.c "$SDK"/src/pic/*.s <<'EOF' || fail "the guide names something the API does not have"
 import re, sys
 guide = open(sys.argv[1]).read()
 known = ''.join(open(f).read() for f in sys.argv[2:])

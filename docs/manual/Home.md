@@ -11,13 +11,19 @@ Veranda.
 
 ![The Veranda desktop](img/desktop-icons.png)
 
+New in Veranda 1.0.6: Veranda Shop, Veranda Web, Console, Pictures and
+PDF, Shut down, a screen saver, folders for the programs, the same keys
+in every program and more. See [What's new](Whats-new.md).
+
 ## Start here
 
 1. [Installing Veranda](Installing.md): the package on the SD card, the
-   first start.
+   first start. [Veranda Shop](Shop.md) adds the optional programs.
 2. [The desktop](The-desktop.md): windows, menus, the dock, Alt+Tab.
 3. [Your first letter](Your-first-letter.md): write, save and open a
    letter with Veranda Write.
+   [Your first song](Your-first-song.md) makes a loop with Veranda
+   Composer.
 4. [Files and folders](Files-and-folders.md): long names, copy, move,
    the trash, find.
 5. [Date, time and time zone](Date-and-time.md): set the clock.
@@ -32,14 +38,19 @@ Veranda.
 
 | Kind | Programs |
 |---|---|
-| Writing | [Veranda Write](Veranda-Write.md) (the word processor), [Veranda Edit](Veranda-Edit.md) (plain text) |
+| Writing | [Veranda Write](Veranda-Write.md) (the word processor), [Veranda Edit](Veranda-Edit.md) (plain text), [Veranda PDF](PDF.md) (reading PDF files) |
 | Numbers | [Veranda Calc](Veranda-Calc.md) (a spreadsheet), [Calculator](Calculator.md) |
-| Pictures | [Paint](Paint.md), [Colour Paint](Colour-Paint.md), [View](View.md) |
+| Pictures | [Veranda Pictures](Pictures.md), [Paint](Paint.md), [Colour Paint](Colour-Paint.md), [View](View.md) |
 | Organising | [Calendar](Calendar.md), [Dex](Dex.md) (addresses), [Note Pad](Note-Pad.md), [Photo and Text Manager](Photo-and-Text-Manager.md) |
-| System | [Preferences](Preferences.md), [Disk Tools](Disk-Tools.md), [About this X16](About-this-X16.md), [Veranda Update](Veranda-Update.md), [Archive](Archive.md) (C64 GEOS disk images), [FontEd](FontEd.md) |
-| Music and video | [MOD Player](MOD-Player.md), [MIDI Player](MIDI-Player.md) (MIDI and ZSM), [Veranda Composer](Veranda-Composer.md) (loops on the YM2151), [SID Player](SID-Player.md), [VIDKIT Player](VIDKIT-Player.md) (SPV video, WAV and ZCM audio) |
+| System | [Preferences](Preferences.md), [Disk Tools](Disk-Tools.md), [About this X16](About-this-X16.md), [Veranda Update](Veranda-Update.md), [Veranda Shop](Shop.md) (the optional programs), [Archive](Archive.md) (C64 GEOS disk images), [FontEd](FontEd.md) |
+| Music and video | [MOD Player](MOD-Player.md), [MIDI Player](MIDI-Player.md) (MIDI and ZSM), [Veranda Radio](Radio.md) (chip music, ZSM and MIDI from the web), [Veranda Composer](Veranda-Composer.md) (loops on the YM2151), [SID Player](SID-Player.md), [VIDKIT Player](VIDKIT-Player.md) (SPV video, WAV and ZCM audio) |
 | Games | [Solitaire](Solitaire.md), [Lighthouse Pinball](Lighthouse-Pinball.md), [Harbour Walls](Harbour-Walls.md), [geoChess](geoChess.md) |
-| Programming | [VeraBASIC](VeraBASIC.md) |
+| Programming | [VeraBASIC](VeraBASIC.md), [Veranda Console](Console.md) (BASIC at once, DOS commands) |
+
+The programs of the last three rows (and Veranda Chat, Claude, Ask,
+Gemini and Gopher) are **optional**: a release's main package leaves
+them out, and [Veranda Shop](Shop.md) installs, updates and removes
+them, one by one. Veranda Console stays in the main package.
 
 Small programs that open over other programs are called **desk
 accessories**: see [Desk accessories](Desk-accessories.md).
@@ -51,15 +62,19 @@ Veranda can go online through TexElec's Serial & ESP32 Network Card
 
 - [Network setup](Network-setup.md): the card, Wi-Fi, TLS, security.
 - [Term](Term.md): a terminal for BBSes and Telnet.
+- [Veranda Web](Web.md): web pages, search, forms and pictures.
+- [Veranda Maps](Maps.md): OpenStreetMap's maps, search for places, places kept.
 - [Veranda FTP](Veranda-FTP.md), [Veranda Gopher](Veranda-Gopher.md),
   [Veranda Chat](Veranda-Chat.md) (IRC), [Veranda Gemini](Veranda-Gemini.md)
   (Gemini, web pages, Wikipedia).
 - [Veranda Claude](Veranda-Claude.md) and [Veranda Ask](Veranda-Ask.md):
   chat with AI models.
 - [Veranda Update](Veranda-Update.md): bring the card up to date.
+- [Veranda Shop](Shop.md): install the optional programs.
 
 ## Reference
 
+- [What's new](Whats-new.md): what changed in each version.
 - [Keyboard shortcuts](Keyboard-shortcuts.md): every key in one page.
 - [Troubleshooting and FAQ](Troubleshooting.md): when something does
   not work.
@@ -68,7 +83,7 @@ Veranda can go online through TexElec's Serial & ESP32 Network Card
 
 ## About this manual
 
-This manual describes **Veranda 1.0** (November 2026), with the
+This manual describes **Veranda 1.0.6**, with the
 **Sunroom** look (the default style).
 
 Veranda is MIT-licensed. Copyright (c) 2026 Marcin Spoczynski.

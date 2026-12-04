@@ -8,3 +8,4 @@ mode        = keep
 api         = 6
 icon        = icon.pbm
 overlays    = banked
+pure        = yes

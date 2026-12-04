@@ -1,6 +1,9 @@
 /* gate paint: the ink session, written by tests/ink_script.py */
 /* shot inkmenu 230 */
 /* shot inkdlg 302 */
+/* shot replace 3264 */
+/* shot notsaved 4064 */
+/* shot quitask 4384 */
 P(0, 320, 240, 0),
 P(30, 39, 367, 0),  /* colour 5 */
 P(31, 39, 367, 1),
@@ -63,11 +66,42 @@ P(1912, 80, 40, 1),
 P(1914, 80, 40, 0),
 K(2062, 'i'),  /* Inked (the folder's other .cvt file: AUTOSTART) */
 K(2102, 13),  /* Return: open */
-P(3004, 80, 7, 0),  /* file: export (the name: Inked, the document's) */
+P(3004, 80, 7, 0),  /* file: save as: Inked, a file there */
 P(3005, 80, 7, 1),
-P(3006, 80, 88, 0),
-P(3008, 80, 88, 0),
-P(3014, 80, 88, 1),
-P(3016, 80, 88, 0),
-K(3076, 13),  /* export: Inked.bmp */
-END(4574)
+P(3006, 80, 72, 0),
+P(3008, 80, 72, 0),
+P(3014, 80, 72, 1),
+P(3016, 80, 72, 0),
+K(3164, 13),  /* save */
+K(3274, 'y'),  /* Y: replace it */
+K(4074, 13),  /* Return: OK (not saved) */
+P(4164, 12, 52, 0),  /* tool: pencil */
+P(4165, 12, 52, 1),
+P(4167, 12, 52, 0),
+P(4184, 500, 400, 0),  /* a dot */
+P(4185, 500, 400, 1),
+P(4187, 500, 400, 0),
+P(4254, 80, 7, 0),  /* file: quit: Save the changes? */
+P(4255, 80, 7, 1),
+P(4256, 80, 120, 0),
+P(4258, 80, 120, 0),
+P(4264, 80, 120, 1),
+P(4266, 80, 120, 0),
+K(4394, 27),  /* Esc: Cancel */
+P(4524, 80, 7, 0),  /* file: open: Save the changes? */
+P(4525, 80, 7, 1),
+P(4526, 80, 40, 0),
+P(4528, 80, 40, 0),
+P(4534, 80, 40, 1),
+P(4536, 80, 40, 0),
+K(4654, 'n'),  /* N: No */
+K(4744, 'i'),  /* Inked */
+K(4784, 13),  /* Return: open */
+P(5686, 80, 7, 0),  /* file: export (the name: Inked, the document's) */
+P(5687, 80, 7, 1),
+P(5688, 80, 88, 0),
+P(5690, 80, 88, 0),
+P(5696, 80, 88, 1),
+P(5698, 80, 88, 0),
+K(5758, 13),  /* export: Inked.bmp */
+END(7256)

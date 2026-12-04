@@ -554,6 +554,7 @@ Dow:	stz dK
 LookHi:	tax
 	stz VERA_CTRL
 	lda VERA_DC_VIDEO
+	ora screenSaver         ; (V350: as the program has it under the saver)
 	and #$20
 	bne @on
 @no:	sec

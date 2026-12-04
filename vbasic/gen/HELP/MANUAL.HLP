@@ -42,7 +42,7 @@ writes programs too: on the PC, or Veranda Edit on the X16.
 = What you need
 Where: What
 the X16 (or the emulator): Veranda, and VeraBASIC.cvt and VeraBASIC Run.cvt
-in /VERANDA/APPS, the help in /VERANDA/HELP
+in /VERANDA/APPS/Programming, the help in /VERANDA/HELP
 the PC (optional): Python 3 and the Veranda SDK's tools: vbasic.py, with
 vbtokens.py, vbtokens_gen.py, vbrom.py, vpack.py and vicon.py beside it (the
 tools)
@@ -774,9 +774,9 @@ with the line shown red. 2. The @APP lines are read; an error in them is
 shown with its line. 3. The Save dialog opens in /VERANDA/APPS with the
 application's name. Choose another folder if you want it elsewhere; a name
 without .cvt gets it. An application of that name already there is replaced
-after a question. 4. VeraBASIC Run's file is read from /VERANDA/APPS (or the
-card's top folder) and the application written: the status bar says Written:
-Bird Watch.cvt.
+after a question. 4. VeraBASIC Run's file is read from
+/VERANDA/APPS/Programming (else /VERANDA/APPS, or the card's top folder) and
+the application written: the status bar says Written: Bird Watch.cvt.
 
 The shell shows it with its tile the next time the folder is shown; a double
 click starts it, Alt+Tab puts it aside and the dock brings it back, and its

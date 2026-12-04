@@ -34,7 +34,9 @@ void theme_palette(void)
 unsigned char theme_map_on(void)
 {
     VCTRL = 0;
-    return (VVIDEO & 0x20) != 0;
+    return ((VVIDEO | screenSaver) & 0x20) != 0;   /* (V350: the layers as the
+                                                      program has them under the
+                                                      screen saver) */
 }
 
 void theme_rect(unsigned char x, unsigned char w, unsigned char y, unsigned char h, unsigned char c)

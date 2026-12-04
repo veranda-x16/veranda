@@ -9,7 +9,7 @@ a text, a search or a file. It works through the Wi-Fi modem (see
 
 ## Start it
 
-Double-click **Veranda Gopher** in `/VERANDA/APPS`. It starts on the
+Double-click **Veranda Gopher** in `/VERANDA/APPS/Internet`. It starts on the
 bookmarks page.
 
 ## Use it

@@ -27,11 +27,19 @@
 ;   window are left as they are. The key that wakes is dropped (KeyPoll
 ;   sees kBlanked); a button pressed to wake is taken away from the main
 ;   loop (SET_MOUSE cleared, mouseData up) until it is released.
+; - (V350) The screen saver: when blankDelay has passed, the settings'
+;   PREFS_SAVER (kSavCfg) chooses blanking (its kind 0) or a saver: then
+;   kSaver = $40 + the kind and bank C (kernel/c/saver.s, mapped by irq.s
+;   right after this) starts it; a preview (SysPrefs PREFS_PREVIEW: kSaver
+;   $18 + the kind) a second after the last input. The wake sets kSaver's
+;   stop bit (bank C puts everything back) and calls Wake. blankDelay 0
+;   brings a saver or a blank screen back (a program holding them off),
+;   but a preview's.
 
 .include "kernel.inc"
 
-.export FbIrq, k_SetPointer, PtrShowInit, kPtrShown, PtrPics, PtrPal
-.import kLoopF, kBlanked, kKeyAct, SndStep
+.export FbIrq, k_SetPointer, PtrShowInit, kPtrShown, PtrRle, PtrPal
+.import kLoopF, kBlanked, kKeyAct, SndStep, kSaver, kSavCfg
 
 SPR_PAL    = 1
 BUSY_AFTER = 20                 ; frames (a third of a second)
@@ -235,11 +243,21 @@ Idle:	; a button pressed to wake stays the screen's until it is let go
 	and #<~SET_MOUSE
 	sta pressFlag
 @w:	stz faultData
+@w2:	lda kSaver              ; (V350) the saver's restore too: bank C's,
+	beq Wake                ; after this in the same interrupt (irq.s)
+	ora #$20
+	sta kSaver
 	bra Wake
 @still:	lda blankDelay
 	ora blankDelay+1
-	beq @r                  ; never
-	dec idleF
+	bne @t
+	lda kSaver              ; (V350) blankDelay 0: blanking and the saver held
+	and #$08                ; off, and a screen blanked or saved comes back
+	bne @t                  ; (but a preview's)
+	bit kBlanked
+	bmi @w2
+	rts
+@t:	dec idleF
 	bne @r
 	LoadB idleF, 60
 	inc idleS
@@ -247,12 +265,26 @@ Idle:	; a button pressed to wake stays the screen's until it is let go
 	inc idleS+1
 @s:	bit kBlanked
 	bmi @r
-	lda idleS               ; idleS >= blankDelay: blank
+	lda kSaver              ; (V350) a preview asked for: now, a second after
+	bit #$10                ; the last input
+	bne @go
+	lda blankDelay
+	ora blankDelay+1
+	beq @r
+	lda idleS               ; idleS >= blankDelay: the saver or blanking
 	cmp blankDelay
 	lda idleS+1
 	sbc blankDelay+1
-	bcs Blank
+	bcc @r
+	lda kSavCfg             ; (PREFS_SAVER's kind, bits 1-3)
+	lsr
+@go:	and #$0F                ; the kind (and a preview's bit 3)
+	bit #7
+	beq @bl
+	ora #$40                ; a saver: bank C starts it (irq.s, next)
+	sta kSaver
 @r:	rts
+@bl:	sta kSaver              ; (blanking: $08 a preview's, else 0)
 
 Blank:	stz VERA_CTRL           ; DCSEL 0
 	lda VERA_DC_VIDEO

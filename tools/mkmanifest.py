@@ -22,8 +22,17 @@ DOCUMENTS/ at its top). The manifest goes to <pkg-dir>/VERANDA/UPDATE.LST
     file <size> <crc32> <kind> <min> <asset> <path>
     z <offset> <zsize>                   (V210, after a file of the pack)
                                          where its deflated bytes are in it
+    opt <size> <crc32> <kind> <min> <asset> <path>
+                                         (V482) a file of an optional
+                                         program (Veranda Shop's catalogue,
+                                         VERANDA/SHOP.LST: tools/mkshop.py):
+                                         Veranda Update brings it up to date
+                                         only on a card that has it; never in
+                                         the pack; an Update from before
+                                         V482 skips the line
     ...
-    end <files>                          (a manifest cut short has none)
+    end <files>                          (a manifest cut short has none;
+                                         the file lines alone counted)
 
 size in bytes; crc32 eight lower-case hex digits (zlib's CRC-32); kind
 system, app, font, help, wallpaper, pc or doc-sample; min the oldest
@@ -104,24 +113,52 @@ def asset_name(crc):
     return '%08x.bin' % crc
 
 
+SPLIT = 'SHOP'          # (V482: a split package's optional programs, <pkg>/SHOP/<path>: tools/mkshop.py)
+
+
 def scan(pkg):
-    """[(path, bytes)] of a package folder, sorted; warnings for what is left out"""
-    out, left = [], []
+    """[(path, bytes)] of a package folder, sorted; warnings for what is
+    left out. (V482) The files of a split package's SHOP/ folder are
+    listed at the paths they have on the card (SHOP/ taken off)"""
+    out, left, seen = [], [], set()
     for root, dirs, files in os.walk(pkg):
         dirs.sort()
         for f in sorted(files):
             full = os.path.join(root, f)
             rel = os.path.relpath(full, pkg).replace(os.sep, '/')
+            if rel.startswith(SPLIT + '/SHOTS/'):
+                continue                # (V502: the Shop's pictures, assets of a release, not card files)
+            if rel.startswith(SPLIT + '/'):
+                rel = rel[len(SPLIT) + 1:]
+                if rel in seen:
+                    raise ManifestError('%s: in the package and in its %s/ folder' % (rel, SPLIT))
             if kind_of(rel) is None:
                 left.append(rel)
                 continue
+            seen.add(rel)
             with open(full, 'rb') as fh:
                 out.append((rel, fh.read()))
     return out, left
 
 
-def entries(files, mins=None):
-    """the manifest's file lines' fields from [(path, bytes)]"""
+def shop_owned(pkg):
+    """(V482) the paths the optional programs of a package's catalogue
+    (VERANDA/SHOP.LST, tools/mkshop.py) name: listed "opt" (Veranda
+    Update brings them up to date only on a card that has them)"""
+    f = os.path.join(pkg, 'VERANDA', 'SHOP.LST')
+    if not os.path.isfile(f):
+        return set()
+    out = set()
+    with open(f, encoding='latin-1') as fh:
+        for l in fh:
+            if l.startswith('file '):
+                out.add(l.rstrip('\n').rstrip('\r')[5:].split(' ', 5)[5])
+    return out
+
+
+def entries(files, mins=None, opt=()):
+    """the manifest's file lines' fields from [(path, bytes)]; (V482) a path
+    in opt: an optional program's file, an "opt" line"""
     mins = mins or {}
     by_asset, by_base, ents = {}, {}, []     # (asset: (bytes, path))
     for path, data in files:
@@ -149,7 +186,7 @@ def entries(files, mins=None):
         m = mins.get(path, '-')
         if m != '-' and not DATE_RE.match(m):
             raise ManifestError('%s: --min wants a date YYYY-MM-DD' % path)
-        ents.append({'size': len(data), 'crc': c, 'kind': k, 'min': m, 'asset': a, 'path': path})
+        ents.append({'size': len(data), 'crc': c, 'kind': k, 'min': m, 'asset': a, 'path': path, 'opt': path in opt})
     return ents
 
 
@@ -169,7 +206,7 @@ def pack(ents, data_of):
     9, in the list's order; data_of(entry) gives its bytes"""
     out, where = bytearray(), {}
     for e in ents:
-        if e['kind'] == 'doc-sample' or e['asset'] in where:
+        if e['kind'] == 'doc-sample' or e.get('opt') or e['asset'] in where:
             continue
         c = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
         z = c.compress(data_of(e)) + c.flush()
@@ -198,10 +235,14 @@ def render(build, date, ents, notes=(), tag=None, version=None, pak=None, where=
     if pak:
         out.append('pack %s %d' % pak)
     for e in ents:
-        out.append('file %d %08x %s %s %s %s' % (e['size'], e['crc'], e['kind'], e['min'], e['asset'], e['path']))
-        if where and e['kind'] != 'doc-sample' and e['asset'] in where:
+        # (V482) an optional program's file: "opt", never a z line after it
+        # (an Update from before V482 skips the opt line and would give its
+        # z line to the file before)
+        out.append('%s %d %08x %s %s %s %s' % ('opt' if e.get('opt') else 'file', e['size'], e['crc'], e['kind'],
+                                               e['min'], e['asset'], e['path']))
+        if where and e['kind'] != 'doc-sample' and not e.get('opt') and e['asset'] in where:
             out.append('z %d %d' % where[e['asset']])
-    out.append('end %d' % len(ents))
+    out.append('end %d' % sum(1 for e in ents if not e.get('opt')))
     return '\n'.join(out) + '\n'
 
 
@@ -228,15 +269,16 @@ def parse(text):
             n, sz = rest.split(' ')
             head['pack'] = (n, int(sz))
         elif w == 'z':
-            if not ents:
-                raise ManifestError('a z line before any file')
+            if not ents or ents[-1]['opt']:
+                raise ManifestError('a z line before any file, or after an opt line')
             o, z = rest.split(' ')
             ents[-1]['z'] = (int(o), int(z))
-        elif w == 'file':
+        elif w in ('file', 'opt'):
             f = rest.split(' ', 5)
-            ents.append({'size': int(f[0]), 'crc': int(f[1], 16), 'kind': f[2], 'min': f[3], 'asset': f[4], 'path': f[5]})
+            ents.append({'size': int(f[0]), 'crc': int(f[1], 16), 'kind': f[2], 'min': f[3], 'asset': f[4], 'path': f[5],
+                         'opt': w == 'opt'})
         elif w == 'end':
-            if int(rest) != len(ents):
+            if int(rest) != sum(1 for e in ents if not e['opt']):
                 raise ManifestError('end %s, %d files' % (rest, len(ents)))
             ended = True
     if not ended:
@@ -263,7 +305,7 @@ def main():
     mins = dict(m.split('=', 1) for m in a.min)
     try:
         files, left = scan(a.pkg)
-        text = render(a.build, a.date, entries(files, mins), notes, a.tag, a.version or None)
+        text = render(a.build, a.date, entries(files, mins, shop_owned(a.pkg)), notes, a.tag, a.version or None)
     except ManifestError as e:
         sys.exit('mkmanifest: %s' % e)
     for l in left:

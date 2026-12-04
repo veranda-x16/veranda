@@ -50,7 +50,7 @@ it after `GetFHdrInfo`):
 | 77-96 | 20 | class: 12 characters, `V` and the version (`x.y`), 0 |
 | 97-116 | 20 | author |
 | 117-136 | 20 | the parent application's class (documents) |
-| 137-159 | 23 | application data. **Veranda applications:** 137-140 `VRND`, 141 API level, 142 video mode (`MODE_*`, $FF: keep), 143 flags (bit 0: banked overlays, API 2; bit 1: a tile block; bit 2: `APPF_STAY`, never put aside by the switcher, which asks to quit it instead, API 6, DECISIONS V83; bit 3: a colour icon at the file's end, V133; else 0), 144-159 the plain files it opens: four slots of 4 bytes, an extension each (upper case, space padded; a slot starting with 0 is empty), which the shell opens with it (`vpack.py`'s `documents`; DECISIONS V48) |
+| 137-159 | 23 | application data. **Veranda applications:** 137-140 `VRND`, 141 API level, 142 video mode (`MODE_*`, $FF: keep), 143 flags (bit 0: banked overlays, API 2; bit 1: a tile block; bit 2: `APPF_STAY`, never put aside by the switcher, which asks to quit it instead, API 6, DECISIONS V83; bit 3: a colour icon at the file's end, V133; bit 4: `APPF_PURE`, banked overlays that are never written, below, API 10, V561; else 0), 144-159 the plain files it opens: four slots of 4 bytes, an extension each (upper case, space padded; a slot starting with 0 is empty), which the shell opens with it (`vpack.py`'s `documents`; DECISIONS V48) |
 | 160-255 | 96 | description |
 
 ## Applications
@@ -71,6 +71,15 @@ info block (others are refused: `NOT_VERANDA`).
   record's padding), so each overlay can run in place; a record may hold
   at most 8192 bytes (else `STRUCT_MISMAT`; 8191 before V268), and the rest of its bank is cleared after it (V260: an overlay's BSS is 0 at the start). `LoadOverlay` with r7 = 0
   copies nothing and gives the bank in a and r1L, the address in r0.
+- **Pure overlays** (flags bit 4, `APPF_PURE`, API 10; `pure = yes` in
+  `app.hdr`, with banked overlays): the program never writes its
+  overlays' bytes: no initialised variables in them (no `OVLnDATA`), no
+  code that changes itself, only their BSS. For a desktop (`SHELL.cvt`,
+  `DESKTOP.cvt`) the kernel then keeps the overlays, and a copy of
+  record 0, in RAM banks that are free, and starts it from there the
+  next time, as long as no program was given one of those banks and the
+  file on the card has the same directory entry and info block (V561).
+  Other programs: no effect.
 
 Before the jump the loader: sets the video mode (unless $FF), clears the
 screens, resets GEOS's state (as at start-up: vectors 0, no menus or icons,

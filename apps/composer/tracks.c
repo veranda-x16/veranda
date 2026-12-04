@@ -52,7 +52,7 @@ void trk_sound(void)
     unsigned char t = t_sound;
     if (trk[t].kind == 1)
         strcpy(gm, "FM drum kit");
-    else if (trk[t].custom == 2)
+    else if (trk[t].custom == 2 || trk[t].kind == K_PSG)   /* (V660: a PSG sound's name its preset's) */
         strcpy(gm, trk[t].pname);
     else {
         gm_prog = trk[t].prog;
@@ -391,11 +391,8 @@ void tracks_tick(void)
 {
     int xp = x_of(e_now);
     unsigned int x = xp < T0 * 8 || xp >= (T0 + TW) * 8 ? 0xFFFE : (unsigned int)xp;
-    unsigned char t, c, n[NT];
-    memset(n, 0, NT);
-    for (c = 0; c < 8; ++c)
-        if (v_note[c] != 0xFF && n[v_trk[c] & 7] < 4)
-            ++n[v_trk[c] & 7];
+    unsigned char t, n[NT];
+    eng_lights(n);                      /* (V660: the FM channels and the PSG voices) */
     for (t = 0; t < NT; ++t)
         if (n[t] != lights[t])
             light(t, n[t]);

@@ -11,7 +11,7 @@ project. MIT licence, Copyright (c) 2026 Marcin Spoczynski.
 
 - Double-click a `.MOD` file: MOD Player plays it, with its folder as
   the playlist.
-- Double-click **MOD Player** in `/VERANDA/APPS`: it starts in your
+- Double-click **MOD Player** in `/VERANDA/APPS/Music and Video`: it starts in your
   **Mods folder** (`/MODS` at first; see
   [Files and folders](Files-and-folders.md#the-mods-folder)).
 
@@ -43,8 +43,8 @@ project. MIT licence, Copyright (c) 2026 Marcin Spoczynski.
 | Right | the next module |
 | Left | the previous module |
 | Esc | stop |
-| Alt+O | Open... |
-| Alt+Q | quit |
+| Ctrl+O, Alt+O | Open... |
+| Ctrl+Q, Alt+Q | quit |
 | Up, Down | move the selection |
 | PgUp, PgDn | move the selection 15 rows |
 | Home, End | the first, the last entry |

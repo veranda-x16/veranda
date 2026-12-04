@@ -138,6 +138,18 @@ def main():
     d = open(os.path.join(run, 'Inked.bmp'), 'rb').read()
     check(check_color.failures == 0 and tuple(d[58:62]) == (0, 0, X16RED[0], 0),
           'Inked.bmp: palette entry 1 the red ink (B, G, R: %r)' % (tuple(d[58:61]),))
+    # (V641, V642, V645) saving safely
+    c = con
+    i = c.find('PAINT REPLACE?')
+    check(i >= 0 and 'PAINT SAVE FAILED' in c[i:] and c.count('PAINT ASK SAVE') == 2,
+          'save as onto Inked (there): asked (PAINT REPLACE?); the save that fails (the card full, as the test '
+          'build makes it): PAINT SAVE FAILED; quit and open after a change: asked (PAINT ASK SAVE)')
+    left = [f for f in ('~PAINT.cvt', '~PAINT.tmp', '~BAK.TMP', 'VRTEMP.tmp') if os.path.exists(os.path.join(run, f))]
+    pic0 = open(os.path.join(run, 'SAVED.RAW'), 'rb').read()
+    pic1 = b''.join(check_paint.unpack(r, check_paint.CBYTES * check_paint.BANDH)
+                    for r in recs[1:1 + check_paint.BANDS])
+    check(not left and pic1 == pic0, 'after the save that failed: Inked.cvt the picture saved before (%d bytes '
+          'differ), no temporary file left (%s)' % (sum(1 for a, b in zip(pic0, pic1) if a != b), ', '.join(left) or 'none'))
     sys.exit(1 if failures else 0)
 
 

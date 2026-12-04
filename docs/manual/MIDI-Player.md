@@ -12,13 +12,13 @@ Veranda's. MIT licence.
 
 ![MIDI Player playing a MIDI file: the keyboard, the voices' meters and the lyrics](img/midi-player.png)
 
-It is in `/VERANDA/APPS` as `MIDI Player.cvt`.
+It is in `/VERANDA/APPS/Music and Video` as `MIDI Player.cvt`.
 
 ## Start it
 
 - Double-click a `.MID`, `.MIDI` or `.ZSM` file: MIDI Player plays it,
   with its folder as the playlist.
-- Or double-click **MIDI Player** in `/VERANDA/APPS`: it opens in the
+- Or double-click **MIDI Player** in `/VERANDA/APPS/Music and Video`: it opens in the
   folder you were in (in `/DOCUMENTS` when that was a folder of
   Veranda's own), and you go to your music in its playlist.
 

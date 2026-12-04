@@ -48,6 +48,7 @@ char back[18];
 char line[128];
 unsigned char iobuf[IOBUF];
 unsigned char net_on;
+const char http_ua[] = "VerandaUpdate/1.0";   /* (V481: vrhttp's User-Agent) */
 char pa[72], pn[64];                    /* (V280) the folder and the name the card's file calls work in (files.inc) */
 unsigned char pend;                     /* (V284) a swap or an undo not finished: 1; 2 the system files' renames may have run */
 unsigned char quick;                    /* (V280) files.inc's fcheck_o: the size only */

@@ -10,7 +10,8 @@
               parent class "VBRun V1.0", records 0-3
      MK_APP   a standalone application (FORMAT.md 7.3, as tools/vbapp.py
               writes it, byte for byte but the date): VeraBASIC Run's file
-              (/VERANDA/APPS, else the top folder) with the program after
+              (/VERANDA/APPS/Programming, V490; else /VERANDA/APPS, the
+              top folder) with the program after
               its 12 records, 8191 bytes a record behind an 80-byte header,
               and its info block and tile from the APP lines (read from
               the text here as vbapp.py reads them)
@@ -25,6 +26,12 @@
 #include <vrchoose.h>
 #include <vrpath.h>
 #include "ide.h"
+
+/* (V600: here, not in LOW) */
+static void sys_dir(void)
+{
+    vr_cd(VR_APPS);
+}
 
 #pragma bss-name (push, "B10BSS")
 static unsigned char hd[762];           /* blocks 0-2: the entry and tile, the info block, the record table */
@@ -524,9 +531,12 @@ static void make_app(void)
     unsigned int got;
     if (!app_lines())
         return;
-    /* VeraBASIC Run's file: /VERANDA/APPS (else /VERANDA, the top folder) */
+    /* VeraBASIC Run's file: in its folder (V490: /VERANDA/APPS/Programming;
+       else /VERANDA/APPS), else the top folder */
+    strcpy(PATH, VR_APPSDIR "/Programming");     /* (main RAM: the kernel reads it) */
+    if (ChDir(PATH))
+        sys_dir();
     strcpy(PATH, runname);
-    sys_dir();
     rin = FOpen(PATH, 'r');
     if (rin < 2) {
         PATH[0] = '/';
@@ -537,7 +547,7 @@ static void make_app(void)
     }
     if (rin < 2) {
         doc_dir();
-        message("VeraBASIC Run is needed to make an application", "(in /VERANDA/APPS).");
+        message("VeraBASIC Run is needed to make an application", "(in /VERANDA/APPS/Programming).");
         return;
     }
     for (k = 0; k < 762; k += got) {

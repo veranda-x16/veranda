@@ -48,12 +48,15 @@ What the programs say, and what to check:
   **Quit**, then try again. [About this X16](About-this-X16.md) shows
   which programs hold how many banks.
 - **"No application opens this file."**: no program in the folder,
-  `/VERANDA/APPS`, `/VERANDA` or the top folder takes that extension. Use
+  `/VERANDA/APPS` and its folders, `/VERANDA` or the top folder takes
+  that extension. Use
   **File > View** to look at it.
 - **"No memory to put it aside." / "Quit it, losing its work?"** after
   Alt+Tab: there is not enough memory to keep the program. Answer No,
   save your work, and quit other programs that are aside.
-- **A program is missing**: check `/VERANDA/APPS`. Some programs (SID
+- **A program is missing**: check the folders of `/VERANDA/APPS`
+  (Office, Internet, AI, Graphics, Music and Video, Games, Programming,
+  Tools). Some programs (SID
   Player, Lighthouse Pinball, Harbour Walls) are not in every package.
 - On a 2 MB machine, programs have more room for documents.
 
@@ -89,11 +92,31 @@ puts back the files the last update replaced, from
 `/VERANDA/.SYSTEM/OLD/<build>/`, and removes the files it added. Only the
 last update can be undone.
 
-If Veranda does not start any more after an update: at the `READY.`
-prompt type `DOS"CD:/VERANDA"`, then `LOAD"RESCUE"` and `RUN`. RESCUE
-puts the old system files back from `/VERANDA/.SYSTEM/OLD/<build>/`
-(see [Veranda Update](Veranda-Update.md#if-veranda-does-not-start-after-an-update)).
-Or put the card in a PC and copy the files from
+If Veranda does not start any more after an update, see
+[Veranda does not start](#veranda-does-not-start) below.
+
+## Veranda does not start
+
+Instead of the start screen's bar, the X16 may show one of these
+messages in capital letters and stop at `READY.`:
+
+- **VERANDA.SYS NOT FOUND**: the system file `VERANDA.SYS` is missing
+  from `/VERANDA`. Copy it from the package, or copy a whole package's
+  `VERANDA` folder over the card's.
+- **VERANDA.PRG AND VERANDA.SYS ARE NOT OF ONE BUILD (AN UPDATE CUT
+  SHORT?)**: the two system files come from different versions of
+  Veranda, for example because the power went off during an update.
+  Veranda does not start with them. Put the old system files back with
+  RESCUE, as the message says.
+
+**RESCUE** is a small BASIC program in `/VERANDA`. At the `READY.`
+prompt type `DOS"CD:/VERANDA"`, then `LOAD"RESCUE"` and `RUN`. It puts
+the system files of the last update back from
+`/VERANDA/.SYSTEM/OLD/<build>/` and says which ones it put back. Then
+type `BOOT`, open Veranda Update and choose **Undo** when it asks (see
+[Veranda Update](Veranda-Update.md#if-veranda-does-not-start-after-an-update)).
+
+Without RESCUE: put the card in a PC and copy the files from
 `/VERANDA/.SYSTEM/OLD/<build>/` back to their places (the file
 `UNDO.LST` in that folder lists where each one belongs), or copy a whole
 package's `VERANDA` folder over the card's.
@@ -126,9 +149,11 @@ more room for documents and for programs put aside.
 
 **Where are my files?** In `/DOCUMENTS`. **Disk > Documents** opens it.
 
-**The screen went dark.** The screen blanker: it turns the video signal
+**The screen went dark, or shows pipes, stars or a clock.** The screen
+saver. Blank screen (and "Then the screen off") turns the video signal
 off, so the monitor may show "no signal" or go to sleep. Move the mouse
-or press a key. Preferences sets the delay.
+or press a key: the program you were using comes back as it was.
+Preferences sets the saver and the delay (its Screen saver page).
 
 **How do I get back to BASIC?** **Options > BASIC (keep Veranda)**; come
 back with `SYS 35328`. See [BASIC and back](BASIC-and-back.md).

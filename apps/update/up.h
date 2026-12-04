@@ -38,29 +38,9 @@ extern char back[18];           /* UPDATE.REQ's "back": the program put aside th
 unsigned char req_load(void);   /* UPDATE.REQ read and deleted: 1 if it asks for the dictionaries */
 unsigned char req_load_o(void);
 
-/*---------------------------------------------------------------- the network (http.c) */
-#define URLMAX 1100             /* GitHub's signed asset addresses are near 1 KB */
-extern char hurl[URLMAX];       /* the address asked for (then a redirect's): overlay 1's BSS */
-extern unsigned int hstatus;    /* the last reply's status */
-extern unsigned long hlen;      /* Content-Length, 0xFFFFFFFF none (chunked or until closed) */
-extern unsigned char hredir, hchunked;
-extern signed char hnet;        /* vrnet's error */
-extern unsigned char net_on;
-/* the body's bytes go here (main RAM): 0 = a local error, the request stops */
-extern unsigned char __fastcall__ (*hsink)(const unsigned char *b, unsigned int n);
-/* (V210) 1: the request asks for bytes hr0 to hr1 (an HTTP Range) and
-   wants 206 for them */
-extern unsigned char hrange;
-extern unsigned long hr0, hr1;
-/* (V210) 1: "Connection: keep-alive", and the connection kept for the
-   next request to the same host (http.c) */
-extern unsigned char hkeep;
-enum { H_RUN, H_OK, H_ENOCARD, H_EMODEM, H_ECONN, H_EDROP, H_ETIMEOUT, H_E404, H_ESTATUS,
-       H_EREDIR, H_EURL, H_ELOCAL, H_ECANCEL, H_EHDR };
-void http_get(void);            /* hurl, already set */
-unsigned char http_poll(void);  /* H_RUN, else the result (once) */
-void http_cancel(void);
-void net_restart(void);
+/*---------------------------------------------------------------- the network (the SDK's vrhttp, V481: http.c until then) */
+/* hurl: overlay 1's BSS (job.c); http_ua, net_on, net_restart: main.c's */
+#include <vrhttp.h>
 const char *__fastcall__ http_why(unsigned char e);   /* (job.c: overlay 1) */
 
 /*---------------------------------------------------------------- CRC-32 (crc.s) */

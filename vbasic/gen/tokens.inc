@@ -344,6 +344,10 @@ VBC_SND_OPEN    = $0007
 VBC_SND_CLOSE   = $0008
 VBC_SND_MENU    = $0009
 VBC_SND_TRASH   = $000A
+VBC_SND_QUIT    = $000B
+VBC_SND_ASIDE   = $000C
+VBC_SND_DONE    = $000D
+VBC_SND_ALERT   = $000E
 
 ; The predefined constants, for prepare (a macro: the X16 tokenizer
 ; puts the table where it needs it): the name's length, the name
@@ -483,6 +487,14 @@ VBC_SND_TRASH   = $000A
         .word   $0009
         .byte   9, "SND_TRASH"
         .word   $000A
+        .byte   8, "SND_QUIT"
+        .word   $000B
+        .byte   9, "SND_ASIDE"
+        .word   $000C
+        .byte   8, "SND_DONE"
+        .word   $000D
+        .byte   9, "SND_ALERT"
+        .word   $000E
         .byte   0
 .endmacro
 

@@ -40,6 +40,7 @@
 #include <vrnet.h>
 #include <vrser.h>
 #include <vrwin.h>
+#include <vrprog.h>
 #include "claude.h"
 #pragma code-name ("OVERLAY1")
 #pragma rodata-name ("OVL1RO")
@@ -319,7 +320,7 @@ static unsigned char __fastcall__ line_len(unsigned char t)
 
 #ifdef ASK
 static const char hint[] = "Type your question here: Return sends, Shift+Return a new line.";
-static const char rhint[] = "Press Return to send (then to use the answer). Esc: cancel.";
+static const char rhint[] = "Return: Send (type here first when asked), then Use this. Esc: Cancel.";
 #else
 static const char hint[] = "Type to Claude here: Return sends, Shift+Return a new line.";
 #endif
@@ -473,7 +474,12 @@ go:
         return;
     }
     t_rmsg = st_cur;
+#ifdef ASK
+    st_prot = rqm ? 0 : t_umsg;         /* (V677: a request's notes stay: the answer's room is what is left, no
+                                           note cut from under rq.c's places; too long: TE_FULL) */
+#else
     st_prot = t_umsg;
+#endif
     clear_input();
     follow = 1;
     ovv(plan);                          /* (what is sent: Remember, old code shortened, the model) */
@@ -530,6 +536,10 @@ static void done(void)
 
 /*---------------------------------------------------------------- every pass */
 
+#ifdef ASK
+static void r_act(void);
+#endif
+
 void ui_tick(void)
 {
     signed char w;
@@ -538,6 +548,13 @@ void ui_tick(void)
     char *p;
     if (pg_on)
         return;
+#ifdef ASK
+    if (rqgo) {                         /* (V672: an "auto" request's Send, Use this) */
+        rqa = rqgo;
+        rqgo = 0;
+        r_act();
+    }
+#endif
     asm("sei");
     w = (signed char)mouseWheel;
     mouseWheel = 0;
@@ -566,6 +583,7 @@ void ui_tick(void)
         body();
         return;
     }
+    vr_busy(BUSY());                    /* (V522) the busy pointer while a turn runs */
     if (BUSY()) {
 #ifdef ASK
         if (!p_text && rq == RQ_CHAT && tstate >= T_SEND && ser_frames - tthink >= 15) {

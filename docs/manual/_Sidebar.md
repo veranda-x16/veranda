@@ -2,27 +2,35 @@
 
 **Getting started**
 - [Installing](Installing.md)
+- [Veranda Shop](Shop.md)
 - [The desktop](The-desktop.md)
 - [Your first letter](Your-first-letter.md)
 - [Files and folders](Files-and-folders.md)
 - [Date and time](Date-and-time.md)
 - [Preferences](Preferences.md)
-- [BASIC and back](BASIC-and-back.md)
 - [Help on the X16](Help-on-the-X16.md)
+
+**News and lessons**
+- [What's new](Whats-new.md)
+- [Your first song](Your-first-song.md)
 
 **Writing and numbers**
 - [Veranda Write](Veranda-Write.md)
 - [Veranda Edit](Veranda-Edit.md)
 - [Veranda Calc](Veranda-Calc.md)
+- [Veranda PDF](PDF.md)
 
 **Programs**
 - [Paint](Paint.md)
 - [Colour Paint](Colour-Paint.md)
 - [View](View.md)
+- [Veranda Pictures](Pictures.md)
 - [Archive](Archive.md)
 - [FontEd](FontEd.md)
 - [Disk Tools](Disk-Tools.md)
 - [About this X16](About-this-X16.md)
+- [Veranda Console](Console.md)
+- [Veranda Web](Web.md)
 
 **Desk accessories**
 - [Overview](Desk-accessories.md)
@@ -41,7 +49,11 @@
 - [Veranda Gemini](Veranda-Gemini.md)
 - [Veranda Claude](Veranda-Claude.md)
 - [Veranda Ask](Veranda-Ask.md)
+- [Veranda Radio](Radio.md)
 - [Veranda Update](Veranda-Update.md)
+
+**Maps**
+- [Veranda Maps](Maps.md)
 
 **Music, games, BASIC**
 - [MOD Player](MOD-Player.md)
@@ -57,6 +69,7 @@
 
 **Reference**
 - [Keyboard shortcuts](Keyboard-shortcuts.md)
+- [BASIC and back](BASIC-and-back.md)
 - [Troubleshooting and FAQ](Troubleshooting.md)
 - [For developers](For-developers.md)
 - [Licences](Licences.md)

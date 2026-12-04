@@ -79,6 +79,9 @@ def main():
         open(os.path.join(kgen, 'system.bin'), 'wb').write(font)
         defs += ['-D', 'NOFASTFONT']
     impl = [x for x in open(os.path.join(gen, 'impl.txt')).read().split() if x]
+    w0 = lambda n, t: open(os.path.join(kgen, n), 'w').write(t)   # noqa: E731
+    w0('desk.inc', '; generated (tools/kbuild.py, V613): the shell\'s records (shell/Makefile)\n'
+       'DESK_RECS = %d\n' % desk_records())
 
     # where each routine lives
     where, order, nostub, hot = {}, {b: [] for b in ['R'] + BANKS}, set(), set()
@@ -272,6 +275,22 @@ def main():
              os.path.getsize(os.path.join(out, 'RBOOT')), stamp))
 
 
+def desk_records():
+    """(V613) the shell's records, from shell/Makefile's vpack line (the
+    files after app.hdr, $(OVLS) expanded): its banked overlays take one
+    RAM bank each and one more (bank F's Vlir), the desktop's reserve in
+    bank W (kernel/w/task.s RESERVE)"""
+    mk = open(os.path.join(ROOT, 'shell', 'Makefile')).read()
+    ovls = re.search(r'^OVLS\s*:=\s*(.*)$', mk, re.M).group(1).split()
+    m = re.search(r'vpack\.py.*-o SHELL\.cvt app\.hdr (.*)$', mk, re.M)
+    if not m:
+        raise SystemExit('kbuild: shell/Makefile: no vpack line for SHELL.cvt (the desktop\'s reserve, V613)')
+    n = 0
+    for f in m.group(1).split():
+        n += len(ovls) if f == '$(OVLS)' else 1
+    return n
+
+
 def uibounds(font, out):
     """(V188) the UI font's glyphs 32-127 for bank T's LookRows: each one's
     first row with a pixel and its rows from there to its last (first * 16
@@ -308,8 +327,8 @@ def used(mapfile):
             continue
         if seg:
             m = re.match(r'^(\w+)\s+([0-9A-F]{6})\s+([0-9A-F]{6})\s+([0-9A-F]{6})', line)
-            if m and m.group(1) in ('TAIL', 'PKIMG'):   # (bank T's code after RBIMG, V81; bank C's
-                tail += int(m.group(4), 16)             # pack images at PKIMG_A, V189: their bytes)
+            if m and m.group(1) in ('TAIL', 'PKIMG', 'SAVBSS'):   # (bank T's code after RBIMG, V81; bank C's
+                tail += int(m.group(4), 16)             # pack images at PKIMG_A, V189, its saver's, V350: their bytes)
             elif m and int(m.group(4), 16) and m.group(1) != 'RBIMG':   # (bank T's fixed $BC00-$BFFF, V64)
                 end = max(end, int(m.group(3), 16) + 1)
             elif line.startswith('Exports list') or line.startswith('Imports list'):

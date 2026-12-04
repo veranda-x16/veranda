@@ -1620,7 +1620,7 @@ static void press(void)
 static void key(void)
 {
     unsigned char k = keyData;
-    if (keyDataMods & 2) {
+    if ((keyDataMods & (2 | KEYM_ARROW)) == 2) {        /* (V520: Ctrl + Down was Ctrl Q's code) */
         switch (k & 0x1F) {
         case 'O' & 0x1F: m_open(); break;
         case 'A' & 0x1F: m_all(); break;

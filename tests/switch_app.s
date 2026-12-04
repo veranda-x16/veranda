@@ -10,7 +10,7 @@
 ; it came back) it logs "SW n BACK <crc>" and "SW n SAME" or "SW n DIFF";
 ; the first time back it asks to be put aside again, the second time it
 ; quits (EnterDeskTop).
-; -D KEYS: the two Returns as SwBig's (its header says stay = yes: it is
+; -D KEYS: the Return as SwBig's (its header says stay = yes: it is
 ; never put aside, the kernel asks).
 ; -D ALTTAB: it never asks itself (V117): ten passes after it starts it
 ; logs its sum, sets $7F to $A5 for the gate's mouse script, which then
@@ -25,22 +25,58 @@
 ; -D HUGE (V145, Roomy): it takes every bank TaskCtl(TASK_ROOM) allows (all
 ; free banks but two), fills each with a pattern of its own and folds
 ; their CRCs into its sum: put aside onto the card and back, they must
-; come back exactly; with BIG too (the card full) its two Returns: the
+; come back exactly; with BIG too (the card full) its Return: the
 ; kernel's box (OK alone) and the program goes on.
+; -D ONCE (V614): it quits the first time it is back.
+; -D CRASH (V612): it runs into a BRK at its start (a Return in the ROM's
+; keyboard queue first: the panic box's OK takes it).
+; -D CWD (V616, Roomy): from /VERANDA/FONTS, which it makes current, it
+; takes every bank TaskCtl(TASK_ROOM) allows (a program aside in RAM goes
+; onto the card for it), then opens "Gate Sans.cvt" there: "SW n CWD OK"
+; (its folder still the current one) or "SW n CWD LOST"; then it quits.
 ; -D BIG: it takes all free RAM banks (V145: not only the switcher's
 ; reserve: two free banks would put it onto the card), so that it cannot
-; be put aside: the kernel's box asks; two Returns typed into the
-; keyboard's queue with the request (the second is the box's: OK): it
-; quits ("TASK QUIT").
+; be put aside: the kernel's box asks; a Return typed once the box is
+; open (OK): it quits ("TASK QUIT"). (V541: not typed ahead with the
+; request, as before: a box empties both keyboard queues when it opens,
+; V264, so keys typed before it never answer it; the Return comes from
+; mouseSource, in the interrupt, once the box has set keyVector, which
+; the program leaves 0.)
 .include "veranda.inc"
 .include "macros.inc"
 .include "x16hw.inc"
 
-RESERVE = 18
 
 .segment "CODE"
 	LoadW r0, MsgStart
 	jsr LogText
+.ifdef CRASH
+	lda #13                 ; (V612) the panic box's OK, then the BRK
+	jsr k_kbdbuf_put
+	brk
+	.byte 0
+.endif
+.ifdef CWD
+	LoadW r0, DirFonts      ; (V616) another folder than curDirName
+	jsr ChDir
+	lda #TASK_ROOM          ; every bank it may take: one aside in RAM goes
+	jsr TaskCtl             ; onto the card (BankAlloc)
+	jsr BankAlloc
+	sta hugeB
+	LoadW r0, FontFile      ; its folder still the current one?
+	lda #'r'
+	jsr FOpen
+	phx
+	jsr FClose
+	lda hugeB
+	jsr BankFree
+	LoadW r0, MsgCwdOk
+	pla
+	beq @cw
+	LoadW r0, MsgCwdLost
+@cw:	jsr LogText
+	jmp EnterDeskTop
+.endif
 	ldx #15                 ; zero page
 @z:	txa
 	clc
@@ -175,7 +211,11 @@ Main:	inc passes
 	cmp #10
 	bne @r
 	lda backs
+.ifdef ONCE
+	cmp #1                  ; (-D ONCE, V614: it quits the first time back)
+.else
 	cmp #2
+.endif
 	beq @quit
 	lda #1
 	sta state
@@ -199,10 +239,7 @@ Main:	inc passes
 	rts
 .endif
 .if .defined(BIG) .or .defined(KEYS)
-	lda #13                 ; two Returns: the next pass takes the first,
-	jsr k_kbdbuf_put        ; the kernel's box (its nested main loop) the
-	lda #13                 ; second: OK
-	jsr k_kbdbuf_put
+	jsr RetOn               ; (V541) the box's Return, once it is open
 .endif
 	lda #TASK_ASIDE
 	jmp TaskCtl
@@ -253,6 +290,28 @@ Main:	inc passes
 	LoadW r0, MsgQuit
 	jsr LogText
 	jmp EnterDeskTop
+
+.if .defined(BIG) .or .defined(KEYS)
+; (V541) mouseSource: when keyVector is set (the kernel's box: its
+; Return key; the program has none), a Return into the ROM's keyboard
+; queue, then the X16 mouse again
+RetOn:	LoadW mouseSource, RetSrc
+	rts
+RetSrc:	lda keyVector
+	ora keyVector+1
+	beq @n
+	stz mouseSource
+	stz mouseSource+1
+	lda #13
+	jsr k_kbdbuf_put
+@n:	stz r0L                 ; (no move, no button)
+	stz r0H
+	stz r1L
+	stz r1H
+	lda #0
+	clc
+	rts
+.endif
 
 ; r0's text and the hex of r2 on the console
 LogSum:	ldy #0
@@ -400,6 +459,12 @@ MsgSame: .byte 10, "SW ", '0' + APPN, " SAME", 0
 MsgDiff: .byte 10, "SW ", '0' + APPN, " DIFF", 0
 MsgPart: .byte 10, "SW ", '0' + APPN, " PART ", 0
 MsgQuit: .byte 10, "SW ", '0' + APPN, " QUIT", 0
+.ifdef CWD
+MsgCwdOk: .byte 10, "SW ", '0' + APPN, " CWD OK", 0
+MsgCwdLost: .byte 10, "SW ", '0' + APPN, " CWD LOST", 0
+DirFonts: .byte "/VERANDA/FONTS", 0
+FontFile: .byte "Gate Sans.cvt", 0
+.endif
 .ifdef OWNFONT
 MsgFont: .byte 10, "SW ", '0' + APPN, " FONT ", 0
 FontNm:	.byte "Gate Sans", 0

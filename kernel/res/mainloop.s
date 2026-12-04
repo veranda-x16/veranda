@@ -11,7 +11,10 @@
 
 .export k_MainLoop, k_CallRoutine, CallApp, k_Sleep, SleepTick, KeyHook, kSavedKeyHook
 .export k_StartMouseMode, SleepN, kClockTick
-.import kLoopF, kKeyAct, kBlanked, kPrefs
+.import kLoopF, kKeyAct, kBlanked, kPrefs, MenuKey
+.ifdef BENCH
+.import BMark
+.endif
 .export k_StartAppl, SleepSave, SleepRestore, sysFont, fontBank, fontPage, kMenuRect, uiTimer, uiWake, AppJsr, kAppVec
 
 SLEEPS  = 8                     ; sleeping routines at a time
@@ -39,6 +42,7 @@ uiWake:		.byte 0                 ; <> 0: bank U waits for uiTimer (UiWake)
 kAppVec:	.word 0
 sleepBuf:	.res 1 + SLEEPS * 4    ; SleepSave's copy
 kSaveA:		.byte 0
+kMsTake:	.byte 0                 ; mouseData when the main loop took the change (V540)
 
 .segment "CODE"
 
@@ -62,6 +66,10 @@ CallApp:
 ; MainLoop, the application's bank mapped
 ;---------------------------------------------------------------
 k_StartAppl:
+.ifdef BENCH
+	lda #'L'                ; (V560: the speed bench's test kernel)
+	jsr BMark
+.endif
 	ldx #$FF
 	txs
 	lda #>(k_MainLoop - 1)
@@ -94,6 +102,13 @@ AppJsr:
 @go:	jmp (kAppVec)
 
 ;---------------------------------------------------------------
+; MsTaken (V540): mouseData as the main loop took it (kMsTake)
+MsTaken:
+	lda kMsTake
+	sta mouseData
+	rts
+
+;---------------------------------------------------------------
 ; MainLoop (does not return)
 ;---------------------------------------------------------------
 k_MainLoop:
@@ -106,26 +121,40 @@ k_MainLoop:
 	FARCALL KeyGet          ; keyData; KEYPRESS stays while keys are queued
 	FARCALL UiKey           ; GetString's text input (bank U), c set if taken
 	bcs @mouse
+	jsr MenuKey             ; (V520) a menu item's key (menukey.s), c set if taken
+	bcs @mouse
 	lda keyVector
 	ldx keyVector+1
 	jsr CallApp
 @mouse:	; a button change: the program's mouseVector if it has one; else the
 	; menus and icons (bank U), then otherPressVec (presses and releases,
 	; mouseData bit 7 tells them apart)
+	; (V540) the change as it was when taken: an interrupt that runs long
+	; between here and the handler (a PCM batch, V52) may bring the
+	; release of a short click first; each handler is given the press
+	; (mouseData put back), the next interrupt reports the release again
 	lda pressFlag
 	and #SET_MOUSE
 	beq @input
+	php
+	sei
 	lda #SET_MOUSE          ; (trb: the interrupt sets the others, V68)
 	trb pressFlag
+	lda mouseData
+	sta kMsTake
+	plp
 	lda mouseVector
 	ora mouseVector+1
 	beq @mdef
+	jsr MsTaken
 	lda mouseVector
 	ldx mouseVector+1
 	jsr CallApp
 	bra @input
-@mdef:	FARCALL UiClick         ; c set if taken
+@mdef:	jsr MsTaken
+	FARCALL UiClick         ; c set if taken
 	bcs @input
+	jsr MsTaken
 	lda otherPressVec
 	ldx otherPressVec+1
 	jsr CallApp
@@ -297,7 +326,9 @@ KeyPoll:
 ; would turn it into a Latin-9 character; Ctrl + Home and Ctrl + End (key
 ; numbers $50, $51), which the ROM's Ctrl map leaves out, become the codes
 ; of PgUp ($82) and Shift + End ($84): KEY_PGUP and KEY_END with Ctrl in
-; keyDataMods (KEY_HOME with Ctrl would be Ctrl + R's code, 18). Alt +
+; keyDataMods (KEY_HOME with Ctrl would be Ctrl + R's code, 18); (V520)
+; Ctrl + Down (key number $54), whose code the ROM makes $11 (Ctrl + Q's),
+; becomes $8E: KEY_DOWN with Ctrl and KEYM_ARROW. Alt +
 ; Tab (key number $10) is put as Tab (9): the ROM's Alt map has none, so
 ; KeyPut's Alt + Tab (V83) never came under R49 (V117). Right Alt is the
 ; ROM's Alt + Ctrl: with the settings' Polish keyboard (PREFS_POLISH, V142)
@@ -311,6 +342,8 @@ KeyHook:
 	cmp #$50
 	beq @he
 	cmp #$51
+	beq @he
+	cmp #$54                ; (V520) Ctrl + Down
 	beq @he
 	cmp #KeynumEnd - KeynumChar
 	bcs @pass
@@ -350,11 +383,15 @@ KeyHook:
 	and #MOD_CTRL
 	beq @pass
 	lda kbdTmp
+	cmp #$54
+	beq @dn
 	lsr                     ; c: End
 	lda #$82
 	bcc @put
 	lda #$84
 	bra @put
+@dn:	lda #$8E                ; (V520: KEY_DOWN with KEYM_ARROW, bank X's
+	bra @put                ; IsoToGeos; the ROM gives Ctrl + Q's $11)
 
 ; key numbers (the X16 ROM's keycode.inc) -> characters, US layout
 KeynumChar:

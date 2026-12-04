@@ -303,6 +303,10 @@ CONSTANTS = {
     'SND_CLOSE': 8,
     'SND_MENU': 9,
     'SND_TRASH': 10,
+    'SND_QUIT': 11,
+    'SND_ASIDE': 12,
+    'SND_DONE': 13,
+    'SND_ALERT': 14,
 }
 
 # overlay -> its entries in order (the dispatch table's entry numbers)

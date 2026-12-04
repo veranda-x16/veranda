@@ -221,10 +221,10 @@ $CHK shot "$R/dump.bin" "$R/SHOT.BMP" || fail "SHOT.BMP"
 cp "$R/SHOT.BMP" "$OUT/shot.bmp"
 ok "the screen exported by ExportRect on the tile desktop: $OUT/shot.bmp"
 
-# the Veranda menu open and Veranda > About's box (cards: the menu with
-# its shadow 0-11 x 2-8, its three items since V134's Help; the box with
-# its shadow)
-MENU=0,2,11,7                    # (V146: the list ends on a card's last line, no row below it covered)
+# the Veranda menu open and Veranda > About's box (cards: the menu 0-17 x
+# 2-15, its seven items since V510's Programs and V511's recent items,
+# "Recent documents\t>" the widest; the box with its shadow)
+MENU=0,2,17,15                   # (V146: the list ends on a card's last line, no row below it covered)
 BOX=28,24,52,36
 BOXC=28,27,52,36                # (its title band, a corner and a shadow's end show the chrome: V102)
 R=$OUT/run/menu
@@ -345,6 +345,13 @@ fi
 # the user's document letter (class Write Image) in the folder and the
 # dock's six default pins (tests/apps_icons.py)
 APPS=${APPS:-$(ls -td "$HOME"/Projects/veranda-dist/pkg-*/VERANDA/APPS 2>/dev/null | head -1)}
+APPT=$APPS
+if [ -d "$APPS/Office" ]; then          # (V490) the category folders: their programs side by side here
+	rm -rf "$OUT/apps-flat"
+	mkdir -p "$OUT/apps-flat"
+	find "$APPS" -name '*.cvt' -exec cp {} "$OUT/apps-flat/" \;
+	APPS=$TOP/$OUT/apps-flat
+fi
 if [ -d "$APPS" ]; then
 	$PY tests/apps_icons.py files "$APPS" > "$OUT/apps-files.txt" || { cat "$OUT/apps-files.txt"; fail "the APPS folder's colour icons"; }
 	echo "      $(sed 's/^ *//' "$OUT/apps-files.txt")"
@@ -394,7 +401,7 @@ EOF
 	# (V175) on every picture (all drawn as tiles) no Look 2 tile, the
 	# desktop's icons in colour (--all 1); pix-dusk-def*: the user's letter
 	# and the six default pins (the dock's pixel for pixel)
-	DEFPINS="Veranda Write,Veranda Edit,Paint,Veranda Gemini,Veranda Ask,Term"
+	DEFPINS="Veranda Write,Veranda Edit,Paint,Veranda Web,Veranda Shop,Term"   # (V488)
 	for c in "pix-plain-0:none:0::0:::" "pix-plain-1-dark:none:1:d:0:::" "pix-dusk-0:Dusk:0::19:::" \
 		"pix-dusk-def:Dusk:0::19:def::" "pix-dusk-def-dark:Dusk:0:d:19:def::" \
 		"pix-water-0:Still Water:0::19:::" "pix-water-1:Still Water:1::15:::" "pix-hills-0-dark:Low Hills:0:d:19:::" \
@@ -524,6 +531,30 @@ EOF
 		done
 		ok "MIDI Player and VIDKIT Player (V207): their small icons and their documents' in the list, their colour icons in the window and the dock: $OUT/players-*.png"
 	fi
+	# (V305, VERANDA_WEB_PLAN.md stage S1) pictures (.JPG .JPEG .PNG .GIF
+	# .BMP) and web pages (.HTM .HTML) by their extension (shell/prg.c's
+	# ic3_ext; the library's two past its records, after overlay 17's
+	# code, from $1500): a folder of them with View (BMP's program) in the
+	# icons, light on the plain desktop and dark on Still Water (each
+	# document's cell pixel for pixel the library's icon of its kind), and
+	# in the list, light and dark (each small icon pixel for pixel)
+	DOCS="Anim.gif Holiday.jpeg Index.htm Page.html Photo.jpg Scan.bmp Shot.png"
+	for c in "docs-icons:none::" "docs-icons-dark:Still Water:d:" "docs-list:none::name" "docs-list-dark:Still Water:d:name"; do
+		IFS=: read n wp dk view <<< "$c"
+		R=$OUT/run/$n
+		folder "$R" probe "Still Water" "${dk:+$DARK}"
+		[ "$wp" != none ] || rm -f "$R/VERANDA/.SYSTEM/WALLPAPER.CFG"
+		mkdir -p "$R/VERANDA/APPS"
+		[ ! -f "$APPS/View.cvt" ] || cp "$APPS/View.cvt" "$R/VERANDA/APPS/"
+		for f in $DOCS; do echo x > "$R/VERANDA/APPS/$f"; done
+		$PY tests/apps_icons.py script "$R" 0 ${view:+--view $view} || fail "tests/apps_icons.py script ($n)"
+		run "$R" "$ROM"
+		png "$R/dump.bin" "$OUT/$n.png"
+		$PY tests/apps_icons.py $([ -n "$view" ] && echo small || echo docs) "$R/dump.bin" "$R/VERANDA/APPS" > "$R/check.txt" \
+			|| { cat "$R/check.txt"; fail "pictures and web pages ($n): $OUT/$n.png"; }
+		echo "      $n: $(sed 's/^ *//' "$R/check.txt" | tr '\n' ' ')"
+	done
+	ok "pictures and web pages by their extension (V305): the two kinds' colour icons in the icons and the small ones in the list, light and dark: $OUT/docs-*.png"
 	# (V176) no saved choice: the list (LIST.DEF: the gates' scripts keep
 	# the icons without it), its small icons pixel for pixel
 	R=$OUT/run/listdef
@@ -661,6 +692,53 @@ $ships"
 		echo "      speed, $wp, SD card: $(cat "$R.sd/times.txt"); $(sed 's/^ *//' "$R.sd/check.txt")"
 	done
 	ok "the speed (SD card): the Apps window drawn once, pages, a row, a drag within their limits; no restart of the icons' cache: $OUT/speed-*.png"
+	# (V490-V495) the category folders, on an SD card image as above: the
+	# package's APPS as it is (eight folders and Veranda Update) against
+	# all its programs in APPS itself (a card before V490): the Apps window
+	# opened, then (folders) Internet in it, Veranda and Apps again; the
+	# times (shown, read: the folder's other files too) side by side; each
+	# category folder pixel for pixel its icon (tests/apps_icons.py cats),
+	# light and dark; Internet open (the end there) on the plain desktop
+	if [ -d "$APPT/Office" ]; then
+		for c in flat:: folders:Internet: folders-dark:Internet:d; do
+			IFS=: read k sub dk <<< "$c"
+			R=$OUT/run/folders-$k
+			folder "$R" probe Dusk "${dk:+$DARK}"
+			rm -f "$R/VERANDA/.SYSTEM/WALLPAPER.CFG"
+			mkdir -p "$R/VERANDA/APPS"
+			if [ $k = flat ]; then cp "$APPS"/*.cvt "$R/VERANDA/APPS/"; else cp -r "$APPT"/. "$R/VERANDA/APPS/"; fi
+			touch "$R/PINS.DEF"
+			$PY tests/apps_icons.py fspeed "$R" $sub || fail "tests/apps_icons.py fspeed ($k)"
+			rm -rf "$R.sd"
+			mkdir -p "$R.sd"
+			$PY tools/vcard.py make --mb 64 "$R.sd/sd.img" "$R" >/dev/null || fail "vcard make ($k)"
+			cp build/VERANDA.PRG "$R.sd/"
+			(cd "$R.sd" && SDL_VIDEODRIVER=dummy timeout -s INT 300 "$EMU" -rom "$ROM" -sdcard sd.img -prg VERANDA.PRG -run \
+				-warp -sound none -echo -dump V > console.txt 2>&1) || true
+			grep -a -q "SHELL DONE" "$R.sd/console.txt" || fail "the folders session ($k) did not end"
+			png "$R.sd/dump.bin" "$OUT/folders-$k.png"
+			echo "      $k: $($PY tests/apps_icons.py opened "$R.sd/console.txt")"
+			grep -a -q "SHELL PINS DEFAULT 6" "$R.sd/console.txt" || fail "the dock's six default pins ($k)"
+			if [ $k != flat ]; then
+				$PY tests/apps_icons.py cats "$R.sd/dump.bin" "$R/VERANDA/APPS" > "$R.sd/check.txt" \
+					|| { cat "$R.sd/check.txt"; fail "the category folders' icons ($k): $OUT/folders-$k.png"; }
+				echo "     $(cat "$R.sd/check.txt")"
+			fi
+		done
+		R=$OUT/run/folders-internet
+		folder "$R" probe Dusk
+		rm -f "$R/VERANDA/.SYSTEM/WALLPAPER.CFG"
+		mkdir -p "$R/VERANDA/APPS"
+		cp -r "$APPT"/. "$R/VERANDA/APPS/"
+		touch "$R/PINS.DEF"
+		$PY tests/apps_icons.py fopen "$R" Internet || fail "tests/apps_icons.py fopen"
+		run "$R" "$ROM"
+		png "$R/dump.bin" "$OUT/folders-internet.png"
+		$PY tests/apps_icons.py pixels "$R/dump.bin" "$R/VERANDA/APPS/Internet" plain 0 > "$R/check.txt" \
+			|| { cat "$R/check.txt"; fail "the Internet folder's icons: $OUT/folders-internet.png"; }
+		echo "      Internet: $(sed 's/^ *//' "$R/check.txt")"
+		ok "the category folders (V490): the Apps window with the eight folders' own icons, Internet opened, the dock's pins; the times above (flat: every program in APPS): $OUT/folders-*.png"
+	fi
 else
 	echo "      (no package's APPS folder: the whole APPS folder not checked; APPS=<folder>)"
 fi

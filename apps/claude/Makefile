@@ -35,15 +35,17 @@ $(SCRAP): $(OUT)/%.o: $(SDK)/src/%.c $(SDK)/include/scrap.h
 	$(CC65) --code-name OVERLAY5 --rodata-name OVL5RO --bss-name OVL5BSS --data-name OVL5DATA \
 	    -DSCRAP_PATH=scrap_path -c -o $@ $<
 
+# the C stack: 1 KB; the test build 992 bytes (V415: vrnet's 12 bytes for AT +...)
+STACK ?= 0x0400
 $(OUT)/claude.bin: $(SRC) claude.h basictok.h app.hdr $(VRW) $(SCRAP) $(SBAR)
-	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c-ovl.cfg -Wl -D,__STACKSIZE__=0x0400 -m $(OUT)/claude.map -o $@ $(SRC) $(EXTRA) $(VRW) $(SCRAP) $(SBAR) $(SDK)/lib/veranda.lib
+	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c-ovl.cfg -Wl -D,__STACKSIZE__=$(STACK) -m $(OUT)/claude.map -o $@ $(SRC) $(EXTRA) $(VRW) $(SCRAP) $(SBAR) $(SDK)/lib/veranda.lib
 
 $(OUT)/Claude.cvt: $(OUT)/claude.bin icon.pbm tile.txt
 	python3 -I -B $(SDK)/tools/vpack.py --load 0x0801 -o $@ app.hdr $(OUT)/claude.bin $(OUT)/claude.bin.1 $(OUT)/claude.bin.2 $(OUT)/claude.bin.3 $(OUT)/claude.bin.4 $(OUT)/claude.bin.5 $(OUT)/claude.bin.6 $(OUT)/claude.bin.7 $(OUT)/claude.bin.8 $(OVL9)
 
 test:
 	rm -f $(OUT)/claude.bin $(OUT)/sbar.o
-	$(MAKE) OUT=$(OUT) CFLAGS="-DCLAUDE_TEST $(TESTFLAGS)" EXTRA="$(TEST_SRC)" OVL9='$(OUT)/claude.bin.9' all
+	$(MAKE) OUT=$(OUT) STACK=0x03E0 CFLAGS="-DCLAUDE_TEST $(TESTFLAGS)" EXTRA="$(TEST_SRC)" OVL9='$(OUT)/claude.bin.9' all
 
 run: $(OUT)/Claude.cvt
 	$(SDK)/tools/vrun $(OUT)/Claude.cvt

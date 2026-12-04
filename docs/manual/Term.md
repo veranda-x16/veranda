@@ -10,7 +10,7 @@ It is also the place to type AT commands to the modem.
 
 ## Start it
 
-- Double-click **Term** in `/VERANDA/APPS`.
+- Double-click **Term** in `/VERANDA/APPS/Internet`.
 - Double-click a `.TEL` file (a line `name|host:port`): Term connects
   to that host.
 - [Dex](Dex.md)'s **Connect** starts Term with a card's host.

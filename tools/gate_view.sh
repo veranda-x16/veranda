@@ -24,7 +24,8 @@
 # 4. the same on an SD card image, and on one under R49 (ROM_R49, default
 #    ~/Downloads/Release.R49.ROM.Image/rom.bin); there the dialog's
 #    screenshot (VIEW.SHT: the run ends in it: dialog-r49.png)
-# 5. the shell opens Line.bmp with View (View declares BMP: V48), and
+# 5. the shell opens Line.bmp with View (its test build declares BMP: V48;
+#    the release's declares none since V310), and
 #    "Holiday photos from the lake 2026.bmp": View has its whole name
 #    (dataLongName, V82); the long one also on an SD card under R49
 set -e
@@ -53,6 +54,9 @@ for b in app test; do
 	mkdir -p "$OUT/$b"
 	cp apps/view/view.c apps/view/fast.s apps/view/app.hdr apps/view/icon.pbm apps/view/tile.txt apps/view/icon.txt apps/view/Makefile "$OUT/$b/"
 done
+# (V310) View gave .BMP to Veranda Pictures; its test build still declares
+# BMP, so that the shell's part (5) starts it with a document
+echo "documents   = BMP" >> "$OUT/test/app.hdr"
 make -s -C "$OUT/app" SDK="$SDK" >"$OUT/build.log" 2>&1 || { cat "$OUT/build.log"; fail "View does not build"; }
 make -s -C "$OUT/test" SDK="$SDK" TEST_SRC="$PWD/tests/view_play.c" test >>"$OUT/build.log" 2>&1 \
 	|| { cat "$OUT/build.log"; fail "View's test build does not build"; }
@@ -62,8 +66,9 @@ for b in app test; do
 	[ $((16#$top)) -lt $((16#8680)) ] || fail "View ($b) reaches \$$top (its C stack is at \$8680)"
 done
 field() { $PY "$SDK/tools/vpack.py" --list "$1" | sed -n "s/^$2 *//p"; }
-[ "$(field "$OUT/app/View.cvt" documents)" = BMP ] || fail "View.cvt: its documents are not BMP"
-ok "View builds against the installed SDK (\$0801-\$${top#00}, below its C stack), and its test build; it opens BMP files (info block 144-159)"
+[ -z "$(field "$OUT/app/View.cvt" documents)" ] || fail "View.cvt declares documents (V310: .BMP is Veranda Pictures')"
+[ "$(field "$OUT/test/View.cvt" documents)" = BMP ] || fail "View's test build: its documents are not BMP"
+ok "View builds against the installed SDK (\$0801-\$${top#00}, below its C stack), and its test build; it declares no documents (V310: .BMP opens Veranda Pictures), its test build BMP (info block 144-159)"
 
 S=$OUT/scene
 mkdir -p "$S"

@@ -19,6 +19,10 @@
 #    duplicate, rename, delete, two video modes, refresh); the shell's
 #    screen as a PNG (build/gate/shell/shell.png)
 # 4. the same on an SD card image (tools/vcard.py)
+# 4a. (V561) in both: the desktop is kept in RAM banks between its runs
+#    (the console's "DESK KEPT" at its second to fifth start), and after
+#    the session its overlays in RAM and the copy of record 0 are the
+#    file's bytes (tests/check_pure.py on the dump's banked RAM)
 # 5. the file utilities (shell/files.c, DECISIONS V61), in run folders of
 #    their own (tests/shell_files_script.py): find a file three folders
 #    down and reveal it, copy a folder tree, move a folder into another,
@@ -95,6 +99,8 @@ top=$(sed -n '/^Segment list/,/^$/s/^[A-Z]* *00[0-9][0-9A-F]* *\([0-9A-F]*\).*/\
 novl=$(sed -n '/^Segment list/,/^$/p' "$OUT/src/shell.map" | grep -c '^OVERLAY')
 ok "the shell builds against the installed SDK: SHELL.cvt, a Veranda application, \$0801-\$${top#00}, $novl banked overlays"
 $PY tools/check_ovl.py shell || fail "a call between overlays not through XCALL (tools/check_ovl.py)"
+# (V561) pure overlays, as its info block says (the kernel keeps them)
+$PY tests/check_pure.py --map "$OUT/src/shell.map" "$C" || fail "the shell's overlays are not pure (tests/check_pure.py)"
 ok "every call between the shell's overlays goes through its trampoline (tools/check_ovl.py)"
 
 # the two applications
@@ -141,6 +147,18 @@ after() {
 	ok "$2: duplicate + rename made Memo.txt (= Note.txt), Junk.txt deleted, Docs untouched, five starts"
 }
 
+# (V561) the desktop kept between its runs: $1 the run's folder (its
+# console and its dump with the banked RAM), $2 where. The four starts
+# after the first took the overlays, and record 0, from RAM ("DESK KEPT",
+# x16emu's console); after the session the overlays' bytes in RAM, and
+# the copy of record 0, are the file's (tests/check_pure.py)
+kept() {
+	n=$(tr -d '\r' < "$1/console.txt" | grep -a -c '^DESK KEPT' || true)
+	[ "$n" = 4 ] || fail "$2: the desktop came from its kept overlays $n times, not 4 (V561)"
+	$PY tests/check_pure.py "$1/dump.bin" "$C" --copy > "$1/pure.txt" || { cat "$1/pure.txt"; fail "$2: the kept desktop"; }
+	ok "$2: the desktop started from its kept overlays four times; $(sed -n 's/^ok    //p' "$1/pure.txt" | tr '\n' ';' | sed 's/;$//; s/;/; /g')"
+}
+
 # on the host folder
 H=$OUT/host
 mkdir -p "$H"
@@ -148,10 +166,11 @@ files "$H"
 cp build/VERANDA.PRG "$H/"
 $PY tests/shell_script.py "$H" console.txt || fail "the script"
 (cd "$H" && SDL_VIDEODRIVER=dummy timeout -s INT 120 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
-	-warp -sound none -echo -dump V > console.txt 2>&1) || true
+	-warp -sound none -echo -dump BV > console.txt 2>&1) || true
 [ -f "$H/dump.bin" ] || { tail -20 "$H/console.txt"; fail "host folder: the session did not end (no dump)"; }
 order "$H/console.txt" "host folder"
 after "$H" "host folder"
+kept "$H" "host folder"
 $PY tools/vram2png.py "$H/dump.bin" "$OUT/shell.png" || fail "vram2png"
 $PY tools/check_vera.py "$H/dump.bin" || fail "host folder: the display does not show the bitmap"
 $PY tests/check_theme.py bars "$H/dump.bin" 3 14 5 \
@@ -167,7 +186,7 @@ $PY tests/shell_script.py "$S/card" || fail "the script"
 $PY tools/vcard.py make --mb 64 "$S/sd.img" "$S/card" >/dev/null || fail "vcard make"
 cp build/VERANDA.PRG "$S/"
 (cd "$S" && SDL_VIDEODRIVER=dummy timeout -s INT 120 "$EMU" -rom "$ROM" -sdcard sd.img -prg VERANDA.PRG \
-	-run -warp -sound none -echo -dump V > console.txt 2>&1) || true
+	-run -warp -sound none -echo -dump BV > console.txt 2>&1) || true
 [ -f "$S/dump.bin" ] || { tail -20 "$S/console.txt"; fail "SD card: the session did not end (no dump)"; }
 order "$S/console.txt" "SD card"
 mkdir -p "$S/out"
@@ -178,6 +197,7 @@ $PY tools/vcard.py ls "$S/sd.img" | while read -r line; do
 	$PY tools/vcard.py get "$S/sd.img" "$f" "$S/out/$f" >/dev/null
 done
 after "$S/out" "SD card"
+kept "$S" "SD card"
 $PY tools/vram2png.py "$S/dump.bin" "$OUT/shell-sd.png" || fail "vram2png"
 $PY tools/check_vera.py "$S/dump.bin" || fail "SD card: the display does not show the bitmap"
 $PY tests/check_theme.py bars "$S/dump.bin" 3 14 5 || fail "SD card: the theme's colours"
@@ -227,7 +247,7 @@ mkdir -p "$HH"
 hfiles "$HH"
 cp build/VERANDA.PRG "$HH/"
 (cd "$HH" && SDL_VIDEODRIVER=dummy timeout -s INT 120 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
-	-warp -sound none -echo -dump V > console.txt 2>&1) || true
+	-warp -sound none -echo -dump BV > console.txt 2>&1) || true
 [ -f "$HH/dump.bin" ] || { tail -20 "$HH/console.txt"; fail "home, host folder: the session did not end (no dump)"; }
 [ "$(hlog "$HH/console.txt")" = "$hwant" ] || { tail -20 "$HH/console.txt"; fail "home, host folder: the console has $(hlog "$HH/console.txt")"; }
 $PY tools/vram2png.py "$HH/dump.bin" "$OUT/home.png" || fail "vram2png"
@@ -238,7 +258,7 @@ hfiles "$HS/card"
 $PY tools/vcard.py make --mb 64 "$HS/sd.img" "$HS/card" >/dev/null || fail "vcard make"
 cp build/VERANDA.PRG "$HS/"
 (cd "$HS" && SDL_VIDEODRIVER=dummy timeout -s INT 120 "$EMU" -rom "$ROM" -sdcard sd.img -prg VERANDA.PRG \
-	-run -warp -sound none -echo -dump V > console.txt 2>&1) || true
+	-run -warp -sound none -echo -dump BV > console.txt 2>&1) || true
 [ "$(hlog "$HS/console.txt")" = "$hwant" ] || { tail -20 "$HS/console.txt"; fail "home, SD card: the console has $(hlog "$HS/console.txt")"; }
 ok "SD card: the same session, the shell back in its own folder each time"
 
@@ -278,7 +298,7 @@ slog() {
 srun() {                # $1 the folder (host)
 	cp build/VERANDA.PRG "$1/"
 	(cd "$1" && SDL_VIDEODRIVER=dummy timeout -s INT 120 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
-		-warp -sound none -echo -dump V > console.txt 2>&1) || true
+		-warp -sound none -echo -dump BV > console.txt 2>&1) || true
 	[ -f "$1/dump.bin" ] || { tail -20 "$1/console.txt"; fail "$1: the session did not end (no dump)"; }
 }
 echo "== a document's substitute application (V135)"
@@ -300,7 +320,7 @@ sfiles "$SS/card" subst
 $PY tools/vcard.py make --mb 64 "$SS/sd.img" "$SS/card" >/dev/null || fail "vcard make"
 cp build/VERANDA.PRG "$SS/"
 (cd "$SS" && SDL_VIDEODRIVER=dummy timeout -s INT 120 "$EMU" -rom "$ROM" -sdcard sd.img -prg VERANDA.PRG \
-	-run -warp -sound none -echo -dump V > console.txt 2>&1) || true
+	-run -warp -sound none -echo -dump BV > console.txt 2>&1) || true
 [ "$(slog "$SS/console.txt")" = "$swant" ] || { tail -20 "$SS/console.txt"; fail "subst, SD card: the console has $(slog "$SS/console.txt")"; }
 ok "SD card: the same session"
 
@@ -318,7 +338,7 @@ fprep() {               # $1 the folder, $2 make or make-big
 frun() {                # $1 the folder (host), $2 seconds
 	cp build/VERANDA.PRG "$1/"
 	(cd "$1" && SDL_VIDEODRIVER=dummy timeout -s INT "$2" "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
-		-warp -sound none -echo -dump V > console.txt 2>&1) || true
+		-warp -sound none -echo -dump BV > console.txt 2>&1) || true
 	[ -f "$1/dump.bin" ] || { tail -5 "$1/console.txt"; fail "$1: the session did not end"; }
 }
 flog() {
@@ -347,7 +367,7 @@ $FS a "$FD/card" || fail "the script (a, SD)"
 $PY tools/vcard.py make --mb 64 "$FD/sd.img" "$FD/card" >/dev/null || fail "vcard make"
 cp build/VERANDA.PRG "$FD/"
 (cd "$FD" && SDL_VIDEODRIVER=dummy timeout -s INT 300 "$EMU" -rom "$ROM" -sdcard sd.img -prg VERANDA.PRG \
-	-run -warp -sound none -echo -dump V > console.txt 2>&1) || true
+	-run -warp -sound none -echo -dump BV > console.txt 2>&1) || true
 [ "$(flog "$FD/console.txt")" = "$fwant" ] || fail "SD card: the console has $(flog "$FD/console.txt")"
 mkdir -p "$FD/out"
 $PY tools/vcard.py ls "$FD/sd.img" | while read -r line; do
@@ -397,6 +417,12 @@ ok "the progress box during a copy: $OUT/files-progress.png"
 echo "== the trash from /VERANDA/APPS (V182)"
 TS="$PY tests/shell_trash_script.py"
 TAPPS=${APPS:-$(ls -td "$HOME"/Projects/veranda-dist/pkg-*/VERANDA/APPS 2>/dev/null | head -1)}
+if [ -d "$TAPPS/Office" ]; then          # (V490) the category folders: their programs side by side here
+	rm -rf "$OUT/tapps-flat"
+	mkdir -p "$OUT/tapps-flat"
+	find "$TAPPS" -name '*.cvt' -exec cp {} "$OUT/tapps-flat/" \;
+	TAPPS=$(cd "$OUT/tapps-flat" && pwd)
+fi
 tprep() {               # $1 the folder
 	mkdir -p "$1"
 	$TS make "$1" $TAPPS || fail "the trash fixtures"
@@ -415,7 +441,7 @@ tprep "$TD/card"
 $PY tools/vcard.py make --mb 64 "$TD/sd.img" "$TD/card" >/dev/null || fail "vcard make"
 cp build/VERANDA.PRG "$TD/"
 (cd "$TD" && SDL_VIDEODRIVER=dummy timeout -s INT 300 "$EMU" -rom "$ROM" -sdcard sd.img -prg VERANDA.PRG \
-	-run -warp -sound none -echo -dump V > console.txt 2>&1) || true
+	-run -warp -sound none -echo -dump BV > console.txt 2>&1) || true
 mkdir -p "$TD/out"
 $PY tools/vcard.py ls "$TD/sd.img" | while read -r line; do
 	f=$(echo "$line" | sed 's/ *[0-9]*$//')
@@ -620,21 +646,26 @@ echo "CWR" > "$TL/Page.cwr"
 # (V207) a MIDI file and an SPV video: the library's music and video documents (prg.c's ic3_ext)
 echo "MThd" > "$TL/Page.mid"
 echo "SPV" > "$TL/Page.spv"
+# (V305) pictures and a web page: the library's picture and web page (past its records, from $1500)
+for f in Pic.bmp Pic.gif Pic.htm Pic.jpg Pic.png; do echo x > "$TL/$f"; done
 $PY tests/shell_script.py --probe "$TL/SHELL.TST" || fail "the script (tiles)"
 (cd "$TL" && SDL_VIDEODRIVER=dummy timeout -s INT 60 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
 	-warp -sound none -echo -dump RV > console.txt 2>&1) || true
 [ -f "$TL/dump.bin" ] || { tail -5 "$TL/console.txt"; fail "tiles: the session did not end"; }
-# the top folder: Docs, AppIcon, AppTile, AppTwo, AppWrite, console.txt, Note.txt, Page.cvt, Page.cwr, Page.mid, Page.spv ...
+# the top folder: Docs, AppIcon, AppTile, AppTwo, AppWrite, console.txt, Note.txt, Page.cvt, Page.cwr, Page.mid, Page.spv,
+# Pic.bmp, Pic.gif, Pic.htm, Pic.jpg, Pic.png ...
 # (V133: on the plain tile desktop: c a colour icon in palette row 12, its ink the source's 'K';
 # V156: a file with no colour icon, AppTile's Look 2 tile and AppTwo's GEOS icon, its picture
 # alone on the paper, no frame)
-$PY tests/check_theme.py tiles "$TL/dump.bin" 0:c,1:c,2:0,3:0,4:c,6:c,7:c,8:c,9:c,10:c 2:-apps/paint/tile.txt 1:apps/paint/icon.txt \
+$PY tests/check_theme.py tiles "$TL/dump.bin" 0:c,1:c,2:0,3:0,4:c,6:c,7:c,8:c,9:c,10:c,11:c,12:c,13:c,14:c,15:c 2:-apps/paint/tile.txt 1:apps/paint/icon.txt \
 	0:Folder@shell/icons3.txt "4:VIDKIT Player@shell/icons3.txt" 6:Document@shell/icons3.txt \
 	"7:Veranda Write document@shell/icons3.txt" "8:Veranda Write document@shell/icons3.txt" \
-	"9:Music document@shell/icons3.txt" "10:Video document@shell/icons3.txt" || fail "the tiles"
+	"9:Music document@shell/icons3.txt" "10:Video document@shell/icons3.txt" "11:Picture@shell/icons3.txt" \
+	"12:Picture@shell/icons3.txt" "13:Web page@shell/icons3.txt" "14:Picture@shell/icons3.txt" \
+	"15:Picture@shell/icons3.txt" || fail "the tiles"
 $PY tests/check_theme.py bars "$TL/dump.bin" 3 14 5 || fail "the tiles: the colour map"
 $PY tools/vram2png.py --color "$TL/dump.bin" "$OUT/tiles.png" || fail "vram2png"
-ok "the tiles on the plain tile desktop (V133): Docs the library's folder, AppIcon its own colour icon (Paint's, from its file's end), AppTile its own Look 2 tile's pixels alone on the paper and AppTwo its GEOS icon so (V156: no colour icon, no frame), AppWrite the library's VIDKIT Player (V207), Note.txt the library's document, Page.cvt (geoWrite's class) and Page.cwr the library's Veranda Write document (V156), Page.mid and Page.spv the library's music and video documents (V207: past its records, after overlay 17): $OUT/tiles.png"
+ok "the tiles on the plain tile desktop (V133): Docs the library's folder, AppIcon its own colour icon (Paint's, from its file's end), AppTile its own Look 2 tile's pixels alone on the paper and AppTwo its GEOS icon so (V156: no colour icon, no frame), AppWrite the library's VIDKIT Player (V207), Note.txt the library's document, Page.cvt (geoWrite's class) and Page.cwr the library's Veranda Write document (V156), Page.mid and Page.spv the library's music and video documents (V207: past its records, after overlay 17), Pic.bmp, .gif, .jpg, .png the library's picture and Pic.htm its web page (V305): $OUT/tiles.png"
 # the folder's sort (DECISIONS V80): a folder of 59 files whose names are
 # alike for 5 characters, in the reverse of their order; the shell logs
 # the sort's time (TIME SORT <entries> <cycles>); cc65's qsort took
@@ -649,7 +680,7 @@ done
 cp "$C" build/VERANDA.SYS build/VERANDA.PRG "$SR/"
 $PY tests/shell_script.py --probe "$SR/SHELL.TST" || fail "the script (sort)"
 (cd "$SR" && SDL_VIDEODRIVER=dummy timeout -s INT 60 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
-	-warp -sound none -echo -dump V > console.txt 2>&1) || true
+	-warp -sound none -echo -dump BV > console.txt 2>&1) || true
 [ -f "$SR/dump.bin" ] || { tail -5 "$SR/console.txt"; fail "sort: the session did not end"; }
 st=$(tr -d '\r' < "$SR/console.txt" | grep -a -o 'TIME SORT [0-9]* [0-9]*' | tail -1)
 sn=$(echo "$st" | cut -d' ' -f3)
@@ -675,12 +706,24 @@ $PY "$SDK/tools/mkwall.py" -o "$SP/VERANDA/WALLPAPERS/Dusk.cvt" --dusk >/dev/nul
 $PY tests/shell_speed_script.py make "$SP" || fail "the speed fixtures"
 $PY tests/shell_speed_script.py script "$SP" || fail "the speed script"
 (cd "$SP" && SDL_VIDEODRIVER=dummy timeout -s INT 120 "$EMU" -rom "$R49" -prg VERANDA.PRG -run \
-	-warp -sound none -echo -dump V > console.txt 2>&1) || true
+	-warp -sound none -echo -dump BV > console.txt 2>&1) || true
 [ -f "$SP/dump.bin" ] || { tail -5 "$SP/console.txt"; fail "speed: the session did not end"; }
 LIM="SELECT=650000,DESKSELECT=300000,DESKOPEN=4500000,MOVE=4000000,CLOSE=6000000,RESIZE=9500000"
 LIM="$LIM,FRONT=6600000,LIST=7800000,HEADER=7800000,SCROLL=1300000,ICONS=4500000,ZOOM=12800000"
 LIM="$LIM,UNZOOM=10800000,PAGE=2900000"
 $PY tests/shell_speed_script.py times "$SP/console.txt" "$LIM" > "$SP/times.txt" || { cat "$SP/times.txt"; fail "speed"; }
 $PY tools/vram2png.py --color "$SP/dump.bin" "$OUT/speed.png" >/dev/null || fail "vram2png"
+# (V561) after every session of this gate that ended with the desktop in
+# RAM: its overlays are the file's bytes (the dumps hold the banked RAM)
+np=0
+for d in $(find "$OUT" -name dump.bin | sort); do
+	r=0
+	$PY tests/check_pure.py "$d" "$C" > "$OUT/pure.txt" 2>&1 || r=$?
+	[ $r = 2 ] && continue          # (another program was loaded over them)
+	[ $r = 0 ] || { cat "$OUT/pure.txt"; fail "$d: the desktop's overlays were written (V561)"; }
+	np=$((np + 1))
+done
+[ $np -ge 6 ] || fail "only $np dumps with the desktop's overlays to check (V561)"
+ok "the desktop's overlays are the file's bytes in the banked RAM of $np sessions' dumps (tests/check_pure.py)"
 ok "the window operations under $R49 (ms): $(awk '{printf "%s %d, ", $1, $3}' "$SP/times.txt" | sed 's/, $//') ($OUT/speed.png)"
 echo "GATE shell: PASS"

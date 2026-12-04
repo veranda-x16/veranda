@@ -50,6 +50,12 @@
 #include <wallcfg.h>
 #include "shell.h"
 #include "winp.h"
+#ifdef BENCH
+void bmark(char c);
+#define BM(c) bmark(c)
+#else
+#define BM(c)
+#endif
 #pragma code-name ("OVERLAY11")
 #pragma rodata-name ("OVL11RO")
 #pragma data-name ("OVL11DATA")
@@ -61,12 +67,12 @@
 
 static unsigned char cfg[WALL_CFGLEN];          /* WALL_CFG as read */
 static unsigned char key[WALL_CFGLEN];          /* the picture shown: its name and folder */
-static unsigned char isShown = 0;               /* key is the picture shown (DATA: an
-                                                   overlay's BSS is not cleared) */
-static unsigned char loaded = 0;                /* the banks hold it */
-static unsigned char upped = 0;                 /* VRAM holds its tiles */
+static unsigned char isShown;               /* key is the picture shown (BSS, 0 at
+                                                   every start: V260; no DATA in an overlay, V561) */
+static unsigned char loaded;                /* the banks hold it */
+static unsigned char upped;                 /* VRAM holds its tiles */
 static unsigned char v3;                        /* it is of version 3: the colour chrome (V102) */
-static unsigned char isPlain = 0;               /* (V133) the one shown is the plain desktop */
+static unsigned char isPlain;               /* (V133) the one shown is the plain desktop */
 static unsigned char fell;                      /* (V162) the plain desktop for a picture not read */
 typedef char winSize[sizeof (struct win) == 256 ? 1 : -1];     /* (gui.s's WINSZ) */
 static unsigned int tileLen;                    /* its tiles' bytes */
@@ -75,7 +81,7 @@ unsigned char wRows[2];                         /* its palette rows: the first, 
 #define rows wRows[1]
 static unsigned char wpal[2][WALL_ROWS * 32];   /* its rows, light and dark */
 static unsigned char dx0[NDIRTY], dy0[NDIRTY], dx1[NDIRTY], dy1[NDIRTY];
-static unsigned char nd = 0;
+static unsigned char nd;
 
 /* the kernel reads strings and buffers below $A000 only: this overlay's
    own (at $A000) go through the resident part's str, buf and msg */
@@ -155,16 +161,17 @@ static void palAt(unsigned char e)
 }
 
 /* the picture's rows of the mode; row 15 (a covered card's) and 14 (its
-   highlight, until the kernel makes it the highlight's) the paper */
+   highlight, until the kernel makes it the highlight's) the paper: the
+   theme's palette entry 0 (V620: not read from VRAM, which holds the
+   start screen's sage meanwhile) */
 static void palette(void)
 {
     unsigned char a, b;
     unsigned int i;
     const unsigned char *p = wpal[theme.dark ? 1 : 0];
-    palAt(0);
-    a = VREG(0x9F23);
-    VREG(0x9F20) = 1;                   /* (two reads in a row: cc65 may make them one) */
-    b = VREG(0x9F23);
+    i = theme.dark ? theme_colour(0, 1) : theme.paper;
+    a = i;
+    b = i >> 8;
     palAt(row0 << 4);
     for (i = 0; i < rows * 32; ++i)
         VREG(0x9F23) = p[i];
@@ -301,6 +308,7 @@ unsigned char wall_load(void)
     unsigned char m = wallMode, pat = deskPat, same, pl;
     unsigned long t0;
     readCfg();
+    BM('t');
     /* (V176) at 640 x 240 and 320 x 240 (graphMode not MODE_640x480, 0) a
        picture (80 x 60 cards) is the plain tile desktop: its colour icons */
     pl = cfg[WALL_KIND] == WALL_PLAIN || (graphMode && cfg[WALL_KIND] == WALL_PICTURE);
@@ -322,6 +330,7 @@ unsigned char wall_load(void)
                                                    banks (its covers' marks were stale) */
         }
         pl |= fell;
+        BM('u');
         t0 = cycles();
         if (!tileMode()) {
             keep();

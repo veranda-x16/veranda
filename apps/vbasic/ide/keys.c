@@ -392,11 +392,24 @@ static void state_log(void)
 #endif
 }
 
+/* (V600) asideVector while AI help asks Veranda Ask (B_AI): put aside */
+void ai_aside(void)
+{
+    if (ai_wait & 0x40)
+        ai_wait |= 0x80;
+}
+
 void ide_tick(void)
 {
     signed char w;
     unsigned int y;
     edit_idle = 0;
+    appUnsaved = modified ? 0x80 : 0;   /* (V500: the desktop's Shut down asks, V381) */
+    if (ai_wait & 0x80) {               /* (V600) back from Veranda Ask: its answer */
+        XCALL(B_AI, ai_back);
+        XCALL(B_CMD, ai_free);
+    } else if (ai_wait & 0x10)          /* (V676) a retry to send */
+        XCALL(B_AI, ai_resend);
     if (help_open) {
         edit_idle = 1;
         return;

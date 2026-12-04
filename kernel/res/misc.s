@@ -60,6 +60,55 @@ LogNL:
 	sta EMU_STDOUT
 	rts
 
+.ifdef BENCH
+; (V560, the speed bench's test kernel: tools/speed_bench.sh) a mark on the
+; emulator's console, "@<a> <the cycle counter, 8 hex digits>"; a, x kept
+.export BMark
+BENCH_STEP = $9EFF              ; the bench shell's step (the core's last byte)
+BMark:	pha
+	lda #10
+	sta EMU_STDOUT
+	lda #'@'
+	sta EMU_STDOUT
+	pla
+	pha
+	sta EMU_STDOUT
+	lda #' '
+	sta EMU_STDOUT
+	lda EMU_CLOCK           ; (latches)
+	pha
+	lda EMU_CLOCK+1
+	pha
+	lda EMU_CLOCK+2
+	pha
+	lda EMU_CLOCK+3
+	jsr @hex
+	pla
+	jsr @hex
+	pla
+	jsr @hex
+	pla
+	jsr @hex
+	lda #10
+	sta EMU_STDOUT
+	pla
+	rts
+@hex:	pha
+	lsr
+	lsr
+	lsr
+	lsr
+	jsr @d
+	pla
+	and #$0F
+@d:	cmp #10
+	bcc @1
+	adc #'A' - '0' - 10 - 1
+@1:	adc #'0'
+	sta EMU_STDOUT
+	rts
+.endif
+
 ; the classic calls that take flags: N set recover, else C set ink, C clear
 ; paper. The flags would not survive the bank gate: a = the wide mode.
 k_DrawLine:

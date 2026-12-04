@@ -39,7 +39,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import shell_script as S  # noqa: E402
 
-IDE_BAR = '"VeraBASIC" "File" "Edit" "Search" "Run" "Help"'
+IDE_BAR = '"VeraBASIC" "File" "Edit" "Search" "Run" "Ask" "Help"'
 APP_BAR = '"Bird Watch" "File" "Birds"'
 F_MAKE, F_QUIT = 5, 6               # the editor's File menu (ide/cmd.c)
 A_SAVE, A_ASIDE, A_QUIT = 0, 1, 2   # Bird Watch's File menu

@@ -347,7 +347,22 @@ def run(d):
     tool = cs.PENCIL
     snaps = []
     stroke_i = 0
-    hist = []
+    hist, redo = [], []                 # (V523) the history: undone, redone
+    mods = [0]
+
+    def push():
+        hist.append(bytes(pic.p))
+        del redo[:]
+
+    def undo():
+        if hist:
+            redo.append(bytes(pic.p))
+            pic.p = bytearray(hist.pop())
+
+    def redo1():
+        if redo:
+            hist.append(bytes(pic.p))
+            pic.p = bytearray(redo.pop())
 
     def pp(pt):
         return (min(max(pt[0] - cs.VX + scr[0], 0), PW - 1), min(max(pt[1] - cs.VY + scr[1], 0), PH - 1))
@@ -364,7 +379,7 @@ def run(d):
                 fail('stroke %d: no samples in the console' % stroke_i)
             sm = strokes[stroke_i]
             stroke_i += 1
-            hist.append(bytes(pic.p))
+            push()
             if tool == cs.BRUSH:
                 pic.brush(*sm[0], *sm[0])
                 for i in range(1, len(sm)):
@@ -386,7 +401,7 @@ def run(d):
             if tool == cs.SELECT:
                 sel = (l, t, r, b)
                 continue
-            hist.append(bytes(pic.p))
+            push()
             if tool == cs.LINE:
                 pic.line(x0, y0, x1, y1)
             elif tool in (cs.RECT, cs.BOX):
@@ -396,27 +411,34 @@ def run(d):
         elif k == 'click':
             x, y = pp(s[1])
             if tool == cs.FILL:
-                hist.append(bytes(pic.p))
+                push()
                 pic.fill(x, y)
             elif tool == cs.PICK:
                 pic.a = pic.get(x, y)
-        elif k == 'menu' and s[1] == 'edit' and s[2] == 0:     # (undo exchanges: again, the change back)
-            cur = bytes(pic.p)
-            pic.p = bytearray(hist.pop())
-            hist.append(cur)
-        elif k == 'menu' and s[1] == 'edit' and s[2] in (1, 2):      # cut, copy
+        elif k == 'menu' and s[1] == 'edit' and s[2] == 0:     # (V523) undo: the history's last change
+            undo()
+        elif k == 'menu' and s[1] == 'edit' and s[2] == 1:     # redo
+            redo1()
+        elif k == 'mods':
+            mods[0] = s[1]
+        elif k == 'key' and mods[0] == 4 and s[1] in (cs.CTRL_Z, cs.CTRL_Y):     # (the kernel's menu keys, V520)
+            undo() if s[1] == cs.CTRL_Z else redo1()
+        elif k == 'menu' and s[1] == 'edit' and s[2] in (2, 3):      # cut, copy
             l, t, r, b = sel
             clip = [bytes(pic.p[y * PW + l:y * PW + r + 1]) for y in range(t, b + 1)]
-            if s[2] == 1:
+            if s[2] == 2:
+                push()
                 for y in range(t, b + 1):
                     pic.span(l, r, y, 0)
         elif k == 'paste':
             x, y = pp(s[1])
+            push()
             for j, row in enumerate(clip):
                 for i, c in enumerate(row):
                     if 0 <= x + i < PW and 0 <= y + j < PH:
                         pic.p[(y + j) * PW + x + i] = c
         elif k == 'textat':
+            push()
             box = [ln for ln in lines if ln.startswith('CPB ')]
             rows = [ln for ln in lines if ln.startswith('CPT ')]
             if not box or not rows:
@@ -441,7 +463,8 @@ def run(d):
     names = ['pencil', 'line', 'rectangle', 'filled rectangle', 'oval', 'filled oval', 'fill (inside; 6 seeds: its passes)',
              'fill (the background)', 'eraser', 'eyedropper, pencil', 'undo',
              'scrolled, pencil', 'brush', 'spray', 'a long brush stroke', 'undo (the long stroke)',
-             'undo again (the long stroke back)', 'text', 'copy, paste', 'cut', 'the palette (the picture unchanged)']
+             'undo (the spray)', 'Ctrl+Z (the brush)', 'undo (the scrolled pencil)', 'redo (the pencil)',
+             'Ctrl+Y (the brush)', 'redo twice (the long stroke back)', 'text', 'copy, paste', 'cut', 'the palette (the picture unchanged)']
     for i, want in enumerate(snaps):
         f = os.path.join(d, 'STEP%s.PIC' % chr(65 + i))
         if not os.path.exists(f):
@@ -453,10 +476,20 @@ def run(d):
     print('ok    each tool exactly as the reference (%s): %d steps' % (', '.join(names), len(snaps)))
     # (V271) undo after a long stroke (its rows kept as it reached them): the picture before it, byte for byte
     i = names.index('undo (the long stroke)')
-    if snaps[i] != snaps[i - 2] or snaps[i + 1] != snaps[i - 1] or snaps[i] == snaps[i - 1]:
-        fail('undo after the long stroke: not the picture before it, or undo again not the stroke')
-    print('ok    undo after a long stroke (%d rows changed): the picture before it exactly; undo again: the stroke back'
+    if snaps[i] != snaps[i - 2] or snaps[i] == snaps[i - 1]:
+        fail('undo after the long stroke: not the picture before it')
+    print('ok    undo after a long stroke (%d rows changed): the picture before it exactly'
           % sum(1 for y in range(PH) if snaps[i][y * PW:(y + 1) * PW] != snaps[i - 1][y * PW:(y + 1) * PW]))
+    # (V523) four levels back, each the picture before its change; four forward, each the picture after it
+    back = [snaps[i - 2], snaps[i - 3], snaps[i - 4], snaps[i - 5]]
+    got = snaps[i:i + 4]
+    if got != back:
+        fail('the history: the four undos are not the four pictures before (%s)'
+             % ', '.join(str(a == b) for a, b in zip(got, back)))
+    if snaps[i + 4] != snaps[i - 4] or snaps[i + 5] != snaps[i - 3] or snaps[i + 6] != snaps[i - 1]:
+        fail('the history: the redos are not the pictures after their changes')
+    print('ok    the history (V523): four undos (Edit > Undo, Ctrl+Z through the kernel\'s menu keys) each the '
+          'picture before its change, byte for byte; four redos (Edit > Redo, Ctrl+Y) back to the last')
     # (V171) the Photo Scrap of the copy: black and white, a pixel ink when
     # its palette colour's R + G + B < 23
     import glob

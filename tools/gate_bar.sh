@@ -82,6 +82,7 @@ run() {
 		cp "$OUT/b-prefs/Preferences.cvt" "$OUT/b-paint/Paint.cvt" "$d/card/VERANDA/APPS/"
 		[ -n "$3" ] && cp "$OUT/b-paint/Paint.cvt" "$d/card/VERANDA/AUTOSTART.cvt"
 		echo "V71" > "$d/card/VERANDA/.SYSTEM/LAYOUT.LOG"
+		echo "V490" > "$d/card/VERANDA/.SYSTEM/FOLDERS.LOG"
 		$PY tools/vcard.py make --mb 64 "$d/sd.img" "$d/card" >/dev/null || fail "vcard make"
 	fi
 	$PY tests/bar_script.py "$1" "$2" > "$d/mouse.txt" || fail "tests/bar_script.py $1"

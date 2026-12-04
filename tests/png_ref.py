@@ -48,10 +48,47 @@ def filt(rows, bpp, choose):
     return bytes(out)
 
 
+# (V323) Adam7's passes: the first column and row, the steps
+ADAM7 = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)]
+
+
+def passes(w, h):
+    """(V323) Adam7's passes that have pixels: (xs, ys, dx, dy, width, height)"""
+    out = []
+    for xs, ys, dx, dy in ADAM7:
+        pw, ph = (w - xs + dx - 1) // dx if w > xs else 0, (h - ys + dy - 1) // dy if h > ys else 0
+        if pw and ph:
+            out.append((xs, ys, dx, dy, pw, ph))
+    return out
+
+
+def unpack(row, w, depth, ch):
+    """a packed row's samples, a list for each pixel"""
+    if depth == 8:
+        v = list(row)
+    elif depth == 16:
+        v = [(row[i] << 8) | row[i + 1] for i in range(0, len(row), 2)]
+    else:
+        v = []
+        for byte in row:
+            for k in range(8 // depth):
+                v.append((byte >> (8 - depth * (k + 1))) & ((1 << depth) - 1))
+    return [v[x * ch:(x + 1) * ch] for x in range(w)]
+
+
 def png(w, h, depth, ctype, rows, plte=None, trns=None, choose=lambda y: 0, level=9, interlace=0, split=None):
     ch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype]
     bpp = max(1, ch * depth // 8)
-    data = zlib.compress(filt(rows, bpp, choose), level)
+    if interlace == 7:                  # (V323) the rows as Adam7's passes, each filtered alone
+        px = [unpack(r, w, depth, ch) for r in rows]
+        raw = b''
+        for xs, ys, dx, dy, pw, ph in passes(w, h):
+            sub = [pack([v for x in range(xs, w, dx) for v in px[y][x]], depth) for y in range(ys, h, dy)]
+            raw += filt(sub, bpp, choose)
+        data = zlib.compress(raw, level)
+        interlace = 1
+    else:
+        data = zlib.compress(filt(rows, bpp, choose), level)
     out = SIG + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, depth, ctype, 0, 0, interlace))
     if plte:
         out += chunk(b'PLTE', bytes(c for rgb in plte for c in rgb))
@@ -144,10 +181,10 @@ def make(kind):
             img[r.randrange(h)][r.randrange(w)] = r.randrange(256)
         rows = [bytes(row) for row in img]
         return png(w, h, 8, 0, rows, choose=lambda y: 2 if y else 1, level=6)
-    if kind == 'interlaced':
+    if kind == 'interlaced':           # (V323: Adam7's passes; Gemini refuses it)
         w, h = 16, 16
-        rows = [bytes(16) for _ in range(h)]
-        return png(w, h, 8, 0, rows, interlace=1)
+        rows = [bytes((x * 16 + y * 5) & 255 for x in range(w)) for y in range(h)]
+        return png(w, h, 8, 0, rows, interlace=7)
     if kind == 'corrupt':               # a broken deflate stream (CRCs right)
         good = make('gray8')
         i = good.index(b'IDAT') + 4
@@ -186,7 +223,9 @@ def make(kind):
 
 # ---------------------------------------------------------------- the reference decoder
 
-def decode(data):
+def decode(data, bg=(255, 255, 255)):
+    """(w, h, rows of (r, g, b)); alpha over bg (V323: Veranda Pictures'
+    theatre; white elsewhere); Adam7's passes at their places"""
     assert data[:8] == SIG
     p, idat, plte, trns = 8, b'', None, None
     while p < len(data):
@@ -202,40 +241,56 @@ def decode(data):
         elif t == b'IDAT':
             idat += d
         p += 12 + n
-    if inter:
-        raise ValueError('interlaced')
     raw = zlib.decompress(idat)
     ch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype]
     bpp = max(1, ch * depth // 8)
-    rb = (w * ch * depth + 7) // 8
-    prev = bytes(rb)
-    out = []
     pal = None
     if ctype == 3:
         pal = []
         for i, (cr, cg, cb) in enumerate(plte):
             a = trns[i] if trns and i < len(trns) else 255
-            pal.append(tuple(over(c, a) for c in (cr, cg, cb)))
-    for y in range(h):
-        f = raw[y * (rb + 1)]
-        line = bytearray(raw[y * (rb + 1) + 1:(y + 1) * (rb + 1)])
-        for i in range(rb):
-            a = line[i - bpp] if i >= bpp else 0
-            b = prev[i]
-            c = prev[i - bpp] if i >= bpp else 0
-            line[i] = (line[i] + (0, a, b, (a + b) >> 1, paeth(a, b, c))[f]) & 255
-        prev = bytes(line)
-        out.append(pixels(line, w, depth, ctype, pal))
-    return w, h, out
+            pal.append(tuple(over(c, a, k) for c, k in zip((cr, cg, cb), bg)))
+    pos = [0]
+
+    def rows_of(pw, ph):
+        rb = (pw * ch * depth + 7) // 8
+        prev = bytes(rb)
+        out = []
+        for y in range(ph):
+            p = pos[0]
+            f = raw[p]
+            line = bytearray(raw[p + 1:p + 1 + rb])
+            pos[0] = p + 1 + rb
+            for i in range(rb):
+                a = line[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                line[i] = (line[i] + (0, a, b, (a + b) >> 1, paeth(a, b, c))[f]) & 255
+            prev = bytes(line)
+            out.append(pixels(line, pw, depth, ctype, pal, bg))
+        return out
+    if not inter:
+        return w, h, rows_of(w, h)
+    img = [[None] * w for _ in range(h)]
+    for xs, ys, dx, dy, pw, ph in passes(w, h):
+        for k, row in enumerate(rows_of(pw, ph)):
+            for i, v in enumerate(row):
+                img[ys + k * dy][xs + i * dx] = v
+    return w, h, img
 
 
-def over(c, a):
-    """c (0-255) with alpha a over white, as img.c does it"""
-    x = c * a + 255 * (255 - a)
+def interlaced(data):
+    """(V323) Adam7 or not"""
+    return data[8 + 8 + 12] == 1
+
+
+def over(c, a, bg=255):
+    """c (0-255) with alpha a over white (V323: or over bg), as img.c does it"""
+    x = c * a + bg * (255 - a)
     return (x + 1 + (x >> 8)) >> 8
 
 
-def pixels(line, w, depth, ctype, pal):
+def pixels(line, w, depth, ctype, pal, bg=(255, 255, 255)):
     ch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype]
     if depth < 8:
         s = []
@@ -255,10 +310,10 @@ def pixels(line, w, depth, ctype, pal):
     if ctype == 3:
         return [pal[v[0]] for v in px]
     if ctype == 4:
-        return [(over(v[0], v[1]),) * 3 for v in px]
+        return [tuple(over(v[0], v[1], k) for k in bg) for v in px]
     if ctype == 2:
         return [tuple(v) for v in px]
-    return [tuple(over(c, v[3]) for c in v[:3]) for v in px]
+    return [tuple(over(c, v[3], k) for c, k in zip(v[:3], bg)) for v in px]
 
 
 # ---------------------------------------------------------------- as the viewer shows it (img.c's rules)
@@ -376,6 +431,38 @@ def shown(data):
     while len(out) < th * 8:
         out.append([15] * (tw * 8))
     return mode, colours, ow, oh, tw, th, tx, ty, out
+
+
+def mode_of(data):
+    """the colours' mode png_open chooses (GRAY, COLOUR, DIRECT)"""
+    w, h, depth, ctype, plte, trns = info(data)
+    if ctype != 3:
+        return GRAY if ctype in (0, 4) else COLOUR
+    return DIRECT if len(plte) <= 16 else GRAY if all(r == g == b for r, g, b in plte) else COLOUR
+
+
+def indices(data):
+    """(V300, gate picdec) a palette picture's rows of indices"""
+    w, h, depth, ctype, plte, trns = info(data)
+    raw = zlib.decompress(b''.join(chunks(data, b'IDAT')))
+    rb = (w * depth + 7) // 8
+    prev = bytes(rb)
+    out = []
+    for y in range(h):
+        f = raw[y * (rb + 1)]
+        line = bytearray(raw[y * (rb + 1) + 1:(y + 1) * (rb + 1)])
+        for i in range(rb):
+            a = line[i - 1] if i >= 1 else 0
+            b = prev[i]
+            c = prev[i - 1] if i >= 1 else 0
+            line[i] = (line[i] + (0, a, b, (a + b) >> 1, paeth(a, b, c))[f]) & 255
+        prev = bytes(line)
+        s = []
+        for byte in line:
+            for k in range(8 // depth):
+                s.append((byte >> (8 - depth * (k + 1))) & ((1 << depth) - 1))
+        out.append(s[:w])
+    return out
 
 
 def dither(mode, c, ci, ox, oy):

@@ -1,0 +1,12 @@
+# Veranda application header (tools/vpack.py)
+name        = Veranda Shop
+class       = VerandaShop
+version     = 1.0
+author      = Veranda
+description = Veranda's optional programs, free: install, update and remove them one by one.
+mode        = 640x480
+api         = 6
+icon        = icon.pbm
+tile        = tile.txt
+icon3       = icon.txt
+overlays    = banked

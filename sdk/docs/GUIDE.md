@@ -71,6 +71,21 @@ stay above MEMTOP, `$8800`; `SYS 35328` or RBOOT from BASIC goes back to
 the desktop, in the folder the shell showed; the application itself is not
 resumed); with any other `r1` it frees everything. Its argument is a
 command typed into BASIC, or 0.
+`r1 = TOBASIC_OFF` then turns the computer off, `TOBASIC_RESET` restarts
+it, and `TOBASIC_HINT` has BASIC say how to start Veranda again (API 10;
+the desktop's Veranda > Shut down... uses them).
+
+A program that holds work not saved yet sets bit 7 of `appUnsaved` and
+clears it when the work is saved (API 10; Veranda clears it when a
+program starts):
+
+```c
+appUnsaved = modified ? 0x80 : 0;      /* each main loop pass, say */
+```
+
+If the program is put aside with Alt+Tab, Veranda keeps the bit with it,
+and the desktop's Shut down asks about the program before it turns the
+computer off ("Save it first?": Yes brings the program back).
 
 ## 2. The screen and drawing
 
@@ -654,8 +669,20 @@ Veranda keeps for itself; a new one replaces the one playing, and the
 user's settings (sounds off, the volume, the menu ticks) apply. The kernel
 already plays them at its own events (start-up, a program's start, a desk
 accessory, a dialog box with YES and NO, the alarm, the way to BASIC). After `blankDelay` seconds without input (600 at
-start-up, 0: never) the screen goes dark; the key or the click that wakes
-it is not passed to the program.
+start-up, 0: never) the screen saver the user chose in Preferences
+starts, or the screen goes dark (DECISIONS V350); the key or the click
+that wakes it is not passed to the program. Your program keeps running
+under the saver: it draws to its own screen as always, and the screen
+comes back as it drew it. The saver turns VERA's layers off (DC_VIDEO's
+bits 4-5) and draws with sprites 8-127 and its own palette rows; while
+it shows, `screenSaver` ($057E, API 9) is $80 plus the layer bits as your
+program has them: if you read DC_VIDEO's layer bits, OR `screenSaver` in
+(`theme_map_on()` does). Turning a layer on ends the saver. To keep the
+saver away while something must stay on the screen (a video playing),
+set `blankDelay` to 0 and put it back after: a saver or a dark screen
+showing then comes back at once. Sprites 0-7 are yours; the saver
+starts only when sprites 8-127 are all zero (else the screen goes dark
+instead).
 
 **When a program crashes.** A `BRK` (also what a jump into memory full of
 zeros runs into), a call to `Panic`, or a stack nearly full in the
@@ -810,9 +837,10 @@ returns 0 when one is). Veranda's own accessories (`apps/dex`,
 window with a title bar and a close box, buttons, text fields, boxes,
 and the system's data files (in `/VERANDA/.SYSTEM`); `SysPrefs` reads
 and sets the system's settings and its alarm table (DECISIONS V56).
-Accessories, like applications, live in `/VERANDA/APPS`: list them from
-there (`vr_cd(VR_APPS)` before the `DBGETFILES` box, `vr_cdback()`
-after `GetFile` returns).
+Accessories, like applications, live in `/VERANDA/APPS`, in its Office
+folder (DECISIONS V491): list them from there (`vr_desk()` before
+the `DBGETFILES` box: Office, else APPS; `vr_cdback()` after `GetFile`
+returns).
 
 **The card's folders** (`#include <vrpath.h>`, DECISIONS V71):
 `/VERANDA` the system, `/VERANDA/APPS` the applications and accessories,
@@ -827,6 +855,18 @@ the system's folders (the shell does so itself too), and current, so its
 first Open and Save go there. The paths are veranda.h's `VR_SYSDIR`,
 `VR_APPSDIR`, `VR_DATADIR`, `VR_DOCSDIR`, and `VR_DATAPATH`
 (`"//VERANDA/.SYSTEM/:"`, for `FOpen` by a path).
+
+**The programs' category folders** (DECISIONS V490): `/VERANDA/APPS`
+holds a folder for each kind of program, `VR_CATS` in vrpath.h (Office,
+Graphics, Music and Video, Internet, Programming, Tools, Games, AI);
+Veranda Update stays in APPS itself, and a user's own programs may be
+anywhere among them. A program that starts or looks for another one
+asks `vr_app("Veranda Ask")`: it tries APPS, then each category folder,
+then `/VERANDA` and the root (a ChDir and an open each, never a listing),
+makes the folder current and returns its path (0: none). Programs
+looked for in `/VERANDA/APPS` alone (built before V490) miss those in
+the folders; a `START.REQ` naming `/VERANDA/APPS/<name>` still works, as
+the desktop looks for the name when it is not there.
 
 ```c
 /* example: deskacc */
@@ -889,6 +929,24 @@ is). Each returns 0 or an error, those that return a length 0 for none.
   `textkit.h` lists what your program gives it (a `tkapp.h` of your own:
   the dialog boxes, the status bar, its configuration); Veranda Edit and
   VeraBASIC both compile it.
+- **Pictures from files?** `src/pic/` has the picture decoders as
+  sources (DECISIONS V300): PNG and JPEG (Veranda Gemini's, in
+  assembly), GIF and BMP (in C), and inflate, gzip and CRC-32 (Veranda
+  Update's inflate). `pixsink.h` is the interface: a decoder reads its
+  file through a `picconf.h` of your own and hands each output row,
+  already scaled to the size you ask for, to your sink a pixel at a time
+  (red, green, blue, and the index for a small palette). Their work area
+  is 38,400 bytes of VRAM (PIC_WORK in pixsink.h, by default the back
+  screen from `$09600`); each goes into an overlay of yours (PNG_OVL,
+  JPG_OVL, INFL_OVL for the assembly, cl65's segment options for the C).
+  Veranda Gemini and Veranda Update compile them. Veranda Pictures
+  (DECISIONS V321-V324) turns on more: `JPG_SCALED` (JPEG at 1/2 and 1/4
+  by reduced transforms, beside 1/8), `JPG_FASTHUF` (its Huffman codes by
+  tables of the next 8 bits), `JPG_EXIF` (`jorient`, EXIF's orientation),
+  `JPG_ROVL` (the IDCT and the rows in a second overlay), `PNG_ZTAB`
+  (inflate.s's table inflate in place of the bit-by-bit one), `PNG_ADAM7`
+  (interlaced pictures) and `PNG_BG` (alpha over `png_bg`); each decoder
+  may have a work area of its own (`-D PIC_WORK=...` for its files).
 
 ```c
 /* example: clip */

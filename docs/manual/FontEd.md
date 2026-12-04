@@ -9,15 +9,15 @@ from an existing one.
 
 ## Start it
 
-Double-click **FontEd** in `/VERANDA/APPS`. It works in
+Double-click **FontEd** in `/VERANDA/APPS/Graphics`. It works in
 `/VERANDA/FONTS`.
 
 ## The screen
 
 - The title bar shows the font, its size, and a * when it has changed.
   Its close box quits, as **Quit** does.
-- The buttons in the toolbar: **Open**, **Save**, **New size**, **Quit**;
-  **Width - +** and **Base - +**.
+- The buttons in the toolbar: **Open** (Ctrl+O), **Save** (Ctrl+S), **New size**,
+  **Quit** (Ctrl+Q); **Width - +** and **Base - +**.
 - On the left, the letter in a large grid. The baseline row is marked.
 - On the right, the 96 characters of the font. Click one to edit it.
 - A **preview** in the font you edit, under the characters.

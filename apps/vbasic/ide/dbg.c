@@ -891,3 +891,24 @@ void dbg_press(void)
     sel = i;
     dbg_draw();
 }
+
+/* (V600) AI help's Explain (B_AIT's ai_dbg, aitext.c): the pane's state
+   to main RAM (AIS, AIE: ide.h); the values are the runtime's answers,
+   read there with dget */
+void dbg_aiget(void)
+{
+    unsigned char *p = AIS;
+    p[AS_SRC] = (unsigned char)bsrc;
+    p[AS_SRC + 1] = bsrc >> 8;
+    p[AS_WHY] = reason;
+    p[AS_PROC] = cproc_;
+    p[AS_NSTK] = nstk;
+    p[AS_ARR] = arr;
+    p[AS_VTOP] = vtop;
+    p[AS_VROWS] = vrows;
+    p[AS_VREQ0] = vreq0;
+    memcpy(p + AS_WBAD, wbad, NW);
+    memcpy(p + AS_WATCH, watch, NW * 40);
+    strncpy(AIE, ebuf, AIEN - 1);
+    AIE[AIEN - 1] = 0;
+}

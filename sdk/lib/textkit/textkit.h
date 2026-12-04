@@ -89,6 +89,11 @@
 #ifndef TK_UNTITLED
 #define TK_UNTITLED "Untitled.txt"
 #endif
+/* (V640) the temporary file made the document: vrsave.h's vr_commit, or a
+   program's own call of it (VeraBASIC's editor: from another bank) */
+#ifndef TK_COMMIT
+#define TK_COMMIT vr_commit
+#endif
 #ifndef TK_TMPNAME
 #define TK_TMPNAME "~VEDIT.TMP"
 #endif
@@ -198,7 +203,13 @@ extern unsigned char bars_dirty;        /* 1 the status line, 2 the title, 4 the
 #define B_TITLE  2
 #define B_SCROLL 4
 extern const struct vrwin tk_win;       /* the window (vrwin.h) */
-extern char tk_line[81];
+/* (V640) the bars' texts: Veranda Edit's title is a name of up to 63
+   characters, " *", "  -  " and a folder of up to 40 (it ran past 81 into
+   the next variables); a program whose texts are shorter may define it */
+#ifndef TK_LINE_LEN
+#define TK_LINE_LEN 116
+#endif
+extern char tk_line[TK_LINE_LEN];
                 /* the bars' text (tk_status, tk_title) */
 void view_init(void);
 void view_frame(void);

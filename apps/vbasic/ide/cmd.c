@@ -60,11 +60,11 @@ void cmd_export(void)
  ---------------------------------------------------------------*/
 struct item { const char *text; unsigned char type; void *p; };
 struct menuh { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[1]; };
-extern struct menuh mi_vb, mi_file, mi_edit, mi_search, mi_run, mi_help, mi_bar;
-extern char mi_text[560];
+extern struct menuh mi_vb, mi_file, mi_edit, mi_search, mi_run, mi_ask, mi_help, mi_bar;
+extern char mi_text[594];
 
 #define G "\x1f"
-static const char *const names[36] = {
+static const char *const names[39] = {
     "New\tCtrl N", "Open...\tCtrl O", G "Save\tCtrl S", "Save as...\tCtrl Shift S",
     G "Save program...", "Make application...", G "Quit\tCtrl Q",
     "Undo\tCtrl Z", G "Cut\tCtrl X", "Copy\tCtrl C", "Paste\tCtrl V",
@@ -74,11 +74,12 @@ static const char *const names[36] = {
     "Run\tCtrl R", "Check\tCtrl K", "Stop", "Output\tF5",
     G "Continue\tF6", "Step\tF7", "Step over\tF10", "Step out\tF11",
     G "Breakpoint\tF9", "Add a watch...\tCtrl W", G "Trace (TRON)", "The trace\tF12",
+    "Fix or change program...", "Write a program...", "Explain the error",
     "Help on the word\tF1", G "Contents", "Index", "Tutorial",
     "Error messages",
 };
-static struct menuh *const menus[5] = { &mi_file, &mi_edit, &mi_search, &mi_run, &mi_help };
-static const unsigned char first[6] = { 0, 7, 14, 19, 31, 36 };
+static struct menuh *const menus[6] = { &mi_file, &mi_edit, &mi_search, &mi_run, &mi_ask, &mi_help };
+static const unsigned char first[7] = { 0, 7, 14, 19, 31, 34, 39 };
 
 static unsigned int mi_at;
 
@@ -113,12 +114,12 @@ static unsigned int build(unsigned char m)
 
 void cmd_layout(void)
 {
-    static struct menuh *const subs[6] = { &mi_vb, &mi_file, &mi_edit, &mi_search, &mi_run, &mi_help };
+    static struct menuh *const subs[7] = { &mi_vb, &mi_file, &mi_edit, &mi_search, &mi_run, &mi_ask, &mi_help };
     unsigned int x = 0, w;
     unsigned char i;
     UseFont(FONT_UI);                   /* (the menus' font: theme_menus, V79) */
     mi_at = 0;
-    for (i = 0; i < 6; ++i) {
+    for (i = 0; i < 7; ++i) {
         w = (i ? build(i - 1) : strw("About VeraBASIC")) + 8;
         subs[i]->left = x;
         subs[i]->right = x + w;

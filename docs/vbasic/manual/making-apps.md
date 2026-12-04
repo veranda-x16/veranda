@@ -129,7 +129,7 @@ In the editor, **File > Make application...**:
    Choose another folder if you want it elsewhere; a name without
    `.cvt` gets it. An application of that name already there is replaced
    after a question.
-4. VeraBASIC Run's file is read from `/VERANDA/APPS` (or the card's top
+4. VeraBASIC Run's file is read from `/VERANDA/APPS/Programming` (else `/VERANDA/APPS`, or the card's top
    folder) and the application written: the status bar says *Written:
    Bird Watch.cvt*.
 

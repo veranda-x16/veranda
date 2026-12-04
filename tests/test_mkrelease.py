@@ -56,9 +56,9 @@ def package(root, extra):
     base = {
         'VERANDA/VERANDA.PRG': b'prg' * 100, 'VERANDA/AUTOBOOT.X16': b'prg' * 100,
         'VERANDA/VERANDA.SYS': b'sys' * 300, 'VERANDA/RBOOT': b'rb', 'VERANDA/SHELL.cvt': cvt('Shell'),
-        'VERANDA/APPS/Paint.cvt': cvt('VerandaPaint'), 'VERANDA/APPS/Veranda Calc.cvt': cvt('VerandaCalc'),
-        'VERANDA/APPS/Veranda Write.cvt': cvt('CmdrWrite'),
-        'VERANDA/APPS/Colour Paint.cvt': cvt('ColourPaint'),     # (V173: next to Paint)
+        'VERANDA/APPS/Graphics/Paint.cvt': cvt('VerandaPaint'), 'VERANDA/APPS/Office/Veranda Calc.cvt': cvt('VerandaCalc'),
+        'VERANDA/APPS/Office/Veranda Write.cvt': cvt('CmdrWrite'),
+        'VERANDA/APPS/Graphics/Colour Paint.cvt': cvt('ColourPaint'),     # (V173: next to Paint)
         'VERANDA/README.txt': b'geoWrite, TopDesk and geoChess are ports for personal use: do not share this folder.\n',
         'PC/update_server.py': b'# server\n', 'DOCUMENTS/VeraBASIC Examples/Dice.bas': b'10 PRINT\n',
         'TILEHW/TILEHW.PRG': b'hw',
@@ -102,9 +102,9 @@ n = 0
 P = os.path.join(W, 'pkg')
 ports = {'VERANDA/APPS/geoWrite.cvt': cvt('geoWrite', 'Tony Requist'),
          'VERANDA/APPS/TopDesk.cvt': cvt('TopDesk', 'GEOS-USER-CLUB'),
-         'VERANDA/APPS/geoChess.cvt': cvt('GeoChess', 'Scott Hutter'),
-         'DOCUMENTS/Letter.geoWrite': b'a document', 'VERANDA/APPS/MOD Player.cvt': cvt('ModPlayer'),
-         'VERANDA/APPS/Solitaire.cvt': cvt('Solitaire')}
+         'VERANDA/APPS/Games/geoChess.cvt': cvt('GeoChess', 'Scott Hutter'),
+         'DOCUMENTS/Letter.geoWrite': b'a document', 'VERANDA/APPS/Music and Video/MOD Player.cvt': cvt('ModPlayer'),
+         'VERANDA/APPS/Games/Solitaire.cvt': cvt('Solitaire')}
 # (V198) Veranda Write's DICT as a build before V198 fills it: only its
 # spelling code (SPELL.OVL) goes into a release, never the dictionaries
 # nor their licences (their own release, dict-1 of veranda-write)
@@ -123,9 +123,9 @@ paths = {e['path'] for e in ents}
 for p in ('VERANDA/README.txt', 'TILEHW/TILEHW.PRG', 'VERANDA/WALLPAPERS/Meadow.cvt') + tuple('VERANDA/DICT/' + d for d in dicts):
     if p in paths:
         fail('%s is in the release (not in the allowlist)' % p)
-for p in ('VERANDA/VERANDA.SYS', 'VERANDA/APPS/Veranda Calc.cvt', 'VERANDA/APPS/Veranda Write.cvt', 'PC/update_server.py',
-          'VERANDA/APPS/MOD Player.cvt', 'VERANDA/APPS/Solitaire.cvt', 'VERANDA/APPS/geoChess.cvt',
-          'VERANDA/APPS/Colour Paint.cvt', 'VERANDA/DICT/SPELL.OVL') \
+for p in ('VERANDA/VERANDA.SYS', 'VERANDA/APPS/Office/Veranda Calc.cvt', 'VERANDA/APPS/Office/Veranda Write.cvt',
+          'PC/update_server.py', 'VERANDA/APPS/Music and Video/MOD Player.cvt', 'VERANDA/APPS/Games/Solitaire.cvt',
+          'VERANDA/APPS/Games/geoChess.cvt', 'VERANDA/APPS/Graphics/Colour Paint.cvt', 'VERANDA/DICT/SPELL.OVL') \
         + tuple('VERANDA/WALLPAPERS/%s.cvt' % w for w in walls):
     if p not in paths:
         fail('%s is not in the release' % p)
@@ -136,10 +136,10 @@ if len([f for f in os.listdir(os.path.join(W, 'rel')) if f.endswith('.bin')]) !=
 n += 1
 
 # 2. a port under another name (its class and author tell)
-for name, data in (('VERANDA/APPS/Paint.cvt', cvt('geoWrite', 'Tony Requist')),
-                   ('VERANDA/APPS/Paint.cvt', cvt('Writer', 'Tony Requist')),
-                   ('VERANDA/APPS/Veranda Calc.cvt', cvt('TopDesk', 'someone')),
-                   ('VERANDA/APPS/Veranda Write.cvt', cvt('CmdrWrite', 'x', b'geoWrite    V2.1'))):
+for name, data in (('VERANDA/APPS/Graphics/Paint.cvt', cvt('geoWrite', 'Tony Requist')),
+                   ('VERANDA/APPS/Graphics/Paint.cvt', cvt('Writer', 'Tony Requist')),
+                   ('VERANDA/APPS/Office/Veranda Calc.cvt', cvt('TopDesk', 'someone')),
+                   ('VERANDA/APPS/Office/Veranda Write.cvt', cvt('CmdrWrite', 'x', b'geoWrite    V2.1'))):
     package(P, {name: data})
     try:
         release(P, os.path.join(W, 'rel'))
@@ -171,18 +171,32 @@ for p in mkrelease.read_allow(mkrelease.DEFAULT_ALLOW):
     if p.startswith('VERANDA/DICT/') and p != 'VERANDA/DICT/SPELL.OVL':
         fail('tools/release.allow names %s: the dictionaries have their own release (V198)' % p)
 # and names VIDKIT Player (V203: vidkit-player, MIT, Anthony W. Henry)
-if 'VERANDA/APPS/VIDKIT Player.cvt' not in mkrelease.read_allow(mkrelease.DEFAULT_ALLOW):
+if 'VERANDA/APPS/Music and Video/VIDKIT Player.cvt' not in mkrelease.read_allow(mkrelease.DEFAULT_ALLOW):
     fail('tools/release.allow does not name VIDKIT Player (V203)')
 # and MIDI Player (V205: apps/midiplay, Melodius and ZSMKit inside, MIT)
-if 'VERANDA/APPS/MIDI Player.cvt' not in mkrelease.read_allow(mkrelease.DEFAULT_ALLOW):
+if 'VERANDA/APPS/Music and Video/MIDI Player.cvt' not in mkrelease.read_allow(mkrelease.DEFAULT_ALLOW):
     fail('tools/release.allow does not name MIDI Player (V205)')
+# and Veranda Radio (V436: apps/radio, Melodius inside, MIT) with its stations
+if not {'VERANDA/APPS/Music and Video/Veranda Radio.cvt', 'VERANDA/STATIONS.TXT'} <= set(mkrelease.read_allow(mkrelease.DEFAULT_ALLOW)):
+    fail('tools/release.allow does not name Veranda Radio and its stations (V436)')
 # and Veranda Composer (V217, V218: apps/composer, MIT)
-if 'VERANDA/APPS/Veranda Composer.cvt' not in mkrelease.read_allow(mkrelease.DEFAULT_ALLOW):
+if 'VERANDA/APPS/Music and Video/Veranda Composer.cvt' not in mkrelease.read_allow(mkrelease.DEFAULT_ALLOW):
     fail('tools/release.allow does not name Veranda Composer (V218)')
+# and Veranda Pictures (V310: apps/pictures, MIT)
+if 'VERANDA/APPS/Graphics/Veranda Pictures.cvt' not in mkrelease.read_allow(mkrelease.DEFAULT_ALLOW):
+    fail('tools/release.allow does not name Veranda Pictures (V310)')
+# and Veranda Web and Veranda Console (V422: apps/web, apps/console, MIT)
+for p in ('VERANDA/APPS/Internet/Veranda Web.cvt', 'VERANDA/APPS/Programming/Veranda Console.cvt'):
+    if p not in mkrelease.read_allow(mkrelease.DEFAULT_ALLOW):
+        fail('tools/release.allow does not name %s (V422)' % p)
+# and Veranda Shop and its catalogue (V480, V482: apps/shop, tools/mkshop.py, MIT)
+for p in ('VERANDA/APPS/Tools/Veranda Shop.cvt', 'VERANDA/SHOP.LST'):
+    if p not in mkrelease.read_allow(mkrelease.DEFAULT_ALLOW):
+        fail('tools/release.allow does not name %s (V480)' % p)
 n += 1
 print('ok    mkrelease: %d cases: the ports (geoWrite, TopDesk) never in a release; geoChess, MOD Player and Solitaire in it: by name, by a .cvt\'s '
       'class, parent class or author under another name, nor when the allowlist names them (refused); README.txt, '
-      'the Meadow (V162: Dusk, Still Water, Low Hills, Sunroom Tiles in), Write\'s dictionaries and their licences (V198: SPELL.OVL in), MOD Player, Solitaire and files outside the allowlist left out; one asset a distinct file; the gh command printed; the allowlist names VIDKIT Player, MIDI Player and Veranda Composer' % n)
+      'the Meadow (V162: Dusk, Still Water, Low Hills, Sunroom Tiles in), Write\'s dictionaries and their licences (V198: SPELL.OVL in), MOD Player, Solitaire and files outside the allowlist left out; one asset a distinct file; the gh command printed; the allowlist names VIDKIT Player, MIDI Player, Veranda Composer, Veranda Pictures, Veranda Web, Veranda Console, Veranda Radio, Veranda Shop and its catalogue' % n)
 
 # 5. the manifest: what may be listed, the round trip, a cut-short one
 try:

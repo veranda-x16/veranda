@@ -135,16 +135,16 @@ echo "== web_proxy: the PC's proxy (tools/web_proxy.py) on the host, sample page
 mkdir -p "$OUT/wp"
 $PY tests/test_web_proxy.py "$OUT/wp" || fail "web_proxy"
 
-echo "== png: the decoder on the host (apps/gemini/png.c, pngplan.c with gcc) against tests/png_ref.py"
+echo "== png: the decoder on the host (the SDK's sdk/lib/pic/png.c, tests/png_model.c, pngplan.c with gcc) against tests/png_ref.py"
 mkdir -p "$OUT/png"
 gcc -O2 -Wall -Wno-unused-function -DPNG_HOST -I apps/gemini -o "$OUT/png/png_host" tests/png_host.c || fail "tests/png_host.c"
 $PY tests/check_png.py "$OUT/png/png_host" "$OUT/png" || fail "png on the host"
 
-echo "== jpeg: the decoder on the X16 (apps/gemini/jpghdr.c, jpegcore.s, pngplan.c on cc65's cx16 runtime: tests/jpeg_bench.c) against tests/jpeg_ref.py, with VERA FX and without (V192)"
+echo "== jpeg: the decoder on the X16 (the SDK's sdk/lib/pic/jpghdr.c, jpegcore.s, Gemini's jpgtile.s, pngplan.c on cc65's cx16 runtime: tests/jpeg_bench.c) against tests/jpeg_ref.py, with VERA FX and without (V192)"
 $PY -c "import PIL" 2>/dev/null || fail "Python's Pillow is needed (tests/jpeg_ref.py makes its JPEGs with it)"
 mkdir -p "$OUT/jpeg"
-cl65 -t cx16 -O --cpu 65C02 -DJPEG_BENCH --asm-define JPEG_BENCH=1 -I apps/gemini \
-	-o "$OUT/jpeg/JB.PRG" tests/jpeg_bench.c apps/gemini/jpghdr.c apps/gemini/pngplan.c apps/gemini/jpegcore.s \
+cl65 -t cx16 -O --cpu 65C02 -DJPEG_BENCH --asm-define JPEG_BENCH=1 -I tests -I apps/gemini -I sdk/lib/pic --asm-include-dir sdk/lib/pic \
+	-o "$OUT/jpeg/JB.PRG" tests/jpeg_bench.c sdk/lib/pic/jpghdr.c sdk/lib/pic/picvars.c apps/gemini/pngplan.c sdk/lib/pic/jpegcore.s apps/gemini/jpgtile.s \
 	> "$OUT/jpeg/build.log" 2>&1 || { cat "$OUT/jpeg/build.log"; fail "tests/jpeg_bench.c does not build"; }
 rm -f "$OUT/jpeg"/*.o
 $PY tests/check_jpeg.py "$OUT/jpeg/JB.PRG" "$EMU_NET" "$ROM" "$OUT/jpeg" || fail "jpeg on the X16"

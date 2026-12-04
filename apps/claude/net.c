@@ -71,7 +71,8 @@ static signed char sk = -1;
 static unsigned int tlast;
 static unsigned int glim;               /* the messages sent end here (the open reply) */
 
-#define T_SILENT (120u * 60)            /* nothing for 2 minutes: given up */
+#define T_SILENT (300u * 60)            /* nothing for 5 minutes: given up (V677: was 2; a model can think
+                                           that long before a big answer, and between its parts) */
 
 /*---------------------------------------------------------------
   the body, a byte at a time (gen): a list of parts, each a literal,
@@ -522,7 +523,7 @@ void turn_poll(void)
         tlast = ser_frames;
         return;
     }
-    n = net_read(sk, rbuf, sizeof rbuf);
+    n = net_read(sk, rbuf, sizeof rbuf * 2 / 3);  /* (V638: what parse.c makes of it fits dtext: ® is "(R)") */
     if (n > 0) {
         tlast = ser_frames;
         trx += n;

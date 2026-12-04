@@ -20,6 +20,17 @@
 ; settings attenuate (V72; V69 multiplied, which on a log scale took
 ; "half" to -16 dB).
 ; sndLog keeps the last 16 ids played (for the gates: tools/gate_sound.sh).
+;
+; (V530) Two schemes: the standard sounds (SndTab, ids 1 .. SND_COUNT) and
+; the Robot scheme (RobTab, ids 1 .. ROB_COUNT: its own set, the alarm
+; shared, and SND_QUIT, SND_ASIDE, SND_DONE, SND_ALERT, which the standard
+; sounds leave out), chosen by the settings' PREFS_ROBOT (byte 15 bit 6,
+; kept by Apply in kSndAtt's bit 6). (V532) A Robot sound is dropped while
+; a program holds the sound chips: sndOwner not 0 (the program's own
+; flag), or VERA's AFLOW interrupt on (a PCM player: MOD Player, Composer's
+; samples). (V531) A note whose volume byte has bit 7 warbles: its slide
+; is added on the frames whose count left is odd and taken off on the even
+; ones, so the frequency steps between two values every frame.
 
 .include "kernel.inc"
 
@@ -65,6 +76,7 @@ SndStep:
 
 ; a = the id asked for
 New:	tax
+	LoadW kPtr2, SndTab - 4  ; (the standard sounds; the alarm's always)
 	cpx #SND_ALARM
 	beq @take               ; (the alarm: always)
 	lda sndCur
@@ -76,8 +88,19 @@ New:	tax
 	bmi @t                  ; the menu ticks on
 	cpx #SND_MENU
 	beq @drop
-@t:	cpx #SND_COUNT + 1
-	bcs @drop
+@t:	lda #SND_COUNT
+	bit kSndAtt             ; (V530) bit 6: the Robot scheme
+	bvc @n
+	lda VERA_IEN            ; (V532) AFLOW on (a PCM player), or a
+	and #$08                ; program's own sound: no Robot sound
+	ora sndOwner
+	bne @drop
+	LoadW kPtr2, RobTab - 4
+	lda #ROB_COUNT
+@n:	sta kTmp
+	cpx kTmp
+	beq @take
+	bcs @drop               ; (an id past the scheme's)
 @take:	stx sndCur
 	lda sndLogN
 	and #15
@@ -88,14 +111,13 @@ New:	tax
 	asl                     ; the tracks
 	asl
 	tay
-	lda SndTab - 4,y
-	sta tPtr
-	lda SndTab - 3,y
-	sta tPtr+1
-	lda SndTab - 2,y
-	sta tPtr+2
-	lda SndTab - 1,y
-	sta tPtr+3
+	ldx #0
+@tr:	lda (kPtr2),y
+	sta tPtr,x
+	iny
+	inx
+	cpx #4
+	bne @tr
 	stz tLeft
 	stz tLeft+2
 	ldx #0                  ; both voices silent first
@@ -122,10 +144,12 @@ Track:	lda tPtr+1,x
 	bne @run
 	ldy #N_LEN              ; the next note
 	lda (kPtr),y
-	beq @end
-	sta tLeft,x
+	bne @nt
+	jmp @end
+@nt:	sta tLeft,x
 	ldy #N_VOL
 	lda (kPtr),y
+	and #63                 ; (bit 7: the warble)
 	sta tVol,x
 	ldy #N_FL
 	lda (kPtr),y
@@ -153,7 +177,22 @@ Track:	lda tPtr+1,x
 	bcs @d
 	lda #0
 @d:	sta tVol,x
+	ldy #N_VOL              ; (V531) a warble: the slide off on the
+	lda (kPtr),y            ; frames whose count left is even
+	bpl @add
+	lda tLeft,x
+	lsr
+	bcs @add
 	ldy #N_SL
+	lda tFreq,x
+	sec
+	sbc (kPtr),y
+	sta tFreq,x
+	iny
+	lda tFreq+1,x
+	sbc (kPtr),y
+	bra @sl
+@add:	ldy #N_SL
 	lda tFreq,x
 	clc
 	adc (kPtr),y
@@ -161,7 +200,7 @@ Track:	lda tPtr+1,x
 	iny
 	lda tFreq+1,x
 	adc (kPtr),y
-	sta tFreq+1,x
+@sl:	sta tFreq+1,x
 	dec tLeft,x
 	bne @r
 	lda kPtr                ; its last frame: the next note
@@ -182,12 +221,18 @@ Quiet:	jsr Voice
 	stz VERA_DATA0
 	rts
 
-; a = the volume less kSndAtt, at least 0 (the alarm's: a); x kept
+; a = the volume less kSndAtt (its bits 0-5), at least 0 (the alarm's:
+; a); x kept
 Scale:	ldy sndCur
 	cpy #SND_ALARM
 	beq @r
+	pha
+	lda kSndAtt
+	and #63
+	sta kTmp
+	pla
 	sec
-	sbc kSndAtt
+	sbc kTmp
 	bcs @r
 	lda #0
 @r:	rts

@@ -21,6 +21,25 @@
 ;   2  start SwTwo                       7  bring SwTwo back
 ;   3  bring SwBig back                  8  bring SwTwo back: it quits
 ;   4  bring SwOne back                  9  the end
+;
+; (V610-V619) more sessions of the switcher's card (Roomy unless said):
+; -D BAD:    0 start SwBig (onto the card)  1 its task file cut to nothing,
+;            bring it back: refused (TS_ERR TASK_STAYS), it stays  2 drop it
+; -D FULL2:  0-2 as ROOMY (SwOne and SwTwo aside in RAM over SwBig's
+;            banks)  3 the card filled (FILL.BIN in /VERANDA), so that they
+;            cannot go there for SwBig: it stays (TASK_STAYS)  4 SwOne and
+;            SwTwo dropped, SwBig (-D ONCE) back from its file exactly: it
+;            quits  5 the end
+; -D CRASHT: 0 start SwBig (onto the card)  1 start SwOne (-D CRASH: a
+;            BRK; the panic box's OK)  2 SwBig still aside: back  3 back:
+;            it quits  4 the end
+; -D CWDT:   0 start SwOne (aside in RAM)  1 start SwTwo (-D CWD: from
+;            another folder it takes every bank, SwOne goes onto the card)
+;            2, 3 bring SwOne back  4 the end
+; -D FASTD (Fast; the desktop built needing every bank): 0 start SwOne
+;            (aside in RAM)  1 the desktop's load put it onto the card (or,
+;            the card not usable, closed it: TASK_LOST, the end): back
+;            2 back: it quits  3 the end
 .include "veranda.inc"
 .include "macros.inc"
 .include "x16hw.inc"
@@ -105,8 +124,20 @@ STEPB   = 60
 	tax
 	jmp (Steps,x)
 
-.ifdef ROOMY
+.if .defined(BAD)
+Steps:	.word R0, B1, B2
+.elseif .defined(FULL2)
+Steps:	.word R0, R1, R2, F3, F4, S11
+.elseif .defined(CRASHT)
+Steps:	.word R0, C1, R3, R3, S11
+.elseif .defined(CWDT)
+Steps:	.word R1, W1, R4, R4, S11
+.elseif .defined(FASTD)
+Steps:	.word R1, D1, R4, S11
+.elseif .defined(ROOMY)
 Steps:	.word R0, R1, R2, R3, R4, R3, R4, R7, R7, S11
+.endif
+.ifdef ROOMY
 R0:	LoadW r6, NBig
 	bra Start
 R1:	LoadW r6, NOne
@@ -163,6 +194,71 @@ S11:	LoadW r0, MDone
 Halt:	lda #1
 	sta EMU_SAVE_ON_EXIT
 	jmp $FFFF
+
+; (V610-V619) the card's failures' steps
+.ifdef BAD
+B1:	LoadW r1, NBig          ; its task file cut to nothing, then back
+	jsr Find
+	txa
+	ora #'0'
+	sta NFile + 1
+	LoadW r0, DTasks
+	jsr ChDir
+	LoadW r0, NFile
+	lda #'w'
+	jsr FOpen
+	jsr FClose
+	LoadW r0, DSys
+	jsr ChDir
+	jmp R3
+B2:	LoadW r1, NBig          ; it stayed: dropped
+	jsr Find
+	lda #TASK_END
+	jsr TaskCtl
+	jmp S11
+.endif
+.ifdef FULL2
+F3:	LoadW r0, NFill         ; the card filled, then SwBig back
+	lda #'w'
+	jsr FOpen
+	sta i2
+@w:	LoadW r0, $1000
+	LoadW r1, $2000
+	lda i2
+	jsr FWrite
+	cpx #0                  ; (until it fails, or writes less)
+	bne @e
+	lda r1H
+	cmp #$20
+	beq @w
+@e:	lda i2
+	jsr FClose
+	LoadW r0, MFull
+	jsr LogText
+	jmp R3
+F4:	LoadW r1, NOne          ; SwOne and SwTwo dropped (CMDR-DOS R49 does
+	jsr Find                ; not find the room again that the card had
+	lda #TASK_END           ; before it was full: FILL.BIN deleted, the
+	jsr TaskCtl             ; next write of more than a cluster still
+	LoadW r1, NTwo          ; fails): SwBig back from its file as it was
+	jsr Find
+	lda #TASK_END
+	jsr TaskCtl
+	jmp R3
+.endif
+.ifdef CRASHT
+C1:	LoadW r6, NOne
+	jmp Start
+.endif
+.ifdef CWDT
+W1:	LoadW r6, NTwo
+	jmp Start
+.endif
+.ifdef FASTD
+D1:	lda sum + TS_COUNT      ; (closed for the desktop: the end)
+	beq S11
+	jmp R4
+.endif
 
 ; x = the task named r1 ($FF: none)
 Find:	stz i
@@ -259,6 +355,15 @@ NOne:	.byte "SwOne", 0
 NTwo:	.byte "SwTwo", 0
 NPort:	.byte "SwPort", 0
 NBig:	.byte "SwBig", 0
+.ifdef BAD
+DTasks:	.byte "/VERANDA/.SYSTEM/TASKS", 0
+DSys:	.byte "/VERANDA", 0
+NFile:	.byte "T0", 0
+.endif
+.ifdef FULL2
+NFill:	.byte "FILL.BIN", 0
+MFull:	.byte 10, "SWD FULL", 0
+.endif
 NoteOne: .byte "one", 0
 Cmd:	.byte "SYS35328", 0
 

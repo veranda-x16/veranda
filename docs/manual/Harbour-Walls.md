@@ -8,11 +8,11 @@ Version 1.0. MIT licence, Copyright (c) 2026 Marcin Spoczynski.
 ![Harbour Walls](img/harbour-walls.png)
 
 Harbour Walls is not built into every package. If it is not in
-`/VERANDA/APPS`, copy `Harbour Walls.cvt` there.
+`/VERANDA/APPS/Games`, copy `Harbour Walls.cvt` there.
 
 ## Start it
 
-Double-click **Harbour Walls** in `/VERANDA/APPS`. **Harbour Walls >
+Double-click **Harbour Walls** in `/VERANDA/APPS/Games`. **Harbour Walls >
 How to play** explains the game.
 
 ## Controls
@@ -23,10 +23,10 @@ How to play** explains the game.
 | Right button or Space | turn the next wall (across or down) |
 | P or Esc | pause |
 | N, or a click | a new game (after a game ends) |
-| Alt+N | a new game |
+| Ctrl+N, Alt+N | a new game |
 | Alt+H | high scores |
 | Alt+S | sound on or off |
-| Alt+Q | quit |
+| Ctrl+Q, Alt+Q | quit |
 
 The pointer shows the direction of the next wall.
 

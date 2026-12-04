@@ -35,6 +35,10 @@ extern volatile unsigned int ser_frames;        /* frames, while SerIrq is insta
 /* (V213) ser_frames read whole (the interrupt can come between the two
    bytes of a C read of it, as its low byte carries: 256 frames late) */
 unsigned int ser_now(void);
+/* (V635) and every C read of ser_frames is one: the programs read it in
+   two halves still (Claude, Ask, FTP, IRC, Gopher, vrsync.c), and a carry
+   between them put a deadline 256 frames ahead */
+#define ser_frames (ser_now())
 extern volatile unsigned int ser_polls;
 extern volatile unsigned char ser_txbuf[256];
 extern volatile unsigned char ser_txhead, ser_txtail;

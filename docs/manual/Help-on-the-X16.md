@@ -24,7 +24,10 @@ The manual on the X16 has a few parts, one file each, in
 | `Veranda manual 3 - Network.txt` | the Wi-Fi card and the network programs |
 | `Veranda manual 4 - Music games and BASIC.txt` | MOD Player, MIDI Player, Veranda Composer, SID Player, VIDKIT Player, the games, VeraBASIC |
 | `Veranda manual 5 - Reference.txt` | keyboard shortcuts, troubleshooting, developers, licences |
-| `Veranda manual 6 - Writing and numbers.txt` | Veranda Write, Veranda Edit, Veranda Calc |
+| `Veranda manual 6 - Writing and numbers.txt` | Veranda Write, Veranda Edit, Veranda Calc, Veranda PDF |
+| `Veranda manual 7 - Desk accessories.txt` | Calculator, Note Pad, Dex, Calendar, Photo and Text Manager |
+| `Veranda manual 8 - Maps.txt` | Veranda Maps |
+| `Veranda manual 9 - News and lessons.txt` | what's new, your first song |
 
 In View:
 
@@ -50,7 +53,7 @@ the VeraBASIC editor. See [VeraBASIC](VeraBASIC.md).
 ## If Help does not open
 
 - "View is not with the applications.": View is missing from
-  `/VERANDA/APPS`. Copy it from the package.
+  `/VERANDA/APPS/Office`. Copy it from the package.
 - View says "Veranda manual.txt ... cannot be opened": the files are
   missing from `/VERANDA/HELP`. Copy that folder from the package.
 - "Not enough memory": quit a program you put aside (right-click it in

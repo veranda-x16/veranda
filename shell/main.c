@@ -24,7 +24,8 @@
    The front window's path is curDirName (the kernel's current folder);
    window 0's path, its view and the video mode are the shell's own
    folder in the kernel (SysPrefs DESK_SET just before a program starts,
-   DESK_GET at start: DECISIONS V63; byte 62 the view, the sort and the
+   DESK_GET at start: DECISIONS V63; byte 63 the video mode + 1 and, in
+   its bits 2-7, daFail, V562; byte 62 the view, the sort and the
    desktop's pattern, byte 63 the mode + 1); the second window, the
    windows' places and the pins in the desk file (dir.c), written only
    when they change.
@@ -37,14 +38,17 @@
 #include <string.h>
 #include <stdlib.h>
 #include <vr.h>
+#include <theme.h>
 #include "shell.h"
 
 void __fastcall__ play_start(const void *part);
-static unsigned char start(unsigned char opts, const char *doc);
+unsigned char shell_start(unsigned char opts, const char *doc, const char *dir);
 
 struct win wins[NWIN];
 unsigned char front = 0xFF;
-unsigned char bIcons, bDesk, bTiles, bWin, bView, bDir, bFiles, bPrint, bMouse, bOps, bChrome, bBars, bTile, bWall, bDock, bLook3, bIc2, bPrg;
+unsigned char bIcons, bDesk, bTiles, bWin, bView, bDir, bFiles, bPrint, bMouse, bOps, bChrome, bBars, bTile, bWall, bDock, bLook3, bIc2, bPrg, bMenu;
+unsigned char pmPool[PM_POOL];             /* (V510, progs.c) the Veranda menu's list open: its table, its texts */
+unsigned char pmOk, pmRec;                 /* (progs.c) the categories read (bits), the recent items read */
 unsigned char wallMode = W_PATTERN, wallBank, guiOn;
 unsigned char vCols, vRows, ic3On, ic3Want, ic3Now, ic3Next, deskFresh;          /* (V151) view.c's geometry; look3.c: the plain tile desktop */
 unsigned char tileBuf[132];
@@ -56,11 +60,14 @@ char cardName[18];
 unsigned long cardFree;
 unsigned char deskPat;
 char tmp[NAMELEN + 24];
+char appDir[40];                        /* (V490: prg.c's app_dir, app_find) a folder programs are in */
 char str[NAMELEN + 24];
 char msg[160];
 unsigned char buf[1024];                   /* copies; FindFTypes */
 struct pin P;
 unsigned char npins, deskDirty, testing, dockMin;
+unsigned char allBack;                     /* (V570) win.c */
+unsigned char pinH;                        /* (V571) dir.c, look3.c */
 
 unsigned char script[2048];                /* SHELL.TST */
 unsigned char *part;
@@ -480,6 +487,7 @@ static void reread(unsigned char w)
 void shell_reload(void)
 {
     unsigned char w;
+    pmOk = 0;                           /* (V510: the files changed, the programs' lists read again) */
     for (w = 0; w < NWIN; ++w)
         if (wins[w].open)
             XCALL(bDir, dir_read, FB)(w);
@@ -506,8 +514,8 @@ void shell_hist(unsigned char w)
     if (navving)
         return;
     if (p->hn) {
-        bget(p->bank, HISTAT + p->hc * 64, tmp, PATHMAX + 1);
-        if (!strcmp(tmp, p->path))
+        bget(p->bank, HISTAT + p->hc * 64, buf, PATHMAX + 1);   /* (V511: buf, not tmp: shell_go's name) */
+        if (!strcmp((char *)buf, p->path))
             return;
         p->hn = p->hc + 1;
     }
@@ -642,8 +650,11 @@ struct vmenu { unsigned char top, bottom; unsigned int left, right; unsigned cha
 #define VMENU(n) struct { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item items[n]; }
 
 static void about(void);
+static void dyn(unsigned char i);
+static void update(void);
 static void desk(void);
 static void help(void);
+static void shutdown(void);
 static void openSel(void);
 static void dupSel(void);
 static void renSel(void);
@@ -688,10 +699,28 @@ static void quit(void);
 #define V VERTICAL | UN_CONSTRAINED
 /* (V146, Sunroom) "\x1f": a separator above the item (a group starts);
    "\t": the item's key, right-aligned (the kernel's lists, bank T) */
-static VMENU(3) geosMenu = { 15, 0, 0, 0, V | 3, {
+/* (V510) Programs: a list a category (progs.c builds each when it opens:
+   dyn), Preferences and Veranda Update; (V511) the recent programs and
+   documents; "\t>": a list opens beside it */
+VMENU(10) progMenu = { 0, 0, 0, 0, V | 10, {
+    { "Office\t>", DYN_SUB_MENU, dyn },
+    { "Graphics\t>", DYN_SUB_MENU, dyn },
+    { "Music and Video\t>", DYN_SUB_MENU, dyn },
+    { "Internet\t>", DYN_SUB_MENU, dyn },
+    { "Programming\t>", DYN_SUB_MENU, dyn },
+    { "Tools\t>", DYN_SUB_MENU, dyn },
+    { "Games\t>", DYN_SUB_MENU, dyn },
+    { "AI\t>", DYN_SUB_MENU, dyn },
+    { "\x1f" "Preferences", MENU_ACTION, prefs },
+    { "Veranda Update", MENU_ACTION, update } } };
+static VMENU(7) geosMenu = { 15, 0, 0, 0, V | 7, {
     { "About the shell", MENU_ACTION, about },
+    { "\x1f" "Programs\t>", DYN_SUB_MENU, dyn },
+    { "Recent programs\t>", DYN_SUB_MENU, dyn },
+    { "Recent documents\t>", DYN_SUB_MENU, dyn },
     { "Desk accessory", MENU_ACTION, desk },
-    { "\x1f" "Help\tF1", MENU_ACTION, help } } };
+    { "\x1f" "Help\tF1", MENU_ACTION, help },
+    { "\x1f" "Shut down...\tAlt F4", MENU_ACTION, shutdown } } };   /* (V380) */
 static VMENU(12) fileMenu = { 15, 0, 0, 0, V | 12, {
     { "Open\tCtrl O", MENU_ACTION, openSel },
     { "Duplicate\tCtrl D", MENU_ACTION, dupSel },
@@ -764,11 +793,18 @@ static void key(void)
 
 /* the menu bar (the Veranda look, DECISIONS V74: the kernel draws it
    full width, its colours, the mark, the clock), the rest */
+#ifdef BENCH
+void bmark(char c);
+#define BM(c) bmark(c)
+#else
+#define BM(c)
+#endif
 static void redraw(void)
 {
     look_off();
     UseSystemFont();
     DoMenu((void *)&mainMenu, 0);
+    BM('m');
     drawAll();
 }
 
@@ -780,8 +816,30 @@ static void about(void)
     dlg(&aboutBox);
 }
 
+/* (V510, V511) a list opening (the kernel's DYN_SUB_MENU): progs.c's
+   table (1 pmPool, 2 Programs; 0 none) */
+static void dyn(unsigned char i)
+{
+    i = XCALL(bMenu, pm_dyn, RB)(i);
+    r0 = i ? (unsigned int)(i == 1 ? pmPool : (unsigned char *)&progMenu) : 0;
+}
+
+/* a list's item chosen (progs.c's pmPool) */
+void shell_pick(unsigned char i)
+{
+    GotoFirstMenu();
+    XCALL(bMenu, pm_pick, FB)(i);
+}
+
+static void update(void)
+{
+    GotoFirstMenu();
+    XCALL(bMenu, pm_update, FV)();
+}
+
 /* the folder to come back to (window 0's, its view, the mode), the desk
    file if it changed */
+static unsigned char daFail;            /* (V562: shell_start) */
 void shell_keep(void)
 {
     static unsigned char dk[64];
@@ -789,7 +847,7 @@ void shell_keep(void)
     memset(dk, 0, sizeof dk);
     strcpy((char *)dk, p->path);
     dk[VIEWBYTE] = p->view | p->sort << 2 | deskPat << 4 | (p->open ? 0 : 0x80);
-    dk[MODEBYTE] = curDirName[MODEBYTE];
+    dk[MODEBYTE] = curDirName[MODEBYTE] | daFail << 2;  /* (V562) */
     SysPrefs(DESK_SET, dk);
     if (deskDirty)
         XCALL(bDir, desk_save, FV)();   /* (back in curDirName after) */
@@ -803,24 +861,28 @@ void shell_desk_save(void)
 /* after a desk accessory (r: GetFile's error): Preferences may have
    changed the theme or the desktop (V78: the picture read again if its
    banks were given back for it) */
-static void afterDesk(unsigned char r)
+void shell_afterdesk(unsigned char r)
 {
     if (r)
         sayErr("Cannot start it:", r);
+    else
+        XCALL(bWin, boot_sync, FB)(1);  /* (V386: Preferences' At power on, on the card) */
     if ((r ? 0 : look_load()) | XCALL(bWall, wall_load, unsigned char (*)(void))()
         | (r ? 0 : XCALL(bDir, desk_load, RB)(1)))      /* (V163: Preferences' Dock page) */
         redraw();
 }
 
 /* a desk accessory, chosen from a list of those in the applications'
-   folder (/VERANDA/APPS: DECISIONS V71); it runs over the shell, which
-   comes back as it was (RstrAppl) */
+   folder (/VERANDA/APPS: DECISIONS V71; V491 its Office folder, else
+   APPS); it runs over the shell, which comes back as it was (RstrAppl) */
 static void desk(void)
 {
     unsigned char r;
+    const char *d;
     GotoFirstMenu();
     shell_keep();                     /* (before the folder changes) */
-    vr_cd(VR_APPS);
+    XCALL(bWin, boot_sync, FB)(0);    /* (V386: the card's AUTOBOOT.X16 in the settings) */
+    d = vr_desk();
     if (testing) {              /* (the gates: how many the list has) */
         strcpy(msg, "SHELL DESK ACCESSORIES ");
         num(60 - FindFTypes(buf, DESK_ACC, 60, 0), msg + 23);
@@ -840,9 +902,9 @@ static void desk(void)
         ChDir(curDirName);
         return;
     }
-    r = start(ST_DA_ROOM, 0);         /* (V168: room left for it, or the desktop's lent) */
+    r = shell_start(ST_DA_ROOM, 0, d);    /* (V168: room left for it, or the desktop's lent) */
     ChDir(curDirName);
-    afterDesk(r);
+    shell_afterdesk(r);
 }
 
 static void setMode(unsigned char m)
@@ -865,7 +927,8 @@ static void mode1(void) { setMode(MODE_640x240); }
 static void mode2(void) { setMode(MODE_320x240); }
 
 /* (V180) Options > Preferences...: the control panel (a desk accessory in
-   /VERANDA/APPS) without going through the Apps folder; it took the place
+   /VERANDA/APPS; V491: looked for by its name, there first) without
+   going through the Apps folder; it took the place
    of "Desktop pattern" (GEOS's: the desktop is chosen in Preferences now,
    a pattern kept in WALL_CFG still shows) */
 static void prefs(void)
@@ -873,11 +936,11 @@ static void prefs(void)
     unsigned char r;
     GotoFirstMenu();
     shell_keep();                       /* (before the folder changes) */
-    vr_cd(VR_APPS);
+    XCALL(bWin, boot_sync, FB)(0);      /* (V386: the card's AUTOBOOT.X16 in the settings) */
     strcpy(tmp, "Preferences");
-    r = start(ST_DA_ROOM, 0);
+    r = shell_start(ST_DA_ROOM, 0, XCALL(bPrg, app_find, RB)(0) ? appDir : vr_cd(VR_APPS));
     ChDir(curDirName);
-    afterDesk(r);
+    shell_afterdesk(r);
 }
 
 /* BASIC with Veranda kept in memory: SYS 35328 or RBOOT comes back to
@@ -897,14 +960,27 @@ static char *testCmd(void)
 static void basic(void)
 {
     char *c = testCmd();
+    GotoFirstMenu();
+    if (XCALL(bOps, shut_aside, RB)(0))  /* (V644: the programs aside: their work asked about first) */
+        return;
     shell_keep();                     /* (the folder to come back to) */
     r1 = TOBASIC_KEEP;
     ToBASIC(c);
 }
 
+/* (V380) Veranda > Shut down...: shut.c's box (overlay 7) */
+static void shutdown(void)
+{
+    GotoFirstMenu();
+    XCALL(bOps, shut_box, FV)();
+}
+
 static void quit(void)
 {
     char *c = testCmd();
+    GotoFirstMenu();
+    if (XCALL(bOps, shut_aside, RB)(0))  /* (V644) */
+        return;
     r1 = 0;
     ToBASIC(c);
 }
@@ -1086,33 +1162,6 @@ static void emptyTrash(void)
 
 /*---------------------------------------------------------------- documents */
 
-static char ext[4];
-
-/* the extension of n into ext, upper case, space padded; 0: none */
-static unsigned char extOf(const char *n)
-{
-    const char *d = strrchr(n, '.');
-    unsigned char i;
-
-    if (!d || !d[1] || strlen(d + 1) > 4)
-        return 0;
-    memset(ext, ' ', 4);
-    for (i = 0; d[1 + i]; ++i)
-        ext[i] = (d[1 + i] >= 'a' && d[1 + i] <= 'z') ? d[1 + i] - 32 : d[1 + i];
-    return 1;
-}
-
-/* does an info block's documents (16 bytes) name ext? */
-static unsigned char opensExt(const unsigned char *d)
-{
-    unsigned char i;
-
-    for (i = 0; i < 16; i += 4)
-        if (d[i] && memcmp(d + i, ext, 4) == 0)
-            return 1;
-    return 0;
-}
-
 /* (V151) a program (not a desk accessory, which comes back over the shell)
    starting: the desktop picture's 4 banks given back first, as V78 does
    on NO_BANKS (the shell starts again after the program and makes it
@@ -1126,18 +1175,38 @@ static void lend(void)
 }
 
 /* start the program tmp (a document: ST_LD_DATA and its name), the
-   shell's path kept first (the program may change curDirName) */
-static unsigned char start(unsigned char opts, const char *doc)
+   shell's path kept first (the program may change curDirName); dir: its
+   folder, the current one (V511: kept as a recent item).
+   (V562) A desk accessory: the kernel packs the desktop into free banks
+   before it loads it, and gives up, NO_BANKS, only when they run out:
+   about a second with the picture's tiles in VRAM, after which the
+   picture's banks are lent and it packs again. daFail remembers the free
+   banks (+ 1, 63 at most) at a first try that failed so: with no more
+   free than then, the banks are lent before the first try. Kept with
+   the desktop's path (shell_keep: MODEBYTE's bits 2-7), as the shell
+   starts again after every program. */
+unsigned char shell_start(unsigned char opts, const char *doc, const char *dir)
 {
     unsigned char r;
+    unsigned char ts[TASK_SUM];
     shell_keep();
+    XCALL(bMenu, rec_note, FPB)(dir, opts & ST_LD_DATA);
     if (opts & ST_LD_DATA)              /* (a program, not a desk accessory: lend) */
         lend();
-    else                                /* (V209) a desk accessory: the find's */
+    else {                              /* (V209) a desk accessory: the find's */
         XCALL(bFiles, files_lend, FV)();        /* results' bank, when none are shown */
+        TaskCtl(TASK_INFO, 0xFF, ts);
+        if (ts[TS_FREE] < daFail)
+            lend();
+    }
     r = GetFile(tmp, opts, 0, (void *)doc, 0);
-    if (r == NO_BANKS && XCALL(bWall, wall_drop, unsigned char (*)(void))())
+    if (r == NO_BANKS && XCALL(bWall, wall_drop, unsigned char (*)(void))()) {
+        if (!(opts & ST_LD_DATA)) {
+            daFail = ts[TS_FREE] < 62 ? ts[TS_FREE] + 1 : 63;
+            shell_keep();
+        }
         r = GetFile(tmp, opts, 0, (void *)doc, 0);      /* (the picture's banks lent: V78) */
+    }
     return r;
 }
 
@@ -1146,7 +1215,7 @@ static unsigned char start(unsigned char opts, const char *doc)
    (curDirName, the working folder applications keep: their first Open
    and Save go there; the shell's own folder is kept apart, V63), one
    from a folder of the user's in that folder (DECISIONS V71) */
-static unsigned char startApp(const char *dir)
+unsigned char shell_startapp(const char *dir)
 {
     static char ad[PATHMAX + 1];
     unsigned char r;
@@ -1154,6 +1223,7 @@ static unsigned char startApp(const char *dir)
     strcpy(ad, dir);
     XCALL(bWin, dock_note, FP)(ad);
     shell_keep();
+    XCALL(bMenu, rec_note, FPB)(ad, 0);
     if ((atRoot(ad) || vr_insys(ad)) && ChDir(VR_SYSDIR) == 0) {
         d = vr_cd(VR_DOCS);
         if (d[1])
@@ -1176,64 +1246,9 @@ void startDoc(const char *dir)
 
     mouseSource = 0;            /* (the player is overwritten by the load) */
     XCALL(bWin, dock_note, FP)(dir);
-    r = start(ST_LD_DATA, str);  /* r3: the document */
+    r = shell_start(ST_LD_DATA, str, dir);   /* r3: the document */
     ChDir(curDirName);          /* (it did not start: back to the folder) */
     sayErr("Cannot start it:", r);
-}
-
-/* in folder dir: an application whose documents name the file's extension
-   (the name in tmp, the folder made current); 0 if none (back in
-   curDirName) */
-static unsigned char appIn(const char *dir)
-{
-    unsigned char i, n;
-
-    if (ChDir((void *)dir))
-        return 0;
-    n = 60 - FindFTypes(buf, APPLICATION, 60, 0);       /* names, 17 bytes each */
-    for (i = 0; i < n; ++i) {
-        if (FindFile(buf + 17 * i) == 0 && GetFHdrInfo((void *)dirEntryBuf) == 0
-            && opensExt(fileHeader + 144)) {
-            strcpy(tmp, (char *)buf + 17 * i);
-            return 1;
-        }
-    }
-    ChDir(curDirName);
-    return 0;
-}
-
-/* where applications are looked for after the folder shown: the
-   applications' folder, the system folder (a card not set up), the top
-   folder (DECISIONS V71) */
-const char *const homes[3] = { VR_APPSDIR, VR_SYSDIR, "/" };
-
-/* a plain file (E, of window w): the application that opens it, here, in
-   /VERANDA/APPS, /VERANDA or the top folder */
-static void openDoc(unsigned char w)
-{
-    unsigned char i;
-    struct win *p = &wins[w];
-
-    shell_keep();                     /* (before the folders change) */
-    /* (V197) prg.c: an X16 program (.PRG) run by BASIC; no extension
-       (the warning there: main RAM's room) */
-    if (XCALL(bPrg, prg_run, RB)(w) || !extOf(E.name))
-        return;
-    strcpy(str, E.name);                /* (a long name: dataLongName, V82) */
-    for (i = 0; i < p->n; ++i) {
-        ent_get2(w, i);
-        if (E2.geos == APPLICATION && E2.icon >= I_OWN && opensExt(icon_get(w, E2.icon - I_OWN, 1))) {
-            shown(&E2, tmp);
-            startDoc((char *)curDirName);
-            return;
-        }
-    }
-    for (i = 0; i < 3; ++i)
-        if (strcmp((char *)curDirName, homes[i]) && appIn(homes[i])) {
-            startDoc(homes[i]);
-            return;
-        }
-    warn("No application opens this file.");
 }
 
 /* file/view: the selected file with View (here, in /VERANDA/APPS,
@@ -1249,18 +1264,20 @@ static void viewSel(void)
     viewStr();
 }
 
-/* View with the document str (in curDirName): here, in /VERANDA/APPS,
-   /VERANDA or the top folder; returns only when it did not start */
+/* View with the document str (in curDirName): here, in /VERANDA/APPS and
+   its category folders (V490), /VERANDA or the top folder; returns only
+   when it did not start */
 static void viewStr(void)
 {
-    unsigned char i;
     strcpy(tmp, "View");
-    for (i = 0; i < 4; ++i)
-        if ((i == 0 || ChDir((void *)homes[i - 1]) == 0) && FindFile(tmp) == 0) {
-            startDoc(i ? homes[i - 1] : (char *)curDirName);
-            return;
-        }
-    ChDir(curDirName);
+    if (FindFile(tmp) == 0) {
+        startDoc((char *)curDirName);
+        return;
+    }
+    if (XCALL(bPrg, app_find, RB)(0)) {
+        startDoc(appDir);
+        return;
+    }
     warn("View is not with the applications.");
 }
 
@@ -1303,9 +1320,13 @@ void shell_open(unsigned char w, unsigned char idx)
             sayErr("Cannot open the folder:", 0);
         return;
     }
+    if (strchr(E.name, '/')) {          /* (V512) a search's, in a folder of this one */
+        XCALL(bMenu, pm_found, FB)(w);
+        return;
+    }
     if (E.geos == DESK_ACC) {           /* over the shell, which comes back */
         shown(&E, tmp);
-        afterDesk(start(ST_DA_ROOM, 0));
+        shell_afterdesk(shell_start(ST_DA_ROOM, 0, (char *)curDirName));
         return;
     }
     if (E.geos != APPLICATION) {
@@ -1314,12 +1335,12 @@ void shell_open(unsigned char w, unsigned char idx)
         else if (E.geos)
             warn("This is not an application.");
         else
-            openDoc(w);
+            XCALL(bPrg, doc_open, FB)(w);      /* (prg.c's, V513) */
         return;
     }
     shown(&E, tmp);
     mouseSource = 0;            /* (the player is overwritten by the load) */
-    r = startApp((char *)curDirName);
+    r = shell_startapp((char *)curDirName);
     sayErr("Cannot start it:", r);
 }
 
@@ -1338,7 +1359,7 @@ void shell_pin_start(unsigned char p)
     if (shell_is_cvt(tmp))
         tmp[strlen(tmp) - 4] = 0;
     mouseSource = 0;
-    r = startApp(P.dir);
+    r = shell_startapp(P.dir);
     sayErr("Cannot start it:", r);
 }
 
@@ -1585,15 +1606,17 @@ static unsigned char ovl(unsigned char n)
 }
 
 /* the first start since Veranda started, on a card in the layout before
-   V71 (a /VERANDA without .SYSTEM/LAYOUT.LOG): Veranda Setup (in
-   /VERANDA) moves the files into the new folders, once, and quits to the
-   shell (DECISIONS V71); no Setup there, nothing happens */
+   V71 (a /VERANDA without .SYSTEM/LAYOUT.LOG) or V490 (without
+   .SYSTEM/FOLDERS.LOG: the programs not in their category folders):
+   Veranda Setup (in /VERANDA) moves the files into the new folders, once,
+   and quits to the shell (DECISIONS V71, V493); no Setup there, nothing
+   happens */
 static void setup(void)
 {
     unsigned char h;
     if (ChDir(VR_SYSDIR))
         return;
-    h = FOpen(VR_DATAPATH VR_SETUP_LOG, 'r');
+    h = FOpen(VR_DATAPATH VR_FOLDERS_LOG, 'r');
     if (h >= 2 && h <= 9) {
         FClose(h);
         if (dosStatus < 20)
@@ -1604,9 +1627,44 @@ static void setup(void)
         GetFile(VR_SETUP, 0, 0, 0, 0);
 }
 
+#ifdef BENCH
+/* (V560) the speed bench's shell (tools/speed_bench.sh; not in a release):
+   a mark on the emulator's console, "@<c> <the cycle counter>", as the
+   bench kernel's BMark; its steps after the start: progs.c's bench */
+#define VREG(a) (*(volatile unsigned char *)(a))
+static void bhex(unsigned char v)
+{
+    static const char h[] = "0123456789ABCDEF";
+    VREG(0x9FBB) = h[v >> 4];
+    VREG(0x9FBB) = h[v & 15];
+}
+void bmark(char c)
+{
+    unsigned char q[4];
+    VREG(0x9FBB) = 10;
+    VREG(0x9FBB) = '@';
+    VREG(0x9FBB) = c;
+    VREG(0x9FBB) = ' ';
+    q[0] = VREG(0x9FB8);
+    q[1] = VREG(0x9FB9);
+    q[2] = VREG(0x9FBA);
+    q[3] = VREG(0x9FBB);
+    bhex(q[3]);
+    bhex(q[2]);
+    bhex(q[1]);
+    bhex(q[0]);
+    VREG(0x9FBB) = 10;
+}
+void bench(void);
+char bpath[24];                         /* (its paths: the kernel reads names below $A000) */
+#endif
+
 int main(void)
 {
     unsigned char m, vb, w;
+#ifdef BENCH
+    bmark('M');
+#endif
 
     /* GEOS files by their long FAT names: programs and documents of up
        to LONG_MAX characters (DECISIONS V82) */
@@ -1624,12 +1682,16 @@ int main(void)
         deskFresh = 1;
     }
     m = curDirName[MODEBYTE];
+    daFail = m >> 2;                    /* (V562) */
+    m &= 3;
+    curDirName[MODEBYTE] = m;
     if (m && m - 1 != graphMode)
         SetVideoMode(m - 1);
     LogText("\nSHELL STARTED");
     SysPrefs(PREFS_GET, buf);   /* the settings' Polish keyboard: the ROM's PL-PL (V142; */
     if (buf[6] & PREFS_POLISH)  /* vr_kbd's work, in buf: main RAM is full) */
         vr_keymap("PL-PL");
+    BM('a');
     bWin = ovl(1);
     bView = ovl(2);
     bDir = ovl(3);
@@ -1644,9 +1706,11 @@ int main(void)
     bLook3 = ovl(12);
     bIc2 = ovl(16);             /* (V165: records 13-15 are look3.c's libraries) */
     bPrg = ovl(17);             /* (V197) */
+    bMenu = ovl(19);            /* (V510; record 18 is icons, V492) */
     bDock = bTile;              /* (the dock is in the tiles' overlay: V83) */
     appBank = bWin;
     RAMBANK = bWin;
+    BM('b');
     w = BankAlloc(5);
     bIcons = w;
     bDesk = w + 1;
@@ -1662,11 +1726,21 @@ int main(void)
     deskPat = vb >> 4 & 7;
     XCALL(bDir, test_hook, FV)();
     menus();
+    BM('c');
     XCALL(bDir, desk_load, RB)(0);
+    BM('d');
+    spl(SPL_D);
     XCALL(bWin, win_init, FV)();
+    BM('e');
     look_load();                        /* (before the folders: the colour icons are */
+    BM('f');
+    spl(SPL_F);                         /* (V620: its palette, the theme's meanwhile) */
     XCALL(bWall, wall_load, unsigned char (*)(void))();     /* read with them, V133) */
+    BM('g');
+    spl(SPL_G);
     XCALL(bDir, pins_icons, FV)();      /* (after: the dock's colour icons too, V152) */
+    BM('h');
+    spl(SPL_H);
     for (w = 0; w < NWIN; ++w)
         if (wins[w].open) {
             wins[w].sel = 0xFF;
@@ -1674,22 +1748,47 @@ int main(void)
             if (front == 0xFF || w == 0)
                 front = w;
         }
+    BM('i');
     shell_front(front);
     for (w = 0; w < NWIN; ++w)
         if (wins[w].open)
             shell_hist(w);
     if (testing)
         XCALL(bPrg, prg_log, FV)();     /* (the windows kept: V198 moved it there) */
-    redraw();
+    BM('j');
+    if (SPLASH & 0x80) {
+        /* (V620) the start screen: the bar full, then the desktop drawn
+           whole (into the back screen) before the menu bar; (V626) its
+           copy to the screen, its colour map and the theme's palette
+           behind the border in the sage (win.c's SPL_HIDE), then shown
+           at once */
+        spl(SPL_N);
+        look_off();
+        UseSystemFont();
+        BM('m');
+        drawAll();
+        theme_palette();
+        (spl)(SPL_SHOW);
+        SPLASH = 0;
+        DoMenu((void *)&mainMenu, 0);
+    } else
+        redraw();
+    BM('k');
     XCALL(bWin, dock_init, FV)();
+    XCALL(bMenu, dock_lost, FV)();      /* (V614: progs.c's) */
     otherPressVec = VR_FN(press);
     appMain = VR_FN(idle);
     keyVector = VR_FN(key);
     if (part)
         play_start(part);
+    BM('l');
     if (XCALL(bPrg, prg_req, RB)(0)) {  /* (V198: a program's START.REQ) */
         mouseSource = 0;
-        sayErr("Cannot start it:", startApp(str));
+        sayErr("Cannot start it:", shell_startapp(str));
     }
+#ifdef BENCH
+    bmark('U');
+    XCALL(bMenu, bench, FV)();
+#endif
     return 0;
 }

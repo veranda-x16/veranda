@@ -23,7 +23,7 @@
 #include "ide.h"
 
 static const char *const files[HF_N] = { "KEYWORDS.HLP", "TUTORIAL.HLP", "ERRORS.HLP", "EDITOR.HLP",
-    "MANUAL.HLP" };
+    "MANUAL.HLP", "AIHELP.HLP" };      /* (V600: Ask's answer, in VR_DATADIR: ai.c) */
 static unsigned char fbank[HF_N];       /* a file's run of banks (0: not read) */
 static unsigned int flen[HF_N];
 static unsigned char cur_f;             /* the page's file */
@@ -71,7 +71,7 @@ static unsigned char fload(unsigned char f)
     unsigned int got;
     if (fbank[f])
         return 1;
-    strcpy(line, VR_HELPDIR);           /* (the kernel reads names below $A000) */
+    strcpy(line, f == HF_ASK ? VR_DATADIR : VR_HELPDIR);   /* (the kernel reads names below $A000) */
     if (ChDir(line)) {                  /* (a card without the layout: the top folder) */
         line[0] = '/';
         line[1] = 0;

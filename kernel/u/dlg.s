@@ -476,8 +476,7 @@ Draw:	; the box and its shadow: its cards in the normal colours; what it
 	lda #0
 	jsr Box
 	lda #$FF
-	FARCALL k_WFrameRectangle
-	rts
+	jmp S_k_WFrameRectangle ; (V530: FARCALL and rts, for room)
 
 ;---------------------------------------------------------------
 ; the items
@@ -554,8 +553,7 @@ SysOpv:	LoadW otherPressVec, S_DlgSysOpv
 
 GrphStr:
 	jsr Word
-	FARCALL k_GraphicsString
-	rts
+	jmp S_k_GraphicsString  ; (V530: FARCALL and rts)
 
 ; the file list (above)
 GetFiles:
@@ -928,16 +926,16 @@ SysIcon:
 	dey
 	lda (kPtr),y
 	pha
-	cmp #YES                ; YES or NO: a question (V69: its sound)
-	bcc @0
-	cmp #NO + 1
-	bcs @0
-	ldx #SND_WARNING
-	stx kSndReq
-@0:	jsr DKey
+	jsr DKey
 	pla
 	tax
-	lda SysPicL - 1,x
+	lda kSndReq             ; YES or NO: a question (V69: its sound); OK
+	cmp #SND_ERROR          ; (V530) SND_ALERT, the Robot scheme's; a beep
+	beq @0                  ; not played yet stays (Beep, then a box); y kept
+	lda SysSnd - 1,x
+	beq @0
+	sta kSndReq
+@0:	lda SysPicL - 1,x
 	sta r0L
 	lda SysPicH - 1,x
 	sta r0H
@@ -947,6 +945,7 @@ SysIcon:
 	LoadB r2H, 16
 	bra Add
 
+SysSnd:	.byte SND_ALERT, 0, SND_WARNING, SND_WARNING, 0, 0
 SysPicL: .byte <IconOK, <IconCancel, <IconYes, <IconNo, <IconOpen, <IconDisk
 SysPicH: .byte >IconOK, >IconCancel, >IconYes, >IconNo, >IconOpen, >IconDisk
 

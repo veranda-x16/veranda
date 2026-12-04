@@ -29,11 +29,13 @@ void __fastcall__ ui_status(const char *left, const char *right)
 
 #endif
 /*---------------------------------------------------------------- text */
+unsigned char ui_fnt = FONT_UI;         /* (V503) the body's font: the UI font, or Gate Sans 12 */
+
 unsigned int __fastcall__ ui_width(const char *s, unsigned char bold)
 {
     unsigned int w = 0;
     unsigned char c;
-    UseFont(FONT_UI);
+    UseFont(ui_fnt);
     while ((c = *s++) != 0)             /* (a menu's key after a tab, V146: 24 */
         w += c == 9 ? 24 : c == 0x1F ? 0 : GetCharWidth(c) + bold;  /* pixels; a separator: none) */
     return w;

@@ -10,9 +10,9 @@ Wi-Fi modem and needs Zimodem with `ATCS` (see
 
 ## Start it
 
-- Double-click **Veranda Gemini** in `/VERANDA/APPS`. It starts on the
+- Double-click **Veranda Gemini** in `/VERANDA/APPS/Internet`. It starts on the
   bookmarks page.
-- Double-click **Wikipedia** in `/VERANDA/APPS` (a W on a globe): Veranda
+- Double-click **Wikipedia** in `/VERANDA/APPS/Internet` (a W on a globe): Veranda
   Gemini starts and asks "Look up in Wikipedia:".
 
 ## Browse

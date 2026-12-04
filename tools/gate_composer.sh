@@ -92,6 +92,8 @@ tree() {
 	mkdir -p "$R/VERANDA/.SYSTEM/TASKS" "$R/DOCUMENTS"
 	echo "$2" > "$R/CO.TST"
 	cp "$A/test/Composer.cvt" "$R/AUTOSTART.cvt"
+	# (V661) the main session (Alt+Tab at 512 KB) with the first driver's record alone
+	[ "$2" != main ] || cp "$A/test/ComposerM.cvt" "$R/AUTOSTART.cvt"
 	cp build/VERANDA.PRG build/VERANDA.SYS "$A/SHELL.cvt" "$R/"
 	cp "$A/SHELL.cvt" "$R/VERANDA/"
 	$PY tests/composer_files.py "$R/DOCUMENTS" || fail "tests/composer_files.py"
@@ -142,7 +144,7 @@ fi
 echo "== ui: notes drawn, resized, moved, erased by the pointer; drum steps; light and dark"
 run ui
 $PY tests/check_composer.py ui "$R/console.txt" "$R" || fail "ui"
-for s in ARR ARR2 ROLL DRUMS HATS SOUNDS MIXER TPL DARKARR DARKROLL DARKDRUM DARKHATS DARKSND DARKMIX DARKTPL; do
+for s in ARR ARR2 ROLL DRUMS HATS SOUNDS MIXER TPL LONG LONGE BAR100 DARKARR DARKROLL DARKDRUM DARKHATS DARKSND DARKMIX DARKTPL; do
 	$PY tests/ftp_shot.py "$R/$s.RAW" "$OUT/$(echo $s | tr A-Z a-z).png" || fail "$s.RAW"
 done
 
@@ -163,6 +165,33 @@ $PY tests/check_composer.py sel "$R/console.txt" "$R" || fail "sel"
 for s in SEL DARKSEL; do
 	$PY tests/ftp_shot.py "$R/$s.RAW" "$OUT/$(echo $s | tr A-Z a-z).png" || fail "$s.RAW"
 done
+
+echo "== psg: PSG tracks played (events, the volume registers), saved, exported as ZSM; an older .VCS (V660)"
+run psg
+$PY tests/check_composer.py psg "$R/console.txt" "$R" || fail "psg"
+for s in PSGSND PSGMIX PSGTONE; do
+	$PY tests/ftp_shot.py "$R/$s.RAW" "$OUT/$(echo $s | tr A-Z a-z).png" || fail "$s.RAW"
+done
+
+echo "== midi: File > Export MIDI read back by tests/smf.py; File > Import MIDI against the model (V662, V663)"
+run midi
+$PY tests/check_composer.py midi "$R/console.txt" "$R" || fail "midi"
+$PY tests/ftp_shot.py "$R/MIDIIMP.RAW" "$OUT/midiimp.png" || fail "MIDIIMP.RAW"
+$PY tools/vram2png.py --color "$R/dump.bin" "$OUT/midibox.png" >/dev/null || fail "midibox.png"
+
+echo "== edit: a range of drum steps copied and pasted; a region dragged to another track (V664, V665)"
+run edit
+$PY tests/check_composer.py edit "$R/console.txt" "$R" || fail "edit"
+for s in DRSEL RDRAG; do
+	$PY tests/ftp_shot.py "$R/$s.RAW" "$OUT/$(echo $s | tr A-Z a-z).png" || fail "$s.RAW"
+done
+
+echo "== rec2: takes on two tracks set no solo or mute; the Q label redrawn clean (V668, V669)"
+run rec2
+for s in QA QB; do
+	$PY tests/ftp_shot.py "$R/$s.RAW" "$OUT/$(echo $s | tr A-Z a-z).png" || fail "$s.RAW"
+done
+$PY tests/check_composer.py rec2 "$R/console.txt" "$R" "$OUT/qa.png" "$OUT/qb.png" || fail "rec2"
 
 echo "== quit: a changed song, Quit, Cancel in \"Save the changes?\": still running (V242)"
 run quit
@@ -240,6 +269,9 @@ if [ "${COMPOSER_WAV:-1}" != 0 ]; then
 		-run -echo -dump V -rtc -ram 512 -wav song.wav,wait > console.txt 2>&1) || true
 	[ -s "$R/song.wav" ] || { tail -5 "$R/console.txt"; fail "wav: no recording"; }
 	$PY tests/check_composer.py wav "$R/console.txt" "$R/song.wav" || fail "wav"
+	# (V667) the desktop after the quit (the playhead's sprites used): the
+	# pointer's sprite, pictures and palette as at the main session's quit
+	$PY tests/check_ptrexit.py "$R/dump.bin" "$OUT/main/dump.bin" - - || fail "wav: the pointer after the quit"
 	echo "== wavs (real time): SMP.VCS, a kick sample alone on the beats: sound from VERA PCM, silence after"
 	R=$OUT/wavs
 	tree "$R" wavs
@@ -265,7 +297,8 @@ if [ "${SPIKE:-0}" != 0 ]; then
 fi
 echo "== the screenshots: the card rule (as the mock-ups' audit), the layout against the approved mock-ups"
 for p in "bgarr arrange" "bgdark" "regarr" "arr arrange" "roll roll" "drums drums" "sounds sounds" "samples samples" "arr2" "darkarr" "darkroll" \
-	"darkdrum" "darksnd" "darksmp" "mixer" "darkmix" "tpl" "darktpl" "rec" "darkrec" "recnotes" "darknotes"; do
+	"darkdrum" "darksnd" "darksmp" "mixer" "darkmix" "tpl" "darktpl" "rec" "darkrec" "recnotes" "darknotes" \
+	"psgsnd sounds" "psgmix" "psgtone" "midiimp" "drsel drums" "rdrag"; do
 	set -- $p
 	r=$($PY tests/screen_audit.py "$OUT/$1.png" $2) || { echo "$r"; fail "$1.png"; }; echo "ok    $r"
 done

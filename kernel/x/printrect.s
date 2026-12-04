@@ -226,6 +226,7 @@ k_PrintRect:
 	LoadB rCol, $40         ; the ink
 	stz VERA_CTRL
 	lda VERA_DC_VIDEO       ; the map shown: layer 1 on
+	ora screenSaver         ; (V350: as the program has it)
 	and #$20
 	beq @7
 	lda VERA_L0_TILEBASE    ; (V101) not the tile desktop's: the ink alone

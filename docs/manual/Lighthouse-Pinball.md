@@ -5,11 +5,11 @@ with a lighthouse, a ferry ramp and fog banks, in full colour. Version
 1.0. MIT licence, Copyright (c) 2026 Marcin Spoczynski.
 
 Lighthouse Pinball is not built into every package. If it is not in
-`/VERANDA/APPS`, copy `Lighthouse Pinball.cvt` there.
+`/VERANDA/APPS/Games`, copy `Lighthouse Pinball.cvt` there.
 
 ## Start it
 
-Double-click **Lighthouse Pinball** in `/VERANDA/APPS`. Press **Enter**
+Double-click **Lighthouse Pinball** in `/VERANDA/APPS/Games`. Press **Enter**
 to start a game.
 
 ## Keys
