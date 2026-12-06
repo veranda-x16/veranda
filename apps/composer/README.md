@@ -33,8 +33,8 @@ distribution's folder; the manual `docs/manual/Veranda-Composer.md`.
   and dragged, the cycle band) and `zsm.c` (File > Export ZSM); 19 `mid.c`
   (File > Export MIDI and Import MIDI) and `init.c`.
 - **RAM banks**: the records, 1 for the presets, 1 for the fonts, 8 for
-  the tracks, 1 for a take's undo (at the first take); 9 for the samples when a song has one (at 512 KB the last
-  of the free ones: a new overlay must share a bank).
+  the tracks, 1 for a take's undo (at the first take); 9 for the samples when a song has one (V701: at 512 KB the longest run free, 8 in the emulator: 56 KB and the overviews;
+  a new overlay must share a bank).
 - The test build adds `tests/composer_play.c`, `tests/composer_test2.c`
   (with `composer_test3.c`) and `tests/composer_test5.c` (with
   `composer_test4.c`) as the three overlays after the program's;

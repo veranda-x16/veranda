@@ -127,7 +127,8 @@ ld65 -C "$SDK/cfg/app.cfg" -o "$OUT/desk/desk.bin" "$OUT/desk/desk.o" || fail "t
 printf 'name = SHELL\nclass = VbDesk\nmode = 640x480\napi = 6\nicon = %s\n' "$SDK/template/c/icon.pbm" > "$OUT/desk/desk.hdr"
 $PY "$SDK/tools/vpack.py" --load 0x0801 -o "$OUT/desk/SHELL.cvt" "$OUT/desk/desk.hdr" "$OUT/desk/desk.bin" >/dev/null || fail "vpack the test desktop"
 SESS=("basic basic light host" "keys keys light host" "help help light host" "files files light sd"
-	"basic-dark basic dark host" "help-dark help dark host" "files-dark files dark sd" "aside aside light aside")
+	"basic-dark basic dark host" "help-dark help dark host" "files-dark files dark sd" "aside aside light aside"
+	"wins wins light host")
 printf '%s\n' "${SESS[@]}" | xargs -P "$JOBS" -L 1 bash -c 'session "$@"' _
 ok "${#SESS[@]} sessions run (ROM R49, $JOBS at a time)"
 
@@ -150,6 +151,24 @@ shot basic basic
 shot basic-dark basic-dark
 shot help help
 shot help-dark help-dark
+shot wins wins
+# (V684, V685) after a program with its own window the console's rows are
+# drawn again (its text, not the paper alone, in rows 0-6 of the console:
+# the banner, the lines typed); the picture also shows the status bar's
+# "Folder: /" right after CD .. (V685; looked at, not measured)
+$PY - "$OUT/wins.png" <<'EOF' || fail "wins.png: the console after a program with its own window"
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB')
+px = im.load()
+paper = px[600, 4 * 8 + 7 * 8 + 4]          # (an empty row's right end)
+def inked(y0, y1, x0=8, x1=600):
+    return sum(1 for y in range(y0, y1) for x in range(x0, x1) if px[x, y] != paper)
+n = inked(4 * 8, 4 * 8 + 7 * 8)
+if n < 400:
+    sys.exit('FAIL  the console\'s first rows after the window: %d pixels of ink (empty)' % n)
+print('ok    (V684) the console drawn again after a program with its own window: %d pixels of text in its first rows' % n)
+EOF
 ok "screenshots: $OUT/dir.png, dir-dark.png (DIR at the prompt), basic.png, basic-dark.png (a BASIC session),"
-ok "  help.png, help-dark.png (HELP)"
+ok "  help.png, help-dark.png (HELP), wins.png (V684: after a program with a window; V685: Folder: / after CD ..)"
 echo "GATE console: PASS"

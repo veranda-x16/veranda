@@ -129,6 +129,8 @@ def main():
         p = ss.Part()
         p.wait(20)
         p.menu('options', 'quit')
+        p.wait(30)
+        p.key(13)                           # (V682) "Quit Veranda to BASIC?": OK
         p.end(ss.END_STOP)
         parts.append(p)
     ss.write(os.path.join(folder, 'SHELL.TST'), parts)

@@ -916,6 +916,9 @@ void ide_go(void)
         ide_endwait();
         return;
     }
+    kqh = kqt;                          /* (V686) a run starts with no keys: a key left
+                                           from before (the one that left "The program
+                                           has ended") is not its first INPUT's */
     vt_inmem = 1;
     vb_compile();
     if (vt_err) {
@@ -976,6 +979,9 @@ void con_snap(void), con_rest(void), con_sync(void);
 static void ide_back(void)
 {
     ide_req = !(vx_used | vx_hide);     /* (the front end: 1 the console's screen as it was) */
+    vx_used = vx_hide = 0;              /* (V684) the console shown again: con_flush draws
+                                           it (with vx_hide left 1 the front end's window
+                                           came back empty after a program of windows) */
     asm("sei");
     intTopVector = 0;
     asm("cli");
@@ -1382,6 +1388,7 @@ void vb_idle(void)
     if (ended) {
         if (ide_wait && (kqh != kqt || ide_click)) {
             ide_wait = 0;
+            kqh = kqt;                  /* (V686) the key taken: it goes back */
             ide_back();
         }
         return;

@@ -187,9 +187,19 @@ ok "its box's Cancel: the shut down stops (no SHUT OFF, no SMC write)"
 # as the shut down does
 run uquit
 [ -f "$D/dump.bin" ] || fail "uquit: no dump (Quit Veranda did not stop)"
-inorder "$D/console.txt" uquit "SHUTAPP RAN" "SHELL STARTED" "SHUT ASK" "ShutApp" "SHUT CANCEL" "SHELL DONE"
+inorder "$D/console.txt" uquit "SHUTAPP RAN" "SHELL STARTED" "SHUT QUIT" "SHUT ASK" "ShutApp" "SHUT CANCEL" "SHELL DONE"
 nothave "$D/console.txt" uquit "SHUT BOX"
 ok "(V644) Quit Veranda with ShutApp aside, its work not saved: asked (SHUT ASK ShutApp); Cancel: Veranda stays"
+# (V682) Quit Veranda (Ctrl+Q) asks first: "Quit Veranda to BASIC?"
+run quitbox
+shot quitbox quitbox.png
+inorder "$D/console.txt" quitbox "SHELL STARTED" "SHUT QUIT" "SHELL DONE"
+run qcancel
+shot qcancel qcancel.png
+inorder "$D/console.txt" qcancel "SHUT QUIT" "SHUT CANCEL" "SHELL DONE"
+nothave "$D/console.txt" qcancel "SHUT ASK"
+cmp -s "$OUT/probe.png" "$OUT/qcancel.png" || fail "Quit Veranda's Cancel: the screen is not the probe's ($OUT/probe.png, $OUT/qcancel.png)"
+ok "(V682) Quit Veranda asks \"Quit Veranda to BASIC?\" ($OUT/quitbox.png); Esc (Cancel): Veranda stays, the screen as before"
 run usave
 [ -f "$D/dump.bin" ] || fail "usave: no dump"
 inorder "$D/console.txt" usave "SHUT ASK" "ShutApp" "SHUT SAVE" "SHUTAPP BACK" "SHELL STARTED" "SHELL DONE"

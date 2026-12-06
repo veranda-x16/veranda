@@ -107,11 +107,12 @@ static void header(void)
     strcpy(p, " of 16 slots");
     ft_text(38, 62, sb, FT_SMALL);
     ft_text(18 * 8, 48, "Memory", FT_SMALL);
-    p = ui_num(sb, used);
-    strcpy(p, " of 64 KB");
+    cr_w = used;                        /* (V701: fewer than 64 at 512 KB) */
+    far_bank = imp_bank;
+    far_call(imp_smp_mem);
     ft_text(23 * 8, 48, sb, FT_BOLD);
     WFrameRectangle(0xFF, 18 * 8, 64, 35 * 8, 71);
-    w = (unsigned int)((unsigned long)used * (17 * 8 - 4) / 64);
+    w = (unsigned int)((unsigned long)used * (17 * 8 - 4) / pool_kb);
     if (w) {
         SetPattern(1);
         WRectangle(18 * 8 + 2, 66, 18 * 8 + 2 + w, 69);
@@ -351,7 +352,9 @@ static void del(unsigned char s)
 static void pack(void)
 {
     unsigned char i, s, n = 0;
-    if (ChDir("/VERANDA/SAMPLES/VKIT")) {
+    far_bank = imp_bank;                /* (V700) the path in main RAM: imp.c's */
+    far_call(imp_vkit);
+    if (cr_r) {
         co_status("No /VERANDA/SAMPLES/VKIT on the card");
         return;
     }

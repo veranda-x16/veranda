@@ -141,6 +141,7 @@ def main():
             cur_l = []
         else:
             cur_l.append(ln)
+    lines.append(cur_l)                       # (V697) after the last step (a quick copy is written after its step)
     quick, qsaved = [], {}
     infos, cur_info = [], []                  # (V452) each step's info lines
     for ln in con.split('\n'):
@@ -181,10 +182,10 @@ def main():
                 else:
                     first, sel = strip[0], strip[1]
                     old = sel
-                    if k == S.LEFT and sel:
-                        sel -= 1
-                    elif k == S.RIGHT and sel + 1 < len(files):
-                        sel += 1
+                    if k == S.LEFT:               # (V697: round at the ends)
+                        sel = sel - 1 if sel else len(files) - 1
+                    elif k == S.RIGHT:
+                        sel = sel + 1 if sel + 1 < len(files) else 0
                     if sel < first or sel > first + 6:
                         strip[:] = [sel if sel < first else sel - 6, sel, strip[2], True]
                     elif sel != old:
@@ -296,7 +297,7 @@ def main():
             if has(lines[n], 'TIME decode'):
                 fail('step %d (%s): a quick copy opened, and a decode' % (n, files[idx]))
             quick.append('%d %s' % (n, files[idx]))
-        if has(lines[n], 'PICS QUICK SAVED %s' % files[idx]):
+        if has(lines[n + 1], 'PICS QUICK SAVED %s' % files[idx]):     # (V697: after the step, when it is shown)
             qsaved[files[idx]] = p.canvas(mode, False)[0]
         if p.ok and not info and any(ink[16 * 40:216 * 40]):
             fail('step %d (%s): ink over the picture (rows 16-215 of the 1 bpp screen)' % (n, files[idx]))

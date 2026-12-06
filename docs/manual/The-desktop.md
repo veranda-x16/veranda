@@ -275,7 +275,8 @@ that are not part of this manual are not described here.
   restarts it, or goes to BASIC: see [Shut down](#shut-down) below.
 - **Options > BASIC (keep Veranda)** goes to BASIC and keeps Veranda in
   memory. See [BASIC and back](BASIC-and-back.md).
-- **Options > Quit Veranda** leaves Veranda completely.
+- **Options > Quit Veranda** (Ctrl+Q) leaves Veranda completely, after
+  asking "Quit Veranda to BASIC?" (OK or Cancel).
 
 ## Shut down
 

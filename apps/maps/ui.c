@@ -229,6 +229,7 @@ static void prow_draw(unsigned char i)
     kput(tmp, PX0 + 6, y + ubase);
 }
 
+
 static const char *const ptitle[5] = { "", "Veranda Maps", "Places found", "Places kept", "Settings" };
 
 static void panel_draw(void)
@@ -301,17 +302,19 @@ void view_pan(int dx, int dy)
     va[1] = ddx < -255 ? 1 : 0;
     va[2] = (unsigned char)(MAP_Y0 + (ddy < 0 ? -ddy : 0));
     vshift(0);
-    if (pan_fill) {
-        if (ddx > 0)
-            ground(w, MAP_Y0, ddx, MAP_H);
-        else if (ddx < 0)
-            ground(0, MAP_Y0, -ddx, MAP_H);
-        if (ddy > 0)
-            ground(ddx < 0 ? -ddx : 0, MAP_Y0 + h, w, ddy);
-        else if (ddy < 0)
-            ground(ddx < 0 ? -ddx : 0, MAP_Y0, w, -ddy);
+    /* (V689) what comes into view the ground at once, then its tiles: it
+       held the old picture (moved away) until they were drawn, about a
+       second of it shown twice */
+    if (ddx > 0)
+        ground(w, MAP_Y0, ddx, MAP_H);
+    else if (ddx < 0)
+        ground(0, MAP_Y0, -ddx, MAP_H);
+    if (ddy > 0)
+        ground(ddx < 0 ? -ddx : 0, MAP_Y0 + h, w, ddy);
+    else if (ddy < 0)
+        ground(ddx < 0 ? -ddx : 0, MAP_Y0, w, -ddy);
+    if (pan_fill)
         return;
-    }
     if (ddx > 0)
         view_draw(w, 0, ddx, MAP_H);
     else if (ddx < 0)

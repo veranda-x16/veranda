@@ -3,6 +3,63 @@
 What changed in each version of Veranda, newest first. Veranda Update
 brings a card up to date (see [Veranda Update](Veranda-Update.md)).
 
+## Veranda 1.0.7
+
+### The desktop
+
+- **Quit Veranda asks first**: **Options > Quit Veranda** (Ctrl+Q) asks
+  "Quit Veranda to BASIC?" with OK and Cancel, so a stray Ctrl+Q no
+  longer leaves the desktop. See
+  [Quit Veranda completely](BASIC-and-back.md#quit-veranda-completely).
+- Preferences opened from the menu bar's clock: a change of theme or
+  dark mode now reaches the desktop's windows and picture too, not only
+  the menu bar.
+
+### Veranda Composer
+
+- **Samples work on an X16 with 512 KB**: the memory for them there can
+  be smaller than 64 KB, and the Samples view shows how much. See
+  [Samples](Veranda-Composer.md#samples).
+- Importing a WAV takes about half the time it did.
+- From a pack and the Veranda Kit button take the Veranda Kit's sounds
+  again.
+- A click on a region selects it without moving it; a region moves only
+  when it is dragged a few pixels.
+- Choosing a menu item no longer clicks the button under it as well.
+- The Notes view follows the song as it plays, a page at a time, and the
+  tempo's digits are easier to read.
+
+### Fixes
+
+- [Veranda Write](Veranda-Write.md): a character typed after italic text
+  no longer hides inside its last letter, and the status bar says
+  "Saved" once after Ctrl+S.
+- [Veranda PDF](PDF.md) and [View](View.md): Return in the Find box
+  finds, as OK does, and Return in Veranda PDF's Go to page box goes to
+  the page.
+- [Veranda Console](Console.md): DATE shows the right century, TIME with
+  a new time keeps the year, the window comes back whole after a program
+  with its own windows ends, and the status bar shows the new folder at
+  once after CD.
+- [VeraBASIC](VeraBASIC.md): the key that leaves "The program has
+  ended" no longer reaches the next run's first INPUT.
+- [Veranda Pictures](Pictures.md): Left and Right go round at the ends
+  of the filmstrip, Return opens the chosen picture sooner, and a
+  picture can be left sooner after it opens.
+- [MOD Player](MOD-Player.md): loud modules no longer distort; the
+  volume is set for each module from its samples.
+- [Veranda Radio](Radio.md): a MIDI song shows the name inside the file
+  as its title.
+- [Veranda Shop](Shop.md): a click on Install, Update, Remove or Back is
+  no longer missed while the Shop checks the card, and the line at the
+  bottom names the program after an install.
+- [Veranda Maps](Maps.md): moving the map shows plain ground where the
+  new part comes until its tiles are drawn.
+- [Photo and Text Manager](Photo-and-Text-Manager.md): when there is not
+  enough memory to open the album, they say so instead of "The album is
+  empty." Closing the Text Manager no longer shows the desktop in the
+  wrong colours for a moment.
+
 ## Veranda 1.0.6
 
 ### New programs

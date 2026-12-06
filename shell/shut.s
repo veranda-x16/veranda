@@ -26,7 +26,7 @@
 ;
 ; While a gate plays the steps are logged: SHUT BOX, SHUT ASK and the
 ; program's name, SHUT CANCEL, SHUT SAVE, SHUT DONT SAVE, SHUT OFF, SHUT
-; RESTART, SHUT BASIC.
+; RESTART, SHUT BASIC; SHUT QUIT (V682: Quit Veranda's box).
 .include "veranda.inc"
 .include "macros.inc"
 .include "x16hw.inc"
@@ -243,10 +243,25 @@ Press:	bit mouseData
 ; (V644) the desktop's Quit Veranda and BASIC (keep Veranda), a BASIC
 ; program run from the desktop: the programs put aside gone through first
 ; as for the shut down (one with work not saved asked about; then all
-; dropped): a = 1, x = 0: stop (Yes brought one back, or Cancel)
+; dropped): a = 1, x = 0: stop (Yes brought one back, or Cancel). (V682)
+; With a = 1 (Quit Veranda, Ctrl+Q) the box "Quit Veranda" first: "Quit
+; Veranda to BASIC?", OK and Cancel (logged SHUT QUIT; Cancel SHUT CANCEL)
 _shut_aside:
+	pha
 	jsr Setup
-	jsr Aside7
+	pla
+	beq @a
+	lda #8                  ; SHUT QUIT
+	jsr Log
+	lda #3
+	jsr Box
+	cmp #OK
+	beq @a
+	jsr Cancel
+	lda #1
+	ldx #0
+	rts
+@a:	jsr Aside7
 	lda #0
 	tax
 	rol
@@ -429,6 +444,17 @@ Tab2:	.byte SET_DB_POS | WIDE_DB | 1
 	.byte DB_USR_ROUT
 	.word Rout
 	.byte 0
+Tab3:	.byte SET_DB_POS | WIDE_DB | 1      ; (V682) Quit Veranda
+	.word 0, 0, 0, 0
+	.byte DBTXTSTR, TXT_LN_X, TXT_LN_1_Y
+	.word IN_A(tQuit)	; ovl-ok (buf's copy)
+	.byte DBTXTSTR, 56, 52
+	.word IN_A(tQuitQ)	; ovl-ok (buf's copy)
+	.byte OK, 22, 104
+	.byte CANCEL, 30, 104
+	.byte DB_USR_ROUT
+	.word Rout
+	.byte 0
 ; the boxes' place (top, bottom, left, right) at 640 x 480, 640 x 240,
 ; 320 x 240: centred, card aligned
 Pos:	.word 176, 176 + BH - 1, 168, 168 + 303
@@ -443,6 +469,8 @@ tHas:	.byte "has work that is not saved.", 0
 tFirst:	.byte "Save it first? Yes brings it back.", 0
 tDown:	.byte BOLDON, "Shutting down...", PLAINTEXT, 0
 tKeep:	.byte "Keeping the desktop, closing the files.", 0
+tQuit:	.byte BOLDON, "Quit Veranda", PLAINTEXT, 0
+tQuitQ:	.byte "Quit Veranda to BASIC?", 0
 DataAEnd:
 
 ;---------------------------------------------------------------
@@ -463,9 +491,10 @@ Icon:	.byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $03, $C0, $00, $00, $03
 ; a choice's round button, and the chosen one's (8 x 8)
 Ring:	.byte $3C, $42, $81, $81, $81, $81, $42, $3C
 Dot:	.byte $3C, $42, $99, $BD, $BD, $99, $42, $3C
-TabA:	.word IN_A(Tab0), IN_A(Tab1), IN_A(Tab2)	; ovl-ok (buf's copy)
+TabA:	.word IN_A(Tab0), IN_A(Tab1), IN_A(Tab2), IN_A(Tab3)	; ovl-ok (buf's copy)
 LogA:	.word IN_B(Log0), IN_B(Log1), IN_B(Log2), IN_B(Log3)	; ovl-ok (buf's copy)
 	.word IN_B(Log4), IN_B(Log5), IN_B(Log6), IN_B(Log7)	; ovl-ok (buf's copy)
+	.word IN_B(Log8)	; ovl-ok (buf's copy)
 Letter:	.byte 's', 'r', 'b'
 ChoiceY: .byte CHOICEY - 8, CHOICEY + 14 - 8, CHOICEY + 28 - 8
 Log0:	.byte "SHUT BOX", 0
@@ -476,6 +505,7 @@ Log4:	.byte "SHUT DONT SAVE", 0
 Log5:	.byte "SHUT OFF", 0
 Log6:	.byte "SHUT RESTART", 0
 Log7:	.byte "SHUT BASIC", 0
+Log8:	.byte "SHUT QUIT", 0
 DataBEnd:
 
 .assert DataAEnd - DataA <= B_B, error, "shut.s: block A"

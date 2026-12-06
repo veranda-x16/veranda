@@ -212,6 +212,13 @@ static const struct box3 gotoBox = {
 };
 #pragma rodata-name (pop)
 
+/* (V693) the box's answer: OK, or Return in its field (the kernel's
+   DBGETSTRING, as in Veranda Edit); Return closed the box unsearched */
+static u8 box_ok(u8 r)
+{
+    return r == OK || r == DBGETSTRING;
+}
+
 static void do_find(void)
 {
     if (toc)
@@ -247,7 +254,7 @@ void m_find(void)
         return;
     r5 = (unsigned int)pat;
     ui_box = 1;
-    if (DoDlgBox((void *)&findBox) != OK || !pat[0]) {
+    if (!box_ok(DoDlgBox((void *)&findBox)) || !pat[0]) {
         ui_box = 0;
         draw_text();
         return;
@@ -275,7 +282,7 @@ static void goto_box(void)
     gnum[0] = 0;
     r5 = (unsigned int)gnum;
     ui_box = 1;
-    if (DoDlgBox((void *)&gotoBox) != OK || !gnum[0]) {
+    if (!box_ok(DoDlgBox((void *)&gotoBox)) || !gnum[0]) {
         ui_box = 0;
         draw_text();
         return;

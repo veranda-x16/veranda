@@ -162,6 +162,7 @@ static void shot_stop(void)
    in sbank yet */
 static void shot_want(void)
 {
+    vstop();
     shot_of = sel;
     shot_st = SH_NONE;
     prog_get(sel);
@@ -182,6 +183,18 @@ static void shot_want(void)
 static unsigned char s_from, s_to, s_full;
 unsigned char vcur = 0xFF;              /* (V487) the CRC-32s still to read: files vcur to vto (0xFF none) */
 static unsigned char vto;
+static unsigned char vfh;               /* (V687) file vcur open, its CRC-32 read a few blocks a pass; 0 none */
+static unsigned long vgot;
+
+/* (V687) the background read of file vcur stopped: read again from its
+   start later. Before anything else that reads the card or the CRC-32
+   (a fetch, a look at the card, an install, Remove, the switcher) */
+void vstop(void)
+{
+    if (vfh)
+        FClose(vfh);
+    vfh = 0;
+}
 
 /* offline: why (the status bar: 60 characters; the list's heading says
    which list is shown, the page that Install needs the network) */
@@ -198,6 +211,7 @@ static void scan_end(void);
 /* the files from cur to s_to looked at again (one program's, or all) */
 static void __fastcall__ scan_from(unsigned char from, unsigned char to)
 {
+    vstop();
     shot_stop();
     cur = from;
     s_to = to;
@@ -292,15 +306,11 @@ static void scan_end(void)
         say("Choose a program for its page: Install, Update or Remove.");
 }
 
-/* (V487) file k of the right size: its CRC-32 read whole. Another (or
-   gone): its program has an update then. 1 if it changed */
-static unsigned char __fastcall__ verify(unsigned char k)
+/* (V487) file k (F) of the right size, its CRC-32 read: r fcheck's (0 not
+   there, 1 the same, 2 not). Another (or gone): its program has an update
+   then. 1 if it changed */
+static unsigned char __fastcall__ vset(unsigned char k, unsigned char r)
 {
-    unsigned char r;
-    fent_get(k);
-    if (F.st != FS_SIZE)
-        return 0;
-    r = fcheck(F.path, F.size, F.crc);
     F.st = r == 1 ? FS_SAME : r ? FS_CHANGED : FS_NEW;
     fent_put(k);
     if (r == 1)
@@ -315,15 +325,64 @@ static unsigned char __fastcall__ verify(unsigned char k)
     return 1;
 }
 
-/* the next file's CRC-32, while nothing else runs */
+/* file k's CRC-32 read whole now (Install's own files) */
+static unsigned char __fastcall__ verify(unsigned char k)
+{
+    fent_get(k);
+    if (F.st != FS_SIZE)
+        return 0;
+    return vset(k, fcheck(F.path, F.size, F.crc));
+}
+
+/* the next file's CRC-32, while nothing else runs: (V687) 1 KB a pass, so
+   the main loop comes round at once (a click, press and release both
+   within one long pass, never reached the window: the kernel saw only the
+   release) */
 static void verify_step(void)
 {
-    if (vcur >= vto || vcur >= nfent) {
-        vcur = 0xFF;
-        SHLOG("SHOP CHECKED", "");
+    unsigned char i, r;
+    unsigned int n;
+    char *b;
+    if (!vfh) {
+        if (vcur >= vto || vcur >= nfent) {
+            vcur = 0xFF;
+            SHLOG("SHOP CHECKED", "");
+            return;
+        }
+        fent_get(vcur);
+        if (F.st != FS_SIZE) {
+            ++vcur;
+            return;
+        }
+        ps[0] = '/';
+        strcpy(ps + 1, F.path);
+        b = strrchr(ps, '/');
+        *b = 0;
+        if (!ChDir(b == ps ? K("/") : ps))
+            vfh = FOpen(b + 1, 'r');
+        if (!h_ok(vfh)) {
+            vfh = 0;
+            if (vset(vcur, 0))
+                ui_row(F.prog);
+            ++vcur;
+            return;
+        }
+        vgot = 0;
+        crc_start();
         return;
     }
-    if (verify(vcur))
+    for (i = 0; i < 4; ++i) {
+        if (!(n = FRead(vfh, iobuf, sizeof iobuf)))
+            break;
+        crc_add(iobuf, n);
+        vgot += n;
+    }
+    if (n)
+        return;
+    vstop();
+    fent_get(vcur);                     /* (the page may have read others meanwhile) */
+    r = vgot == F.size && crc_end() == F.crc ? 1 : 2;
+    if (F.st == FS_SIZE && vset(vcur, r))
         ui_row(F.prog);
     ++vcur;
 }
@@ -333,6 +392,7 @@ void job_cat(void)
 {
     if (job)
         return;
+    vstop();
     shot_stop();
     mkdirs(K(SYS_DL "NEW.LST"));
     fh = ChDir(K(DL_DIR)) ? 0 : FOpen(K("NEW.LST"), 'w');
@@ -484,6 +544,7 @@ void __fastcall__ job_install(unsigned char i)
     unsigned char k;
     if (job || !pbank)
         return;
+    vstop();                            /* (V687: its file's CRC-32 read again below, if it was that one) */
     shot_stop();                        /* (V502: one fetch at a time) */
     prog_get(i);
     if (!scanned || P.st == PS_UNKNOWN) {
@@ -668,6 +729,7 @@ void __fastcall__ job_stop(const char *why)
    start when the program is back) */
 void job_aside(void)
 {
+    vstop();
     if (fh) {
         close_fh();
         slept = 1;

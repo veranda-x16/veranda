@@ -83,6 +83,7 @@ run() {
 		[ -n "$3" ] && cp "$OUT/b-paint/Paint.cvt" "$d/card/VERANDA/AUTOSTART.cvt"
 		echo "V71" > "$d/card/VERANDA/.SYSTEM/LAYOUT.LOG"
 		echo "V490" > "$d/card/VERANDA/.SYSTEM/FOLDERS.LOG"
+		[ "$1" = theme ] && $PY tests/check_theme.py prefs "$d/card/VERANDA/.SYSTEM/Veranda Prefs.cvt" 5 13 4 0 129
 		$PY tools/vcard.py make --mb 64 "$d/sd.img" "$d/card" >/dev/null || fail "vcard make"
 	fi
 	$PY tests/bar_script.py "$1" "$2" > "$d/mouse.txt" || fail "tests/bar_script.py $1"
@@ -226,5 +227,25 @@ has paint "PREFS CLOCK ROWS"
 has paint "PREFS POPUP 392"
 [ "$(tr -d '\r' < "$OUT/paint/console.txt" | grep -a -c "PREFS CLOSED")" = 2 ] || fail "paint: Preferences not closed twice"
 ok "in Paint: the clock clicked: Preferences over Paint ($OUT/bar-prefs-paint.png), Esc; the speaker: the pop-up, Esc"
+# (V681) dark mode turned off in Preferences opened from the clock: the
+# desktop takes the theme (look_load again: SHELL THEME without DARK after
+# it) and draws itself again, not only the menu bar
+run theme "$SX"
+has theme "PREFS SAVED"
+tr -d '\r' < "$OUT/theme/console.txt" | grep -a "SHELL THEME" > "$OUT/theme/themes.txt" || true
+head -1 "$OUT/theme/themes.txt" | grep -q DARK && ! tail -1 "$OUT/theme/themes.txt" | grep -q DARK \
+	&& [ "$(wc -l < "$OUT/theme/themes.txt")" -ge 2 ] \
+	|| { cat "$OUT/theme/themes.txt"; fail "theme: the desktop did not take the light theme after Preferences from the clock"; }
+$PY - "$OUT/bar-theme.png" <<-'EOF' || fail "theme: the desktop is still dark ($OUT/bar-theme.png)"
+	import sys
+	from PIL import Image
+	im = Image.open(sys.argv[1]).convert('L')
+	# the screen below the bar: light on the whole (dark mode's is mostly dark)
+	h = im.crop((0, 16, 640, 480)).histogram()
+	mean = sum(i * n for i, n in enumerate(h)) / sum(h)
+	assert mean > 128, mean
+	print('      the screen below the bar: mean grey %d' % mean)
+	EOF
+ok "(V681) Preferences from the clock, dark mode off, Save, Close: the desktop light again, windows and picture: $OUT/bar-theme.png"
 rm -f "$OUT"/*/sd.img
 echo "GATE bar: PASS"

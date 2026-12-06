@@ -76,7 +76,7 @@ static void c_date(char *a, unsigned char time)
                 scr_line("The time is hh:mm or hh:mm:ss, as 14:05.");
                 return;
             }
-            SetClock(year, month, day, v[0], v[1], n == 3 ? v[2] : 0, 1);
+            SetClock(year + 100, month, day, v[0], v[1], n == 3 ? v[2] : 0, 1);
         } else {
             if (n != 3 || v[0] < 1980 || v[0] > 2099 || !v[1] || v[1] > 12 || !v[2] || v[2] > 31) {
                 scr_line("The date is yyyy-mm-dd, as 2026-11-29.");
@@ -94,7 +94,7 @@ static void c_date(char *a, unsigned char time)
         two(seconds);
     } else {
         scr_puts("The date is ");
-        scr_putu(1900u + year, 0);
+        scr_putu(2000u + year, 0);    /* year is 0-99 (V681) */
         scr_put('-');
         two(month);
         scr_put('-');
@@ -247,6 +247,8 @@ void x_run(void)
             rest(a, t1);
             if (cd_to(t1))
                 scr_line("No such folder.");
+            else
+                scr_status(0);          /* (V685) the status bar's folder at once */
             return;
         case C_MD:
             rest(a, t1);

@@ -265,6 +265,7 @@ void act_remove(void)
     prog_get(sel);
     if (P.st == PS_NONE || P.st == PS_UNKNOWN)
         return;
+    vstop();                            /* (V687: no file of the card left open) */
     if (remove(sel, tick_all)) {
         tick_all = 0;
         ui_all();
@@ -322,6 +323,7 @@ void sh_quit(void)
 {
     if (job)
         job_stop("");
+    vstop();
     net_stop();
     if (pbank)
         BankFree(pbank);

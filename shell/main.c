@@ -860,10 +860,14 @@ void shell_desk_save(void)
 
 /* after a desk accessory (r: GetFile's error): Preferences may have
    changed the theme or the desktop (V78: the picture read again if its
-   banks were given back for it) */
+   banks were given back for it); r 0xFF: Preferences opened from the
+   menu bar's clock or sound (the kernel's, deskNote DN_DONE: V681), with
+   no boot_sync(0) before it, so none after */
 void shell_afterdesk(unsigned char r)
 {
-    if (r)
+    if (r == 0xFF)
+        r = 0;
+    else if (r)
         sayErr("Cannot start it:", r);
     else
         XCALL(bWin, boot_sync, FB)(1);  /* (V386: Preferences' At power on, on the card) */
@@ -979,7 +983,7 @@ static void quit(void)
 {
     char *c = testCmd();
     GotoFirstMenu();
-    if (XCALL(bOps, shut_aside, RB)(0))  /* (V644) */
+    if (XCALL(bOps, shut_aside, RB)(1))  /* (V644; V682: "Quit Veranda to BASIC?" first) */
         return;
     r1 = 0;
     ToBASIC(c);
@@ -1584,6 +1588,13 @@ static void press(void)
 
 static void idle(void)
 {
+    unsigned char r;
+    if (deskNote & DN_DONE) {   /* (V681) Preferences from the menu bar's clock closed */
+        r = deskNote;           /* (from its sound: the volume pop-up, nothing to take) */
+        deskNote = 0;
+        if (r == (DN_DONE | DN_CLOCK))
+            shell_afterdesk(0xFF);
+    }
     if (play_shot)              /* (the gates: the screen as a BMP file, DECISIONS V101) */
         XCALL(bWall, wall_shot, FV)();
     if (ic3Want)                /* (V161) the colour icons: tiles ran out, or the cache

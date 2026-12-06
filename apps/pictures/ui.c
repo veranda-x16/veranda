@@ -400,6 +400,12 @@ static void anim_frame(void)
 #endif
 }
 
+/* (V697) the quick copy waits until the picture has been looked at: written
+   when the bars hide (3 s with no key or move), not before the picture can
+   be left (2.4 s on an SD card, 1.3 s on the emulator's host folder, of
+   15-19 s); a picture left sooner keeps none (the test build: at once) */
+static unsigned char qc_due;
+
 static void show(void)
 {
     quant();
@@ -417,8 +423,7 @@ static void show(void)
         }
     }
     bars_show();
-    if (!zoom && dtime >= QMIN && nframes == 1)
-        call11(qc_save);                /* (V455) its quick copy */
+    qc_due = !zoom && dtime >= QMIN && nframes == 1;     /* (V455) its quick copy: ui_poll's (V697) */
     mark = frames;                      /* (the bars' 3 s from now) */
     shown_at = frames;
 }
@@ -428,6 +433,7 @@ static unsigned char zooming;           /* (V451) a zoom's or pan's decode: PE_B
 static void open_cur(void)
 {
     unsigned char r;
+    qc_due = 0;
     anim_off();
     have = 0;
     call11(kind11);
@@ -590,13 +596,13 @@ static void key(unsigned char k)
     mark = frames;
     if (strip_on) {                     /* (V458) the filmstrip's keys */
         r = st_sel;
-        if (k == KEY_LEFT && st_sel)
-            --st_sel;
-        else if (k == KEY_RIGHT && st_sel + 1 < nnames)
-            ++st_sel;
+        if (k == KEY_LEFT)              /* (V697: round at the ends, in the strip; Right on the last had closed */
+            st_sel = st_sel ? st_sel - 1 : nnames - 1;          /* it and opened the first: Return then stopped */
+        else if (k == KEY_RIGHT)                                 /* a GIF that had just started playing) */
+            st_sel = st_sel + 1 < nnames ? st_sel + 1 : 0;
         else if (k == CR && st_sel != idx) {
-            strip_off();
-            go(st_sel - idx);
+            strip_on = 0;               /* (V697: not strip_off: the picture under it drawn again, even decoded, */
+            go(st_sel - idx);           /* only to be replaced: the next one's drawing covers the strip) */
             return;
         } else if (k != CR) {
             strip_off();
@@ -803,6 +809,14 @@ void ui_poll(void)
         anim_frame();
     else if (slide && frames - shown_at >= SLIDE)
         go(1);
+#ifdef PICS_TEST
+    if (qc_due) {                       /* (its script types the next key 20 frames after a step) */
+#else
+    if (qc_due && !barson && have == 1 && !zoom && !strip_on && !info_on) {
+#endif
+        qc_due = 0;
+        call11(qc_save);
+    }
 #ifdef PICS_TEST
     pt_poll();
 #endif

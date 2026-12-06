@@ -281,14 +281,18 @@ static void buttons(void)
    (its paper stays light); else what it waits for */
 static unsigned int sat;
 static unsigned char sn, sp;
+/* (V688) a row: iobuf's last SHOT_W bytes (main RAM, for WriteRow), not
+   line, which holds what the status bar says next (an install's "... is
+   installed" came out as a row of the picture: question marks) */
+#define SROW (iobuf + IOBUF - SHOT_W)
 
 static unsigned char sbyte(void)
 {
     unsigned int n;
     if (sp == sn) {
         n = P.ssize - sat;              /* (iobuf: main RAM, where BankCopy writes) */
-        if (n > sizeof iobuf)
-            n = sizeof iobuf;
+        if (n > IOBUF - SHOT_W)
+            n = IOBUF - SHOT_W;
         if (!n)
             return 0;
         BankCopy(BANKMEM + sat, iobuf, n, sbank, 0);
@@ -319,10 +323,10 @@ static void shot(void)
                 if (rep)
                     b = sbyte();
             }
-            line[x] = (rep ? b : sbyte()) ^ inv;
+            SROW[x] = (rep ? b : sbyte()) ^ inv;
             --k;
         }
-        WriteRow(line, X_SHOT >> 3, SHOT_W, Y_SHOT + y);
+        WriteRow(SROW, X_SHOT >> 3, SHOT_W, Y_SHOT + y);
     }
 }
 

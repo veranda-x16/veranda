@@ -124,6 +124,7 @@ void __fastcall__ job_install(unsigned char i);   /* program i installed or brou
 void job_tick(void);
 void __fastcall__ job_stop(const char *why);
 void job_aside(void), job_wake(void);
+void vstop(void);               /* (V687) the CRC-32 read in the background stopped (its file again later) */
 const char *__fastcall__ http_why(unsigned char e);
 
 /*---------------------------------------------------------------- the card (swap.c, overlay 4) */

@@ -183,8 +183,8 @@ static unsigned int pend(void)
 
 void cr_pool_room(void)
 {
-    unsigned int e = pend();
-    cr_w = e >= 256 ? 0 : e == 0 ? 65535u : (256 - e) << 8;
+    unsigned int e = pend(), p = (unsigned int)pool_kb << 2;     /* (V701: its pages) */
+    cr_w = e >= p ? 0 : p - e == 256 ? 65535u : (p - e) << 8;
 }
 
 /* the engine's tables from the slots (their trims); the stream on while a

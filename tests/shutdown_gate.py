@@ -22,9 +22,11 @@ computer?" chosen; S, R, B pick a choice):
   usave     the same, Return (Yes): ShutApp comes back and quits; the end
   off       ShutApp aside; the box, Return, No: Shutting down..., the
             power off (the emulator ends)
-  uquit     (V644) ShutApp aside; Quit Veranda (the options menu): its
-            box (the same question as the shut down's), Esc: the desktop
-            stays, the end
+  uquit     (V644) ShutApp aside; Quit Veranda (the options menu): (V682)
+            "Quit Veranda to BASIC?", Return (OK); ShutApp's box (the same
+            question as the shut down's), Esc: the desktop stays, the end
+  quitbox   (V682) Quit Veranda: the end with its box open
+  qcancel   (V682) Quit Veranda, Esc on its box: the desktop stays, the end
   paint     (V500) Paint started; the mouse-script emulator draws a line
             in it and puts it aside (Alt+Tab); the box, Return: Paint's
             own box (its picture not saved), the end
@@ -77,8 +79,16 @@ def main():
         p.wait(30)
         p.key(0x1B)                         # Esc
         p.wait(30)
+    elif run in ('quitbox', 'qcancel'):
+        p.menu('options', 'quit')
+        p.wait(40)
+        if run == 'qcancel':
+            p.key(0x1B)                     # Esc: Cancel
+            p.wait(30)
     elif run == 'uquit':
         p.menu('options', 'quit')
+        p.wait(40)
+        p.key(13)                           # (V682) "Quit Veranda to BASIC?": OK
         p.wait(40)
         p.key(0x1B)                         # Esc: Cancel, Veranda stays
         p.wait(30)

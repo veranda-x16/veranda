@@ -422,6 +422,7 @@ struct sslot {
 #define NSLOT 16
 extern struct sslot slots[NSLOT + 1];
 extern unsigned char pool_bank, smp_ob[64], imp_err, imp_bank;
+extern unsigned char pool_kb;            /* (V701) the pool in KB: 64, fewer at 512 KB */
 extern unsigned int imp_len, imp_page;
 unsigned char pool_alloc(void);         /* 0: no banks */
 void __fastcall__ pool_put(unsigned int page, unsigned int off, const void *src, unsigned char n);
@@ -434,6 +435,7 @@ extern unsigned char cr_a, cr_r, cor_bank;
 extern unsigned int cr_w;
 void cr_patch_make(void), cr_drum_colour(void), cr_drum_pic(void), cr_drows_apply(void), cr_drows_default(void);
 void cr_song_new(void), cr_slots_apply(void), cr_pool_end(void), cr_pool_room(void);
+void imp_pool_alloc(void), imp_vkit(void), imp_smp_mem(void);  /* (V700, V701: imp.c's, cr_r, cr_w) */
 void imp_file(void);                    /* imp.c (overlay 17): fname into slot t_slot */
 void tracks_key(void);
 void inst_choose(void);                 /* the instrument list for cur_t */

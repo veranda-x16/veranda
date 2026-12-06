@@ -200,7 +200,7 @@ extern unsigned char testing;                     /* a test script plays */
 /* win.c (overlay 1) */
 void boot_sync(unsigned char after);              /* boot.s (overlay 1): At power on, the card and the settings (V386) */
 void shut_box(void);                              /* shut.s (overlay 7): Veranda > Shut down... (V380) */
-unsigned char shut_aside(unsigned char);          /* shut.s (overlay 7): the programs aside, asked about first: 1 stop (V644) */
+unsigned char shut_aside(unsigned char);          /* shut.s (overlay 7): the programs aside, asked about first: 1 stop (V644); 1: Quit Veranda's box first (V682) */
 void win_init(void);                              /* the layout for the video mode */
 void win_all(void);                               /* the whole screen */
 void win_redraw(unsigned char w);                 /* window w drawn again where it shows */

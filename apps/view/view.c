@@ -1706,11 +1706,12 @@ static void m_zoom(void)
 #pragma code-name (push, "OVERLAY1")
 static void m_find(void)
 {
+    unsigned char r;
     GotoFirstMenu();
     if (kind != K_TEXT)
         return;
     r5 = (unsigned int)pat;
-    if (DoDlgBox((void *)&findBox) != OK || !pat[0])
+    if (((r = DoDlgBox((void *)&findBox)) != OK && r != DBGETSTRING) || !pat[0])   /* (V693: Return as OK) */
         return;
     mlen = 0;
     do_find();

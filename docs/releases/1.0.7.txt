@@ -1,0 +1,27 @@
+# Veranda 1.0.7: what is new since 1.0.6.
+# One "- " line a point; the part before the first "; " goes into
+# Veranda Update's short list (UPDATE.LST). Plain words, no testing claims.
+- Veranda Write: a character typed after italic text no longer hides inside its last letter; a little space is kept where italic ends, so "there!" no longer looks like "there"
+- Veranda Write: the status bar says "Saved" once after Ctrl+S, not "Saved Saved"
+- Veranda PDF and View: Return in the Find box finds, as OK does (it closed the box without searching), and Return in Veranda PDF's Go to page box goes to the page
+- Preferences opened from the menu bar's clock; a change of theme or dark mode now reaches the desktop's windows and picture too, as through Options > Preferences..., not only the menu bar
+- Quit Veranda asks first; Options > Quit Veranda (Ctrl+Q) asks "Quit Veranda to BASIC?" with OK and Cancel, so a stray Ctrl+Q no longer leaves the desktop
+- Veranda Console: DATE shows the right century (2026, not 1926), and TIME with a new time keeps the year
+- Veranda Console comes back whole after a program with its own windows ends (such as Dice), its text and cursor drawn again instead of an empty window
+- Veranda Console: the status bar shows the new folder at once after CD
+- VeraBASIC: the key that leaves "The program has ended" no longer reaches the next run's first INPUT
+- Veranda Composer: a click on a region selects it without moving it; a region moves only when it is dragged a few pixels
+- Veranda Composer: choosing a menu item no longer clicks the button under it as well, so File > Import MIDI... no longer asks to save a song that was not changed
+- Veranda Composer: the Notes view follows the song as it plays, a page at a time, and the tempo's digits are easier to read
+- Veranda Pictures: Left and Right go round at the ends of the filmstrip, and Return opens the picture chosen sooner, an animated GIF playing
+- Veranda Pictures: a picture can be left sooner after it opens; its quick copy for the next time is written once you have looked at it for a few seconds
+- MOD Player: loud modules no longer distort; the volume is set for each module from its samples, so quiet modules play as loud as before
+- Veranda Radio: a MIDI song shows the name inside the file as its title
+- Veranda Shop: a click on Install, Update, Remove or Back is no longer missed while the Shop checks the card's files in the background
+- Veranda Shop: the line at the bottom names the program after an install, instead of question marks
+- Veranda Maps: moving the map shows plain ground where the new part comes until its tiles are drawn, instead of the old picture twice
+- Veranda Composer: From a pack and the Veranda Kit button take the Veranda Kit's sounds again (they said the kit was not on the card)
+- Veranda Composer: samples work at 512 KB; the memory for them there can be smaller than 64 KB (the Samples view shows how much)
+- Veranda Composer: importing a WAV takes about half the time it did
+- Photo Manager and Text Manager: when there is not enough memory to open the album, they say so instead of "The album is empty."
+- Text Manager: closing it no longer shows the desktop in the wrong colours for a moment

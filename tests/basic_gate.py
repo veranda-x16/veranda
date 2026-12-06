@@ -163,7 +163,11 @@ def script(run, folder, extra):
     root = ss.listing(dirs, files)
     parts = []
     basic = lambda p: p.menu('options', 'basic')   # noqa: E731
-    quit_ = lambda p: p.menu('options', 'quit')    # noqa: E731
+
+    def quit_(p):
+        p.menu('options', 'quit')
+        p.wait(30)
+        p.key(13)                                # (V682) "Quit Veranda to BASIC?": OK
     p = ss.Part()
     if run == 'mem':
         p.dbl(*ss.cell(root.index('Docs')))

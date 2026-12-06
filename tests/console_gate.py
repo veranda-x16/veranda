@@ -30,6 +30,10 @@ Sessions:
   aside   (2 MB, the test desktop) a variable set, a line half typed,
           Alt+Tab: the desktop brings the console back, the line as it
           was, Return: the variable's value
+  wins    (V681, V684, V685) DATE (the emulator's -rtc: this century), RUN
+          of a program with its own window (Wins.bas), then CD ..: the end
+          at once (wins.png: the console's rows drawn again after the
+          window, the status bar's folder "/"; the gate looks at its pixels)
 
 MIT licence (LICENSE)."""
 import os
@@ -128,6 +132,18 @@ def script(session, card):
         p.K(END)
         p.L(6)
         p.W(20)
+        p.stop()
+    elif session == 'wins':
+        open(os.path.join(docs, 'Wins.bas'), 'w').write(
+            'WINDOW #1, 10, 6, 60, 40, "Wins", STATUS 2\nWINDOW USE #1\nTEXT 80, 27, "A window."\n'
+            'FOR i = 1 TO 200: NEXT\nEND\n')
+        line(p, 'PRINT "Before the window"')
+        line(p, 'DATE')
+        line(p, 'RUN "Wins"', 150)
+        p.W(60)
+        p.L(1)
+        line(p, 'CD ..', 10)
+        p.L(2)
         p.stop()
     elif session == 'files':
         os.makedirs(os.path.join(docs, 'Old letters'), exist_ok=True)
@@ -419,6 +435,26 @@ def check(session, console, where=None):
         if s.errs:
             fail('help: ' + '; '.join(s.errs))
         ok('help: HELP lists both styles, HELP DIR its page')
+    elif session == 'wins':
+        import datetime
+        s.want(P + 'PRINT "Before the window"', True)
+        s.want('Before the window', True)
+        s.want(P + 'DATE', True)
+        t = s.want('The date is ', False)
+        y = str(datetime.date.today().year)
+        if t and not t.startswith('The date is ' + y + '-'):
+            s.errs.append('DATE: %r (the year %s)' % (t, y))
+        s.want(P + 'RUN "Wins"', True)
+        st = s.state(1)
+        if st and st[1] != '/DOCUMENTS':
+            s.errs.append('after the run: %r' % (st,))
+        s.want(P + 'CD ..', True)
+        st = s.state(2)
+        if st and st[1] != '/':
+            s.errs.append('after CD ..: %r' % (st,))
+        if s.errs:
+            fail('wins: ' + '; '.join(s.errs))
+        ok('wins: DATE in this century (%s), RUN of a program with its own window, back at the prompt, CD ..' % t)
     elif session == 'aside':
         st = s.state(1)
         if st and st[2] != 'PRINT A':

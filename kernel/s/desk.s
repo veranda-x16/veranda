@@ -29,7 +29,7 @@
 .include "kernel.inc"
 
 .export DaRun, k_RstrAppl, daOn, BarDesk
-.import Low, Root
+.import Low, Root, isDesk
 .import kBankBase, k_BankCopy, k_StartAppl, SleepN
 .import kMenuRect, sysFont, uiTimer, uiWake
 .import kColorOn, kCov, ColorHide, StateReset, ModeVars, DefColors, kAppName, SetName, AudioOff, kSndReq
@@ -495,7 +495,8 @@ PalAt:	LoadB VERA_ADDR_L, <VRAM_PALETTE
 ; Preferences over the running program from the applications' folder, as a
 ; program's GetFile opens an accessory (x its error: 0 once it closed);
 ; then back to the program's folder (curDirName, as the accessories'
-; sys_leave: the root without one). The names go below $A000 (init.s's
+; sys_leave: the root without one); for the desktop (isDesk) deskNote is
+; left DN_DONE after it closed (V681). The names go below $A000 (init.s's
 ; Low: fileHeader's end, which the accessory's start fills anyway)
 ;---------------------------------------------------------------
 ; (gate crash's PANIC_SHOT kernel, panic.s's shot taking bank S's last
@@ -525,7 +526,12 @@ BarDesk:
 	LoadW r0, curDirName
 @d:	FARCALL k_ChDir
 	plx
-	rts
+	bne @r                  ; (V681) the desktop: deskNote DN_DONE after
+	bit isDesk              ; Preferences closed (look.s's Click keeps it),
+	bpl @r                  ; for the shell to apply a changed theme
+	lda #DN_DONE            ; (DN_DONE + the note: the shell acts on
+	tsb deskNote            ; DN_CLOCK's alone, the pop-up changes no look)
+@r:	rts
 
 .segment "RODATA"
 

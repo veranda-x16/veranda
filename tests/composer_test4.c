@@ -60,7 +60,7 @@ void trk_perf(void)
     }
     cur_t = 0;
     c = t_cycles();
-    far_bank = regd_bank;
+    far_bank = frame_bank;                /* (ruler.c, overlay 9) */
     far_call(reg_ruler);
     perf_say("CO PERF RULER ", t_cycles() - c);
     t_a = 64;                           /* (64 bars: a page to scroll, room for a move) */

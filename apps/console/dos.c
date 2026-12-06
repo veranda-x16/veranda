@@ -645,6 +645,8 @@ void d_dos(void)
         ++p;
     if (c == 'C' && c2 == 'D' && p) {
         e = cd_to(p) ? 39 : 0;
+        if (!e)
+            scr_status(0);              /* (V685) */
     } else if (c == 'M' && c2 == 'D' && p) {
         MkDir(p);
         e = dosStatus;

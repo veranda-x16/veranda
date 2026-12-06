@@ -60,15 +60,11 @@ unsigned char __fastcall__ banks_take(unsigned char *p, unsigned char n)
 /*---------------------------------------------------------------
   (V224) the sample pool
  ---------------------------------------------------------------*/
-unsigned char pool_alloc(void)
+unsigned char pool_kb = 64;              /* (V701) the pool's size: 8 KB a bank after the first */
+unsigned char pool_alloc(void)          /* (V701: imp.c's, for room here) */
 {
-    if (!pool_bank)
-        pool_bank = BankAlloc(9);
-    if (!pool_bank) {                   /* (V238) the undo's banks given back first */
-        far_bank = trk_bank;
-        far_call(undo_free);
-        pool_bank = BankAlloc(9);
-    }
+    far_bank = imp_bank;
+    far_call(imp_pool_alloc);
     return pool_bank;
 }
 

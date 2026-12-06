@@ -29,7 +29,9 @@
 static unsigned int ph_x = 0xFFFF;
 static unsigned char lights[NT];        /* the note lights shown */
 static unsigned char vdrag = 0xFF;      /* the track whose volume is dragged */
-static unsigned char rdrag;             /* reg.c has the drag */
+static unsigned char rdrag;             /* reg.c has the drag (V695: 2 once past DSLOP) */
+static unsigned char px0, py0;          /* (V695) the press (low bytes): a click moves nothing, only a drag */
+#define DSLOP   4
 
 static void clear(unsigned int l, unsigned int t, unsigned int r, unsigned int b)
 {
@@ -277,6 +279,8 @@ void tracks_press(void)
     }
     if (cy >= 6 && cy < 8 && cx >= T0) {        /* the cycle band, the ruler: reg.c */
         rdrag = 1;
+        px0 = (unsigned char)x;
+        py0 = (unsigned char)y;
         REG(reg_press);
         info();
         return;
@@ -317,6 +321,8 @@ void tracks_press(void)
         if (t != cur_t)
             select_track(t);
         rdrag = 1;
+        px0 = (unsigned char)x;
+        py0 = (unsigned char)y;
         REG(reg_press);
         return;
     }
@@ -334,8 +340,15 @@ void tracks_press(void)
 
 void tracks_drag(void)
 {
-    if (rdrag)
+    if (rdrag) {
+        if (rdrag == 1) {               /* (V695) not before the pointer has gone DSLOP from the press */
+            if ((unsigned char)((unsigned char)ev_x - px0 + DSLOP) <= 2 * DSLOP
+                && (unsigned char)((unsigned char)ev_y - py0 + DSLOP) <= 2 * DSLOP)
+                return;
+            rdrag = 2;
+        }
         REG(reg_drag);
+    }
     else if (vdrag != 0xFF)
         vol_at(vdrag);
     else if (tone_on && ev_y >= (INFO + 2) * 8) {

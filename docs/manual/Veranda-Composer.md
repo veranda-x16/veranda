@@ -21,7 +21,7 @@ leaves out of the game's own playback is in `LOSSES.TXT` there).
 ## Start it
 
 - Double-click a `.VCS` file: Composer opens the song.
-- Or double-click **Veranda Composer** in `/VERANDA/APPS/Music and Video`: it starts with
+- Or double-click **Veranda Composer** in its folder: it starts with
   a new song of eight tracks (Drums, Bass, Keys, Lead, Pad, Strings, Arp
   and Bells), two bars of 4/4 at 120 BPM in A minor.
 - **File > New** first asks what to start from (see Files).
@@ -194,7 +194,8 @@ two are the system sounds').
 
 Short sounds of your own, played through VERA PCM with the FM music: two
 at once, mixed by Composer at 12,207 Hz, 8 bits. A song has 16 **slots**
-and 64 KB for them (taken from RAM only when the song has a sample).
+and 64 KB for them when it has a sample (maybe less at 512 KB: see the
+Samples view).
 
 - **Import...** a WAV (8 or 16 bits, mono or stereo, any rate from 4 to
   48 kHz) or a ZCM file into the slot shown (or the first empty one).

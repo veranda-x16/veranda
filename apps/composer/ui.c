@@ -106,13 +106,18 @@ static const char *const keyn[12] = { "C", "C#", "D", "Eb", "E", "F", "F#", "G",
 /* the display's tempo, metre and key */
 static void fields(void)
 {
-    unsigned int x;
+    unsigned int x = TEMPO_X;
+    char d[2], *p;
     clear(TEMPO_X, 17, (DISP_X + 24) * 8 - 3, 45);       /* (the field cleared first) */
     ui_num(sb, song.bpm);
     /* (plain: the UI font's zero has a slash, which in bold reads as an 8
-       drawn over a 0) */
-    x = TEMPO_X + ft_text(TEMPO_X, 16, sb, 0);
-    ft_text(x + 3, 16, "bpm", 0);
+       drawn over a 0; V696: a pixel between the digits, "150" read as "258") */
+    d[1] = 0;
+    for (p = sb; *p; ++p) {
+        d[0] = *p;
+        x += ft_text(x, 16, d, 0) + 1;
+    }
+    ft_text(x + 2, 16, "bpm", 0);
     ft_text(TEMPO_X, 29, song.beats == 3 ? "3/4" : "4/4", 0);
     strcpy(sb, keyn[song.key & 15]);
     strcat(sb, song.key & 0x80 ? " minor" : " major");
@@ -888,6 +893,7 @@ static void update(void)
         if (!menu_was)
             ph_hide();
         menu_was = 1;
+        press_ok = 0;                   /* (V695) a press while a menu is open is the menu's: not one taken late (V290) */
         return;
     }
     menu_was = 0;

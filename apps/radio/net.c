@@ -445,6 +445,32 @@ static void file_poll(void)
  ---------------------------------------------------------------*/
 unsigned char prebuf;
 
+/* (V699) the first track's name (meta FF 03) as the song's title: the
+   file's first 256 bytes (its first bank: Melodius has taken it) copied
+   into buf, the name looked for in the first MTrk; printable ASCII, else
+   '?'. None: the file's name (song_started) */
+static void midi_title(void)
+{
+    unsigned char *m = buf, n, i, c;
+    char *t = now.tag[T_TITLE];
+    BankCopy((void *)0xA000, buf, 256, mbank, 0);
+    if (memcmp(m, "MThd", 4) || m[4] | m[5] | m[6] || m[7] > 64)
+        return;
+    m += 8 + m[7];
+    if (memcmp(m, "MTrk", 4))
+        return;
+    for (m += 8; m < buf + 253; ++m)
+        if (m[0] == 0xFF && m[1] == 3 && (n = m[2]) != 0 && n < 128) {
+            m += 3;
+            for (i = 0; i < n && i < 39 && m + i < buf + 256; ++i) {
+                c = m[i];
+                t[i] = c >= 32 && c < 127 ? c : '?';
+            }
+            t[i] = 0;
+            return;
+        }
+}
+
 /* the song's bytes are coming: now playing filled in; a stream plays when
    the ring holds enough */
 static void song_started(void)
@@ -457,6 +483,8 @@ static void song_started(void)
     prebuf = eng_mode == E_STREAM;
     if (said == SAY_ERR)
         said = SAY_NONE;
+    if (eng_mode == E_MIDI && mbank)    /* (V699) a MIDI file's own name for the song */
+        midi_title();
     if (!now.tag[T_TITLE][0])
         strcpy(now.tag[T_TITLE], now.tag[T_FILE]);
     LOG("RD PLAY", now.tag[T_TITLE]);

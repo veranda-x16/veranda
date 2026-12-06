@@ -300,6 +300,7 @@ user() {
 		echo "$((t + 80)) down"; echo "$((t + 86)) up"
 		echo "$((t + 110)) move 0 $(($1 + 17))"
 		echo "$((t + 130)) down"; echo "$((t + 136)) up"
+		if [ "$1" = 112 ]; then echo "$((t + 400)) type \\n"; fi    # (V682) "Quit Veranda to BASIC?": OK
 		echo "$((t + 800)) type $2\\n"
 		t=$((t + 2500))
 	} >> "$s"

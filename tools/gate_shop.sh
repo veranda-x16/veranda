@@ -28,7 +28,8 @@
 #                screenshots list.png (All), page.png (a program's page),
 #                dark.png (the list in dark mode)
 #      install   Veranda Claude and Veranda Composer installed (progress.png,
-#                done.png)
+#                done.png); (V688) the status line names Claude after its
+#                install from its page with its picture
 #      crc       Lighthouse Pinball's file with a byte changed: refused
 #      drop      VeraBASIC's third file dropped half way: nothing in place,
 #                the two verified kept
@@ -197,6 +198,10 @@ fake "$OUT/install/srv" "$FX/relA"
 run install "open:claude install open:composer prog:8 install back snap:DONE" "$(printf "$GH" "$GPORT")"
 server_end
 chk install "$OUT/install/srv/requests.log"
+# (V688: Claude installed from its page, its picture shown: the status line
+# names it; the picture's rows were drawn through line, which held it)
+grep -a -q "^SAY Veranda Claude is installed, in the Apps folder\." "$OUT/install/log.txt" ||
+	{ grep -a "^SAY" "$OUT/install/log.txt" | tail -5; fail "install: the status line after the install does not name Veranda Claude"; }
 PIN=$($PY -c "import sys; sys.path.insert(0, 'tests'); import check_shop as c; print(c.prog('$FX', 'relA', 'pinball')['files'][0]['asset'])")
 VB3=$($PY -c "import sys; sys.path.insert(0, 'tests'); import check_shop as c; print(c.prog('$FX', 'relA', 'verabasic')['files'][2]['asset'])")
 fake "$OUT/crc/srv" "$FX/relA" ', "corrupt": ["'$PIN'"]'
