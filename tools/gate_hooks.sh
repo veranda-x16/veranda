@@ -17,6 +17,13 @@
 #    BRK once VERA's output is off) on a PANIC_SHOT kernel, which dumps once
 #    the panic box is drawn: DC_VIDEO's output mode on (VGA) in the dump,
 #    and the box's frame there
+# 3. (V667) tests/ptrexit_app.s: PtrA (AUTOSTART) spoils the pointer's
+#    sprite (its slot's pictures, 8 bpp 64 x 64, palette entries 16-20
+#    black, sprites 1-7 on) and quits; PtrB (SHELL) runs 60 frames. Against
+#    a run without the damage (-D CLEAN): sprite 0 the arrow, its pictures
+#    and entries 17-20 the same, sprites 1-7 off; every frame from the quit
+#    on (x16emu -gif, recording from PtrA's last frame) without a dark blob
+#    (tests/check_ptrexit.py)
 set -e
 cd "$(dirname "$0")/.."
 OUT=build/gate/hooks
@@ -102,4 +109,25 @@ assert all(px(x, T) and px(x, B) for x in range(L, R + 1)), 'no box frame'
 print('ok    DC_VIDEO $%02X (VGA): the panic box on the screen, its frame at %d-%d x %d-%d' % (dcv, L, R, T, B))
 EOF
 ok "a crash while blanked: the panic box shown ($OUT/blank-panic.png)"
+
+# 3. (V667) the pointer whole after a program that spoilt it quits
+P=$OUT/ptr
+mkdir -p "$P/spoilt" "$P/clean"
+app tests/ptrexit_app.s 1 PtrA "$P"
+app tests/ptrexit_app.s 2 PtrB "$P"
+mkdir -p "$P/c"
+app tests/ptrexit_app.s 1 PtrA "$P/c" -D CLEAN
+for r in spoilt clean; do
+	if [ $r = clean ]; then cp "$P/c/PtrA.cvt" "$P/$r/AUTOSTART.cvt"; else cp "$P/PtrA.cvt" "$P/$r/AUTOSTART.cvt"; fi
+	cp "$P/PtrB.cvt" "$P/$r/SHELL.cvt"
+	cp build/VERANDA.PRG build/VERANDA.SYS "$P/$r/"
+	(cd "$P/$r" && SDL_VIDEODRIVER=dummy timeout -s INT 60 "$EMU" -rom "$ROM" -prg VERANDA.PRG -run \
+		-sound none -echo -dump V -gif quit.gif,wait > console.txt 2>&1) || true
+	[ -f "$P/$r/dump.bin" ] || { tail -5 "$P/$r/console.txt"; fail "ptr $r: no dump"; }
+	grep -a -q "PTR B DONE" "$P/$r/console.txt" || fail "ptr $r: PtrB did not end"
+done
+grep -a -q "PTR A SPOILT" "$P/spoilt/console.txt" || fail "ptr: PtrA did not spoil the pointer"
+$PY tests/check_ptrexit.py "$P/spoilt/dump.bin" "$P/clean/dump.bin" "$P/spoilt/quit.gif" "$OUT/ptr-exit.png" \
+	|| fail "the pointer after the quit"
+ok "the pointer whole from a program's quit on ($OUT/ptr-exit.png)"
 echo "GATE hooks: PASS"

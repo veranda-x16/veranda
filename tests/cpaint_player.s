@@ -11,6 +11,7 @@
 .include "x16hw.inc"
 
 .export _cp_play
+SHFLAG = $A80C                  ; the ROM's modifiers, RAM bank 0 (as tests/edit_play.s)
 .import popa, popax
 
 .segment "CODE"
@@ -81,6 +82,8 @@ Play:	IncW frame
 @take:	ldy #5
 	lda (a0),y
 	bmi @key
+	bit #$08                ; (V523) the ROM's modifiers held from now
+	bne @mod
 	and #1
 	sta pb
 	ldy #2
@@ -103,6 +106,13 @@ Play:	IncW frame
 @key:	ldy #2
 	lda (a0),y
 	jsr k_kbdbuf_put
+	bra @adv
+@mod:	ldy #2
+	lda (a0),y
+	ldx $00
+	stz $00
+	sta SHFLAG
+	stx $00
 @adv:
 	AddVW 6, a0
 	bra @next

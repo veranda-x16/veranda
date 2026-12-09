@@ -10,7 +10,7 @@ It is also the place to type AT commands to the modem.
 
 ## Start it
 
-- Double-click **Term** in `/VERANDA/APPS`.
+- Double-click **Term** in `/VERANDA/APPS/Internet`.
 - Double-click a `.TEL` file (a line `name|host:port`): Term connects
   to that host.
 - [Dex](Dex.md)'s **Connect** starts Term with a card's host.
@@ -104,7 +104,7 @@ back.
 
 | Key | Setting | Default |
 |---|---|---|
-| A, P | the card's address; P looks for the card | `$9FE0` |
+| A, P | the modem's address for all programs (P: the next card) | `$9FE0` |
 | B | the baud rate (300 to 115200) | 9600 |
 | C | the card's crystal | 14.7456 MHz (TexElec's card) |
 | I | the card's own interrupt | off |

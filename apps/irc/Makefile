@@ -32,15 +32,17 @@ VRCS     := $(OUT)/vrcs.o
 $(VRCS): $(SDK)/src/vrcs.s
 	$(CC65) --asm-define VRCS_OVL=4 -c -o $@ $<
 
+# the C stack: 1 KB; the test build 992 bytes (V415: vrnet's 12 bytes for AT +...)
+STACK ?= 0x0400
 $(OUT)/chat.bin: $(SRC) chat.h app.hdr $(VRW) $(VRS) $(VRCS)
-	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c-ovl.cfg -Wl -D,__STACKSIZE__=0x0400 -m $(OUT)/chat.map -o $@ $(SRC) $(EXTRA) $(VRW) $(VRS) $(VRCS) $(SDK)/lib/veranda.lib
+	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c-ovl.cfg -Wl -D,__STACKSIZE__=$(STACK) -m $(OUT)/chat.map -o $@ $(SRC) $(EXTRA) $(VRW) $(VRS) $(VRCS) $(SDK)/lib/veranda.lib
 
 $(OUT)/Chat.cvt: $(OUT)/chat.bin icon.pbm tile.txt
 	python3 -I -B $(SDK)/tools/vpack.py --load 0x0801 -o $@ app.hdr $(OUT)/chat.bin $(OUT)/chat.bin.1 $(OUT)/chat.bin.2 $(OUT)/chat.bin.3 $(OUT)/chat.bin.4 $(OUT)/chat.bin.5 $(OVL6)
 
 test:
 	rm -f $(OUT)/chat.bin
-	$(MAKE) OUT=$(OUT) CFLAGS="-DCHAT_TEST $(TESTFLAGS)" EXTRA="$(TEST_SRC)" OVL6='$(OUT)/chat.bin.6' all
+	$(MAKE) OUT=$(OUT) STACK=0x03E0 CFLAGS="-DCHAT_TEST $(TESTFLAGS)" EXTRA="$(TEST_SRC)" OVL6='$(OUT)/chat.bin.6' all
 
 run: $(OUT)/Chat.cvt
 	$(SDK)/tools/vrun $(OUT)/Chat.cvt

@@ -1,5 +1,5 @@
 # gate vb_ui: the screens (tests/vbasic/check_ui.py); NAME HASH [masked x0,y0,x1,y1]
-colour 3e6afeddbd5a513485b27caedb76288f 168,112,169,119
-colourdark 5d8a509aff52a272df755ec156d95aca 168,112,169,119
-error e1d18914409c9de47ab179a8850de606 0,104,1,111
-errordark 3c4498e0d8c74c7d157d7fa0097bbb77 0,104,1,111
+colour ef4306fbfeff3f723a0a0be1c221b3f7 168,112,169,119
+colourdark b2df6c941988771c563cf32bcd6cdcde 168,112,169,119
+error ddd437a4fa9adb09192b84ec95e2e438 0,104,1,111
+errordark 62321a9c34eacaf1cb5d237c05dc323e 0,104,1,111

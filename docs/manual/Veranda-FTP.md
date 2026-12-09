@@ -55,6 +55,7 @@ The menus show their keys at the right.
 | F7 | make a folder |
 | F8 | delete |
 | Esc | stop a transfer |
+| Ctrl+Q | quit |
 
 Menus keep working during a transfer. **Alt+Tab** puts Veranda FTP
 aside while a file comes; the transfer goes on when you come back.

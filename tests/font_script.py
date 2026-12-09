@@ -10,7 +10,9 @@ fonted_play.c): Open (the picker: Gate Sans, 12, OK); the character A
 (the characters' cells: 24 x 24 from 344, 56, twelve a row); presses on
 the grid's cells (0, 0) and (1, 11), a drag along row 10 over cells 0-5
 (the grid from 16, 56: 16 x 16 cells for 12 rows); Width +; Save; New
-size 24 (Return); Save. Shots: edited, sized.
+size 24 (Return); Save. Shots: edited, sized. And
+tests/fonted_long_script.h: a font of a 31-character name (V640): a
+cell changed, Quit: the question (V643), Esc; Save. Shot: quitask.
 
 options/text font opens the picker (sdk/lib/fontpick.s: the box at
 160-479 x 130-349; the font list's rows 14 high from y 150, x 168-343;
@@ -77,11 +79,41 @@ def fonted(out):
     ps.shots.append(('sized', f + 890))
     f = ps.click(f + 900, 110, 34, 'Save')
     ps.L.append('END(%d)' % (f + 1500))
-    with open(os.path.join(out, 'fonted_script.h'), 'w') as o:
-        o.write('/* gate font: the Font Editor\'s session, written by tests/font_script.py */\n')
-        for name, fr in ps.shots:
-            o.write('/* shot %s %d */\n' % (name, fr))
+    write(out, 'fonted_script.h', 'the Font Editor\'s session')
+    fonted_long(out)
+
+
+def write(out, name, what):
+    with open(os.path.join(out, name), 'w') as o:
+        o.write('/* gate font: %s, written by tests/font_script.py */\n' % what)
+        for n, fr in ps.shots:
+            o.write('/* shot %s %d */\n' % (n, fr))
         o.write('\n'.join(ps.L) + '\n')
+
+
+LONG = 'Gate Sans for a long name tests'      # (V640: 31 characters, the most)
+
+
+def fonted_long(out):
+    """(V640) a font of the longest name (LONG.cvt, a copy of Gate Sans:
+    the picker's row 4): size 12's A, cell (0, 0) changed; Quit asks, Esc;
+    Save. The file saved through vr_commit (before V640 the card's rename
+    command cut its name and the font was lost)."""
+    ps.L.clear()
+    ps.shots.clear()
+    ps.P(0, 320, 240, 0)
+    f = ps.click(40, 40, 34, 'Open: the picker')
+    f = ps.click(f + 150, 250, 157 + 14 * 4, LONG)
+    f = ps.click(f + 120, 375, 157 + 14 * 1, 'size 12')
+    f = ps.click(f + 60, 430, 157, 'OK: the font read')
+    f = ps.click(f + 200, 344 + 9 * 24 + 12, 56 + 2 * 24 + 12, "the character A")
+    f = ps.click(f + 150, 16 + 8, 56 + 8, c='toggle (0, 0)')
+    f = ps.click(f + 30, 270, 34, 'Quit: asks')
+    ps.shots.append(('quitask', f + 150))
+    ps.K(f + 160, '\x1b', 'Esc: Cancel')
+    f = ps.click(f + 200, 110, 34, 'Save')
+    ps.L.append('END(%d)' % (f + 900))
+    write(out, 'fonted_long_script.h', 'the Font Editor with a long-named font')
 
 
 if __name__ == '__main__':

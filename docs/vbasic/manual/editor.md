@@ -8,8 +8,8 @@ programs: the program documents `vbasic.py build` makes.
 
 ## The window
 
-The menu bar has six menus: *VeraBASIC* (About), *File*, *Edit*, *Search*,
-*Run* and *Help*. Their items come in groups between dotted lines, each
+The menu bar has seven menus: *VeraBASIC* (About), *File*, *Edit*,
+*Search*, *Run*, *Ask* (AI help, below) and *Help*. Their items come in groups between dotted lines, each
 with its key at the right (*Save as... Ctrl Shift S*). Under the bar the
 title band names the program and its folder; an asterisk says it has
 changes not saved. The text takes the window in 78 columns of 8 x 8
@@ -126,6 +126,72 @@ with the program running or not, and brings them back as they were. (With
 512 KB of RAM there are not banks enough for that: the switcher offers to
 quit VeraBASIC instead. Save first; on a 2 MB machine it goes aside.)
 
+## AI help: the Ask menu
+
+The *Ask* menu has the program looked at by an AI model, through
+**Veranda Ask**: Veranda Ask does the talking, with the sign-in or the
+API key you set up there once (its Settings); VeraBASIC keeps no sign-in
+of its own and does no network work.
+
+- **Fix or change program...** sends the program (or only the lines
+  selected). In Veranda Ask's field, under *What to change (optional)*,
+  you may type what to change ("add Christmas music", "make it two
+  players", up to 1,000 characters); left empty, Send asks only for it
+  corrected. The answer's program takes the place of what was sent;
+  **Edit > Undo** (Ctrl+Z) gives your program back.
+- **Write a program...**: you type what the program should do in Veranda
+  Ask's own field at the bottom of its window (up to 1,000 characters,
+  wrapped; Send once something is there), or select the lines that
+  describe it first. The program written goes in at the cursor, in place
+  of the description when it was selected. Undo takes it out.
+- **Explain the error**, after Check found an error, or a run stopped on
+  one, or while a program is stopped at a breakpoint: what is wrong and
+  how to fix it, shown as a help page (*Ask's answer*; Esc closes it).
+
+Each item puts VeraBASIC aside and starts Veranda Ask, which shows the
+whole message and sends **nothing before you click Send**; Esc or
+*Cancel* goes back with no change. The answer streams into Veranda Ask's
+window; **Use this** brings VeraBASIC back with it, *Try again* asks
+again. Ask's own messages say what went wrong when the network, the
+service or its usage limits refuse.
+
+**Checked before it stays.** A program from *Fix or change program...* or *Write a
+program...* is looked over first for what Check lets through but a run
+refuses (a keyword used as a variable, such as `TASK$` in `LINE INPUT
+"?"; TASK$`; a function VeraBASIC has not, such as `UCASE$(a$)`; `PRINT
+USING`), then put in and Checked as Ctrl+K does ("Checking Ask's
+program..."). If either finds an error in Ask's lines, the program is
+taken out again and sent back to Veranda Ask with the error, the line
+and the instruction to fix only that ("asking again (2 of 3)"); Veranda
+Ask sends this one and uses its answer by itself, with no click. After
+three answers with an error, a box says where it is and asks whether to
+put the program in anyway.
+
+**What is sent** to the service Veranda Ask uses, all in your message
+(the part every service gives the model): what VeraBASIC is (a
+fixed description made from VeraBASIC's own keyword table: the BASIC V2
+core in a line, every other keyword with its exact syntax, the X16 ROM's
+statements it has not with what to use instead, two example programs:
+about 15 KB, so that the answer is VeraBASIC and not another BASIC), the
+task, and the program (its name and lines); when Ask's program is sent
+back, that program and its error. *Explain the error* also
+sends the error's number, words, line and statement; at a breakpoint the
+call stack, the watches and the variables with their values, as the
+debugger's pane shows them; after `{TRON}`, the last lines run. *Write a
+program...* sends only your description. Nothing else from the card goes.
+
+A program of more than 8,192 characters is not sent: select a part and
+*Fix or change program...* sends that; *Explain the error* sends the 8,192
+characters around the error's line. Letters the editor's font has not
+(Polish ones among them) come back as their plain letters (a for a with
+an ogonek).
+The answer is the model's: read it, and Check it, before you keep it.
+
+AI help's code and that description are in
+`/VERANDA/HELP/VBASICAI.BIN`, read into two RAM banks only while you use
+the menu (given back while Check runs). Veranda Ask must be on the card,
+signed in or with an API key; VeraBASIC says so when it is not.
+
 ## Format
 
 *Edit > Format* (Ctrl+Shift+F) rewrites the program in its **canonical
@@ -168,4 +234,5 @@ RAM for its names (about 300 names; under VeraBASIC Run and in an
 application 3,052). The editor keeps the text in RAM banks (64 KB at most for a
 program), two banks for undo, and while a program runs six banks for its
 screen when there are banks to spare; otherwise it draws its window again
-when you come back.
+when you come back. At 512 KB a program can have about 16 KB of text
+(Appendix C).

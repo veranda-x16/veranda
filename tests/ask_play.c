@@ -28,7 +28,9 @@
      q        (V199) a request (AI.REQ, AI.IN on the card: apps/ask/rq.c);
               "m=" the mode: s Send then Use this (clicks), k the same by
               keys (Return, Return), r Send, Try again, Use this, c Send then
-              Cancel, e Esc at once (nothing sent); a request refused at the
+              Cancel (V600: also when not answered, an error's box closed
+              first), e Esc at once (nothing sent), w (V676) 300 characters
+              typed into the field ("input"), then Return; a request refused at the
               start (not set up, too long, ...): its box's OK clicked
               (gt_box, before the first pass)
    The log lines "CL ..." on the console; screens as in claude_play.c.
@@ -55,6 +57,7 @@ void term_dump(void);
 
 static unsigned int scr[3 * 64];       /* (main RAM: the player reads it from the interrupt) */
 extern char tlog[120];                  /* (main RAM: LogText, FOpen read it; main.c's, V199: room) */
+extern char _STACKSIZE__[];             /* (V677: the linker's __STACKSIZE__) */
 #define tl tlog
 #pragma data-name (push, "OVL12DATA")
 static unsigned char step = 0, ns = 0;  /* (in the overlay's file: its BSS is not cleared) */
@@ -202,8 +205,18 @@ static void snap(const char *name)
     logs("CL SNAP ", name);
 }
 
+/* (V677) the C stack's depth so far (gates ask, vb_ai: the test build's stack is 640 bytes) */
+static void stack_log(void)
+{
+    unsigned char *p = (unsigned char *)(0x8800 - (unsigned int)_STACKSIZE__);
+    while (*p == 0xA5)
+        ++p;
+    logn("CL STACK ", 0x8800 - (unsigned int)p);
+}
+
 static void the_end(void)
 {
+    stack_log();
     logn("CL MAXGAP ", tmax);
     logn("CL LOST ", ser_lost);
     logn("CL OE ", ser_oe);
@@ -489,10 +502,45 @@ static void renew_steps(void)
    ends (rq.c's finish: CL RQ DONE) */
 #pragma bss-name (push, "OVL12BSS")
 static unsigned char rmode;
+static unsigned char wpos;              /* (V676, mode w: the description's pieces typed so far) */
+static char wt[24];                     /* (its text: ASK.TST's "t=..." to the line's end; none: the sheep) */
 #pragma bss-name (pop)
 #define TB (TOOLY + 7)
+
+/* (V676, mode w) a piece of 10 of the description typed into the field:
+   "sheep000, sheep001, ... sheep029, " (300 characters) */
+static void wpiece(void)
+{
+    char b[12];
+    if (wt[0]) {                        /* (ASK.TST's text, 10 characters at a time) */
+        strncpy(b, wt + wpos * 10, 10);
+        b[10] = 0;
+        typed(10, b);
+        go_();
+        ++wpos;
+        return;
+    }
+    strcpy(b, "sheep");
+    b[5] = '0';
+    b[6] = '0' + wpos / 10;
+    b[7] = '0' + wpos % 10;
+    b[8] = ',';
+    b[9] = ' ';
+    b[10] = 0;
+    typed(10, b);
+    go_();
+    ++wpos;
+}
+
 static void rq_steps(void)
 {
+    if (rq_auto) {                      /* (V672: an "auto" request sends and uses by itself) */
+        if (step == 1 && rqm) {
+            LogText("CL TEST RQ AUTO");
+            step = 9;
+        }
+        return;
+    }
     switch (step) {
     case 1:
         if (!rqm || (net_state() != NET_READY && net_state() != NET_FAULT) || !idle())
@@ -501,6 +549,12 @@ static void rq_steps(void)
             SetClock(100 + utc[0], utc[1], utc[2], utc[3], utc[4], utc[5], 1);
         logn("CL TEST RQ READY ", rqm);
         snap("RQ.RAW");
+        if (rmode == 'w' || wt[0]) {    /* (V676) the description typed in the field, then Send */
+            wpos = 0;
+            wpiece();
+            step = 8;
+            return;
+        }
         if (rmode == 'e')
             typed(10, "\x1b");
         else if (rmode == 'k')
@@ -510,6 +564,22 @@ static void rq_steps(void)
         go_();
         want = t_turns + 1;
         break;
+    case 8:                             /* (V676, mode w) the next piece, then Return */
+        if (!played())
+            return;
+        if (wt[0] ? wpos * 10 < strlen(wt) : wpos < 30) {
+            wpiece();
+            return;
+        }
+        logn("CL TEST RQ TYPED ", in_len);
+        if (rmode == 'w' || rmode == 'k')
+            typed(10, "\r");           /* (Return) */
+        else
+            CK(10, 36, TB);             /* (Send) */
+        go_();
+        want = t_turns + 1;
+        step = 2;
+        return;
     case 2:                             /* the answer coming: the preview as it streams */
         if (tstate == T_IDLE && t_turns < want && net_state() == NET_FAULT && idle()) {
             logn("CL TEST RQ SEND AGAIN ", rqm);        /* (V201: the modem looked for again at the first Send) */
@@ -528,19 +598,21 @@ static void rq_steps(void)
         if (!turned())
             return;
         logn("CL TEST RQ ANSWER ", rqm);
+        stack_log();
         msgs_log();
-        snap(rmode == 'r' && want == 1 ? "FIRST.RAW" : "PREVIEW.RAW");
         if (rmode == 'r' && want == 1) {
+            snap("FIRST.RAW");
             CK(10, 140, TB);            /* (Try again) */
             go_();
             want = t_turns + 1;
             step = 2;
             return;
         }
+        snap("PREVIEW.RAW");
         if (rmode == 'k')
             typed(10, "\r");
         else
-            CK(10, rmode == 'c' ? 220 : 44, TB);       /* (Cancel, or Use this) */
+            CK(10, rmode == 'c' ? (rqm == 2 ? 220 : 100) : 44, TB);   /* (Cancel (V600: an answer's, or not answered), or Use this) */
         go_();
         break;
     }
@@ -730,6 +802,14 @@ void gt_tick(void)
         sess = tl[0];
 #ifndef CODE_SESSION
         rmode = strstr(tl, "m=") ? strstr(tl, "m=")[2] : 's';
+        wt[0] = 0;
+        if (strstr(tl, "t=")) {         /* (V676) */
+            strncpy(wt, strstr(tl, "t=") + 2, 23);
+            wt[23] = 0;
+            for (h = 0; wt[h] && wt[h] != '\n' && wt[h] != '\r'; ++h)
+                ;
+            wt[h] = 0;
+        }
 #endif
         plain = strstr(tl, "plain") != 0;
         t_plain = plain;
@@ -757,11 +837,16 @@ void gt_tick(void)
         tmax = 0;
         t0 = tstep_t = ser_frames;
         say("CL TEST START");
+        {                               /* (V677: the C stack below here marked: its depth at the answer, the end) */
+            unsigned char probe, *p;
+            for (p = (unsigned char *)(0x8800 - (unsigned int)_STACKSIZE__); p < &probe - 48; ++p)
+                *p = 0xA5;
+        }
         return;
     }
     if (step == 0xFF)
         return;
-    if (ser_frames - tstep_t > 60u * 180) {
+    if (ser_frames - tstep_t > 60u * 600) {      /* (V677: 10 minutes: a long answer streams for minutes) */
         logn("CL TEST STUCK AT STEP ", step);
         snap("FAIL.RAW");
         say("CL TEST FAILED TIMEOUT");

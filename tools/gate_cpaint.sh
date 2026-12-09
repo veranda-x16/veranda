@@ -93,10 +93,27 @@ run "$R" "$OUT/test/ColourPaint.cvt" 400
 [ -f "$R/dump.bin" ] || { tr -d '\r' < "$R/console.txt" | grep -a "CPAINT\|PANIC" | tail -10; fail "the session did not end"; }
 echo "== the session"
 $PY tests/check_cpaint.py run "$R" || { tr -d '\r' < "$R/console.txt" | grep -a "CPAINT\|PANIC\|TIME" | tail -30; fail "the session"; }
+# (V523) undo's history: its banks, and Ctrl+Z / Ctrl+Y through the kernel's menu keys (V520)
+hb=$(grep -ao 'CPAINT HISTORY [0-9]* BANKS' "$R/console.txt" | head -1 | sed 's/[^0-9]//g')
+[ -n "$hb" ] && [ "$hb" -ge 4 ] || fail "undo's history: no banks (CPAINT HISTORY: '$hb')"
+nu=$(grep -ac 'CPAINT UNDONE' "$R/console.txt")
+nr=$(grep -ac 'CPAINT REDONE' "$R/console.txt")
+[ "$nu" = 5 ] && [ "$nr" = 4 ] || fail "undo's history: $nu undos, $nr redos (want 5 and 4: the menu's and Ctrl+Z, Ctrl+Y's)"
+ok "undo's history: $hb RAM banks; 5 undos and 4 redos, Ctrl+Z and Ctrl+Y through the kernel's menu keys among them"
 $PY tools/vram2png.py --color --scale 2 "$R/dump.bin" "$OUT/end.png" 320 240 || fail "vram2png"
+# (V641, V642, V645) saving safely: New and Quit with the picture not saved
+# asked (Esc), the save out of banks once (the file so far written, opened
+# again: Colours.cvt checked above), Save as onto Colours asked (N); no
+# temporary file left
+c=$(tr -d '\r' < "$R/console.txt")
+[ "$(echo "$c" | grep -ac 'CPAINT ASK SAVE')" = 2 ] && [ "$(echo "$c" | grep -ac 'CPAINT REPLACE?')" = 1 ] \
+	&& [ "$(echo "$c" | grep -ac 'CPAINT SAVE MORE BANKS')" = 1 ] && ! echo "$c" | grep -aq 'CPAINT SAVE FAILED' \
+	|| fail "saving safely: the questions or the banks' retry (CPAINT ASK SAVE, REPLACE?, SAVE MORE BANKS)"
+for f in "~CPNT.cvt" "~CPNT.tmp" "~BAK.TMP" "VRTEMP.tmp"; do [ ! -e "$R/$f" ] || fail "$f left"; done
+ok "saving safely (V641, V642, V645): New and Quit with changes asked; the save out of banks at band 4 went on (opened again), Colours.cvt whole; save as onto a file there asked; no temporary file left"
 
 # the screenshots: the session stopped there
-for s in popup tools colours pasted palette opened whole; do
+for s in popup tools colours undomenu pasted palette opened whole asknew replace; do
 	T=$OUT/shot-$s
 	mkdir -p "$T/b"
 	make -s -C apps/cpaint test SDK="$SDK" OUT="$TOP/$T/b" TESTFLAGS=-DCP_STOP="$(shot $s)" >"$T/build.log" 2>&1 \
@@ -105,7 +122,7 @@ for s in popup tools colours pasted palette opened whole; do
 	[ -f "$T/dump.bin" ] || fail "the $s shot: no dump"
 	$PY tools/vram2png.py --color --scale 2 "$T/dump.bin" "$OUT/$s.png" 320 240 || fail "vram2png ($s)"
 done
-ok "screenshots: $OUT/popup.png, tools.png, colours.png, pasted.png, palette.png, opened.png, whole.png, end.png"
+ok "screenshots: $OUT/popup.png, tools.png, colours.png, undomenu.png (V523: Edit with the levels), pasted.png, palette.png, opened.png, whole.png, end.png"
 
 # ---------------------------------------------------------------- 5. the desktop's mode (V177)
 # Colour Paint (CP_DESK: it puts itself aside, comes back, quits) started

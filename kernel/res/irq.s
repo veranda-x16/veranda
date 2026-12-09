@@ -12,6 +12,10 @@
 .include "kernel.inc"
 
 .import GATE_STATE, GATE_STATE_SIZE, SleepTick, BrkEntry, CrashStack, kRomBrk, kBankBase, E_FbIrq
+.import kSaver, E_SavIrq
+.ifdef SAVER_PERF
+.import SvPerf0, SvPerf1
+.endif
 
 STACK_LOW = $28                 ; the stack pointer below this here: the stack is
 				; nearly full (this interrupt needs about 30 bytes)
@@ -112,6 +116,20 @@ IrqEntry:
 	sta ram_bank            ; sBank puts the bank back)
 	jsr E_FbIrq
 .assert BANK_G2 = 1, error, "irq.s: ina gives bank G2"
+	lda kSaver              ; (V350) the screen saver: bank C's, mapped here
+	beq @ns                 ; (sBank puts the bank back)
+	lda kBankBase
+	clc
+	adc #BANK_C
+	sta ram_bank
+.ifdef SAVER_PERF
+	jsr SvPerf0             ; (gate saver's test kernel: its cycles)
+	jsr E_SavIrq
+	jsr SvPerf1
+.else
+	jsr E_SavIrq
+.endif
+@ns:
 	jsr SleepTick
 	lda intBotVector
 	ldx intBotVector+1

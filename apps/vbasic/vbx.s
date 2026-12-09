@@ -37,8 +37,13 @@ _vx_ovl9: .res 1                ; icons, pictures, sprites), 9's (files), the
 _vx_ovla: .res 1                ; C overlays' A (records 10, 11: vbc.cfg) and B
 _vx_ovlb: .res 1
 _vx_dlg: .res 1                 ; the number of the dialog box up (0: none; the gate's scripts)
+_vx_db:	.res 1                  ; (V780) dispBufferOn for a drawing (overlay 8's wz_run)
+_vx_cw:	.res 1                  ; the window in use (0: the screen), for wz_run
+_vx_wb:	.res 1                  ; the statement's bank, for wz_run
+_vx_wl:	.res 1                  ; not 0: a drawing statement (clipped by the windows over it)
 
 .segment "CODE"
+.import _theme_look2
 .import _theme, _theme_rect, _theme_menus, _docname, _vb_font, pusha, _vb_fontload
 .export _vx_ovl6, _vx_ovl7, _vx_any, _vx_hide, _vx_used, _vx_wins, _vx_ev, _vx_cellend
 .export _vx_idle, _vx_evn, _vx_dpc, _vx_reset, _vx_irq

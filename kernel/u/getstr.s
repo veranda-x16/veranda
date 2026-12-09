@@ -75,8 +75,7 @@ k_WGetString:
 	MoveW strFault, StringFaultVec
 @2:	lda curHeight
 	FARCALL k_InitTextPrompt
-	FARCALL k_PromptOn
-	rts
+	jmp S_k_PromptOn        ; (V530: FARCALL and rts, for room)
 
 ; keyVector during GetString (keyData)
 StrKey:	FARCALL k_PromptOff

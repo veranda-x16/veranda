@@ -62,6 +62,7 @@ Plain text, one item a line, CR LF (or LF):
   | `translate-pl` | translated into Polish                                     |
   | `summarise`    | summarised in a few sentences, in the text's language     |
   | `ask`          | the `question` answered about the text                     |
+  | `custom`       | (V600) the asking program's own message and instructions: section 1b |
 
   (`summarize` is taken for `summarise`.)
 - `question`: only for `ask` (required there): the user's question, one
@@ -72,15 +73,54 @@ Plain text, one item a line, CR LF (or LF):
   (TaskCtl `TASK_INFO`, `TASK_RESUME`); without the line, or when no such
   program is aside, the desktop comes.
 
+- (V600, `custom` only) `title <text>`: what is asked, as the note, the
+  toolbar and the status bar name it (40 characters at most; "Help"
+  without it); `answer code`: AI.OUT is the answer's first fenced code
+  block (section 3); (V672) `auto`: sent at once and a whole answer used
+  with no click (an error, or a cut answer, waits for the user as any
+  other). For a follow-up the user already asked for (VeraBASIC sends a
+  program back with its Check error); (V676) `input`: the message's end
+  is typed by the user in Veranda Ask's field (1,000 characters), added
+  after a line feed when Send is clicked; Send needs some text; (V680)
+  `input optional`: the same, and Send with the field empty sends the
+  message as it is.
+
 Unknown lines are ignored. Veranda Ask reads at most 255 bytes of
 AI.REQ and deletes it at once.
 
+### 1b. The action custom (DECISIONS V600)
+
+For a program that knows best what to ask (VeraBASIC's Ask menu: Fix my
+program, Write a program..., Explain the error):
+
+- **AI.IN is the whole message**, sent as it is (the same characters
+  are kept and dropped as above; no task line, no markers added): 12,288
+  bytes at most (`error too-long` past that).
+- **AI.SYS** (optional, written before AI.REQ): the system prompt, in
+  place of Veranda Ask's own (`rq_sys`), 16,384 bytes at most (V671), the
+  same characters as AI.IN. Veranda Ask reads it into two RAM banks of
+  its own (not the conversation's), a note says how long it is, and it
+  deletes the file at once. No two banks free: `error memory`. (V676) It
+  is sent at the start of the user's message (`{"role": "user",
+  "content": "<AI.SYS>\n\n<the message>"}`), not as the request's
+  `instructions` (which are then the one line "Do what the user's message
+  asks."): the ChatGPT plan's endpoint does not give a request's own
+  instructions to the model.
+  Without it a one-line prompt is sent ("Do what the user's message
+  asks.").
+- What the user sees and does is the same as for the other actions:
+  the note, the message, nothing sent before Send, Use this, Try again,
+  Cancel.
+
 ### START.REQ, then aside
 
-    /VERANDA/APPS/Veranda Ask
+    /VERANDA/APPS/AI/Veranda Ask
 
-(the path of Veranda Ask, from `vr_cd(VR_APPS)`; a line, CR LF), as V198
-describes. Then `TaskCtl(TASK_ASIDE, 0, 0)`: the desktop starts, reads
+(the path of Veranda Ask: since DECISIONS V490 it is in the AI folder of
+/VERANDA/APPS, which `vr_app("Veranda Ask")` (vrpath.h) finds; a line,
+CR LF), as V198 describes. A request naming `/VERANDA/APPS/Veranda Ask`
+(a program built before V490) still works: the desktop looks for a
+program not in the folder named by its name in the category folders. Then `TaskCtl(TASK_ASIDE, 0, 0)`: the desktop starts, reads
 and deletes START.REQ, and starts Veranda Ask.
 
 If Veranda Ask is already aside, the desktop starts a second copy for
@@ -148,7 +188,7 @@ CR LF lines:
 
 | result                | lines after it                                                                 |
 |-----------------------|--------------------------------------------------------------------------------|
-| `ok`                  | `action <action>`, `service plan` or `service api`, `model <model sent>`, `bytes <AI.OUT's length>` |
+| `ok`                  | `action <action>`, `service plan` or `service api`, `model <model sent>`, `bytes <AI.OUT's length>`; (V600) with `answer code`, `code 1` (AI.OUT is a code block's lines) or `code 0` (the answer had none: AI.OUT is all of it) |
 | `cancelled`           | none: the user chose Cancel (or Esc, Quit); no AI.OUT                          |
 | `error not-set-up`    | `message <text>`: not signed in, or no API key (only these)                    |
 | `error network`       | `message <text>`: no network card, no RAM banks for it, the modem silent        |
@@ -177,6 +217,11 @@ dock): say "Veranda Ask has not answered yet" and keep nothing.
   space; TAB stays.
 - Up to about 15 KB (what the conversation keeps of a reply); a cut
   answer is never offered for Use this.
+- (V600) With `answer code`, when the answer has a fenced code block (a
+  line starting with three backquotes, the code, a line starting with
+  three backquotes): only the first block's lines, without the fences,
+  their indentation kept (blank lines at the ends left out). Without a
+  block, the whole answer as above (AI.RES `code 0`).
 
 The asking program replaces the selection with AI.OUT (or, for
 `summarise` and `ask`, may show it or insert it after the selection: its
@@ -184,7 +229,7 @@ own choice), then deletes AI.OUT and AI.RES.
 
 ## 4. Limits
 
-- The text: 8,192 bytes; the question: 200 bytes; the answer: about 15 KB.
+- The text: 8,192 bytes (custom: 12,288, AI.SYS 4,096); the question: 200 bytes; the answer: about 15 KB.
 - Only Veranda Ask hosts it (OpenAI: the ChatGPT plan or an API key).
   Veranda Claude does not read these files yet.
 - One request at a time: a second one before the first's AI.RES is read

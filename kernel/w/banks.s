@@ -12,7 +12,7 @@
 
 .export k_BankAlloc, k_BankFree, BanksInit, used, runF, runN, keep, spare, tb, FontBanks
 .export TakeBank, FreeCount, BankBit, GiveSpare
-.import kBankBase, k_BankCopy, Roomy, EvictAny, CardOff, CardOn, daOn
+.import kBankBase, k_BankCopy, Roomy, EvictAny, CardOff, CardOn, daOn, kDesk, kDkLo, kDkC
 
 RUNS = 24
 
@@ -115,9 +115,26 @@ k_BankAlloc:
 @n0:	sta fcnt
 	stz noRes
 @alloc:	jsr Leave2              ; (V145) Roomy: two banks left free if it can
-	bcs @none
+.ifdef DIRTY_BANKS
+	bcs @none               ; (V561: no desktop is kept in gate dirty's
+	ldx #2                  ; kernel, which fills the free banks; this
+@try:	stx first               ; bank had no room for both)
+.else
+	ldx #0                  ; (c kept; @try sends bank 0 to @none)
+	bcs @try
 	ldx #2
-@try:	stx first
+	bit kDesk               ; (V561) the desktop's overlays: the highest
+	bpl @try                ; free run, from the top down, so that they
+	lda kBankBase           ; are the last banks a program is given and
+	sec                     ; the kernel can keep them (bank F's DkHit)
+	sbc #KCOPY_BANKS
+	sbc want
+	bcc @none
+	tax
+@try:	cpx #2
+	bcc @none
+	stx first
+.endif
 	ldy want
 @chk:	txa
 	clc
@@ -135,6 +152,10 @@ k_BankAlloc:
 	inx
 	dey
 	bne @chk
+.ifndef DIRTY_BANKS
+	bit kDesk               ; (V561: bit 6, only where it would be)
+	bvs @got
+.endif
 	; found: a run entry, then mark
 	ldy #RUNS - 1
 @e:	lda runF,y
@@ -155,16 +176,36 @@ k_BankAlloc:
 	inx
 	dec want
 	bne @m
-	lda first
+.ifndef DIRTY_BANKS
+	txa                     ; (V561) the kept desktop's banks given out:
+	dea                     ; it is kept no more
+	jsr Tch
+.endif
+@got:	lda first
 	ldx #0
 	rts
+.ifdef DIRTY_BANKS
 @next:	inx                     ; past the used bank
 	bra @try
-@none:	jsr GiveSpare           ; spare fonts: given up, then again
+@none:
+.else
+@next:	bit kDesk
+	bmi @dn
+	inx                     ; past the used bank
+	bra @try
+@dn:	ldx first               ; (V561) from the top: one bank lower
+	dex
+	bra @try
+@none:	bit kDesk               ; (V561: bit 6, no bank is given up for it)
+	bvs @no
+.endif
+	jsr GiveSpare           ; spare fonts: given up, then again
 	bcc @again
 	jsr Roomy               ; (V145) Roomy: a program aside in RAM goes
-	bcc @no                 ; to the card, then again
-	jsr EvictAny
+	bcs @ev                 ; to the card, then again; (V615) Fast too
+	bit kDesk               ; while the desktop loads (its banks are the
+	bpl @no                 ; reserve's, which a program aside in RAM may
+@ev:	jsr EvictAny            ; hold: TaskCtl's RESERVE is a guess)
 	bcc @again
 	bit noRes               ; nothing else: the switcher's two banks too
 	bmi @no                 ; (a program that takes them is asked to quit
@@ -358,9 +399,26 @@ TakeBank:
 	sta used,y
 	pla
 	ldx #0
+.ifdef DIRTY_BANKS
 	rts
+.else
+	bra Tch
+.endif
 @no:	ldx #NO_BANKS
 	rts
+; (V561) bank a is given out: at or above the first bank of the kept
+; desktop's overlays (kDkLo, resident; 0: none kept), or of its record 0's
+; copy (kDkC, under them), that part is kept no more (bank F's DkHit: it
+; comes from the card). a, x, y kept
+.ifndef DIRTY_BANKS
+Tch:	cmp kDkC
+	bcc @1
+	stz kDkC
+@1:	cmp kDkLo
+	bcc @r
+	stz kDkLo
+@r:	rts
+.endif
 
 ; FreeCount: a = the free banks, y = the banks there are for programs
 FreeCount:

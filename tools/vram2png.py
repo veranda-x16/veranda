@@ -14,8 +14,9 @@ map: each 8 x 8 card's background colour (0: transparent, palette entry
 tiles (a pixel 0 transparent; the entry's palette row and flips), or
 in canvas mode (V166, the 320 x 240 mode) its 8 bpp bitmap (a pixel 0
 transparent: palette entry 0). --scale n draws each pixel n x n (the 320
-mode as the screen shows it: --scale 2). compose() is also used by the
-gates.
+mode as the screen shows it: --scale 2). With no bitmap layer shown, a
+1 bpp text layer at the composer's scale (V620: VERANDA.PRG's start
+screen). compose() is also used by the gates.
 """
 import sys
 
@@ -41,6 +42,9 @@ def compose(v, w=640, h=480):
     on = [bool(video & 0x10), bool(video & 0x20)]
     bm = [i for i in range(2) if on[i] and layers[i][0] & 0x04]
     if not bm:
+        txt = [i for i in range(2) if on[i] and layers[i][0] & 0x0F == 0]
+        if txt or not any(on):
+            return compose_text(v, w, h, layers[txt[-1]] if txt else None)
         raise ValueError('no bitmap layer is shown')
     b = bm[-1]
     base = (layers[b][2] >> 2) << 11
@@ -72,6 +76,30 @@ def compose(v, w=640, h=480):
                 if attr:
                     c = rgb(v, attr)
             row.append(c)
+        out.append(row)
+    return out
+
+
+def compose_text(v, w, h, cfg):
+    """(V620) a 1 bpp tile layer in 16 colours (the KERNAL's text screen,
+    VERANDA.PRG's start screen) at the composer's scale, or the backdrop
+    alone (cfg None): palette entry 0 where a cell's colour is 0"""
+    pal = [rgb(v, i) for i in range(16)]
+    hs, vs = v[VRAM + 1] or 128, v[VRAM + 2] or 128
+    out = []
+    for y in range(h):
+        row = []
+        for x in range(w):
+            c = 0
+            if cfg:
+                mapw = 32 << ((cfg[0] >> 4) & 3)
+                lx = (x * hs // 128 + (cfg[3] | (cfg[4] & 15) << 8)) & 4095
+                ly = (y * vs // 128 + (cfg[5] | (cfg[6] & 15) << 8)) & 4095
+                e = (cfg[1] << 9) + 2 * ((ly // 8 % (32 << ((cfg[0] >> 6) & 3))) * mapw + lx // 8 % mapw)
+                ch, attr = v[e], v[e + 1]
+                g = v[((cfg[2] & 0xFC) << 9) + ch * 8 + ly % 8]
+                c = attr & 15 if g & (0x80 >> (lx % 8)) else attr >> 4
+            row.append(pal[c])
         out.append(row)
     return out
 

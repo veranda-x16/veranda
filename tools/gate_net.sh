@@ -5,7 +5,8 @@
 # UART.md); the test application tests/net_app.c against test servers on
 # localhost (tests/net_servers.py: an echo server, a file server).
 #
-#   tools/gate_net.sh           (OUT=... where the results go, default build/gate/net)
+#   tools/gate_net.sh           (OUT=... where the results go, default build/gate/net;
+#                                ONLY=review: section 6 alone)
 #
 # EMU_NET: an x16emu with "-uart <addr> ... modem" (default
 # ~/Projects/x16-emulator-modem/build/x16emu, else the UART emulator's);
@@ -17,7 +18,7 @@
 #    it there): vrnet tries AT at 57600 (the rate wanted first, V272) and
 #    115200 (noise), 38400 answers,
 #    ATB57600, its OK at 57600; Packet16's profile (ATE0V1X1Q0&M&D,
-#    ATS40=254S45=0S0=0, ATF3, ATH0); two sockets at once: the echo
+#    ATS40=254S45=0S0=0, ATF3; V633: ATH first, bare); two sockets at once: the echo
 #    server gets 16,384 bytes (every byte value, "+++", "NO CARRIER 1",
 #    XON, XOFF, a packet header, pseudo-random bytes) and sends them back,
 #    the file server sends 65,536 bytes and closes; every byte checked
@@ -29,10 +30,26 @@
 #    frames, the busy pointer's 1/3 s), the modem asked again until it
 #    answers; a closed port: NET_ERR; the echo again
 # 3. main with the modem at 115200 (its rate at power-on: ATB57600), and
-#    (V272) at 57600, the rate wanted: AT answered at once, no ATB
+#    (V272) at 57600, the rate wanted: AT answered at once, no ATB; and
+#    (V711) midi: the modem at $9F80 behind the emulator's serial MIDI
+#    card at $9F60 (-midicard: the same 16C550, its scratch register too;
+#    SF2: a SoundFont, default FluidR3_GM's): the probe takes $9F60 (the
+#    first UART found, nothing saved), the modem does not answer there,
+#    vrnet moves on to $9F80, saves it (VERANDA/.SYSTEM/MODEM.CFG "9F80"),
+#    and the whole session runs there; the MIDI card never got a byte at
+#    its divisor 32 (31250 baud)
 # 4. nomodem: nothing on the line (-uart 9FE0 file:): the five rates
 #    tried, NET_FAULT with NET_ENOMODEM, the main loop running
 # 5. nocard: no UART: net_start returns NET_ENOCARD
+# 6. (V630-V637) review: tests/net_review.c (vrnet and vrhttp) against
+#    tests/zimreal.py in real time: the modem's ids past 255 (from 254 and
+#    from 1000), an ATT answered ERROR (a closing socket freed and hung up;
+#    a payload with ath, atz, at&f run by the modem, then the profile
+#    again), a packet stopped half way whose rest forges a NO CARRIER and a
+#    packet for the other connection, vrhttp's kept connection with two
+#    hosts the old hash took for one, a request longer than the send ring
+#    to a server that closes at once; the profile's and net_stop's bare ATH;
+#    every C read of ser_frames ser_now()
 # Screenshot: $OUT/net.png (the composed display, tools/vram2png.py).
 set -e
 cd "$(dirname "$0")/.."
@@ -109,14 +126,16 @@ val() { sed -n "s/^$2 //p" "$1/log.txt" | head -1; }
 
 # 2, 3. the main session
 main_session() {
-	local name=$1 rate=$2 mrate=$3
-	echo "== $name: two sockets at $rate baud (the modem left at $mrate), Alt+Tab, a host that never answers"
+	local name=$1 rate=$2 mrate=$3 addr=${4:-9FE0}
+	shift 3
+	[ $# -gt 0 ] && shift
+	echo "== $name: two sockets at $rate baud (the modem left at $mrate, at \$$addr), Alt+Tab, a host that never answers"
 	local R=$OUT/$name
 	servers "$R/srv"
 	local STALL
 	STALL=$(freeport)
 	run "$R" "main $EPORT $FPORT $STALL $((rate / 100))" 400 \
-		-uartclock 14.7456 -uart 9FE0 "modem:baud=$mrate,stall=$STALL,ctimeout=20,log=$TOP/$R/modem.log"
+		-uartclock 14.7456 -uart "$addr" "modem:baud=$mrate,stall=$STALL,ctimeout=20,log=$TOP/$R/modem.log" "$@"
 	servers_end
 	[ -f "$R/dump.bin" ] || { tail -12 "$R/log.txt"; fail "$name: the session did not end"; }
 	grep -q "^NET END$" "$R/log.txt" || { grep "^NET" "$R/log.txt" | tail -12; fail "$name: the test application failed"; }
@@ -146,7 +165,7 @@ main_session() {
 	    need(ratecmds == ['ATB%d' % rate], 'ATB: %s' % ratecmds)
 	    tried = sum(1 for l in ml if l.startswith('@%d ' % mrate) and l.endswith(' AT'))
 	    need(tried >= 1, 'AT at the modem\'s rate')
-	prof = ['ATE0V1X1Q0&M&D', 'ATS40=254S45=0S0=0', 'ATF3', 'ATH0']
+	prof = ['ATH', 'ATE0V1X1Q0&M&D', 'ATS40=254S45=0S0=0', 'ATF3']   # (V633: ATH first, bare)
 	i = ats.index(prof[0])
 	need(ats[i:i + 4] == prof, 'the profile: %s' % ats[i:i + 4])
 	need(all(b == rate for b, c in cmds[cmds.index((rate, prof[0])):]), 'every command after the sync at %d' % rate)
@@ -197,10 +216,27 @@ main_session() {
 	      (sf, sf / 60, gap, net.get('NET RECOVERED FRAMES', 0), ))
 	EOF
 }
+if [ "$ONLY" != review ]; then          # (ONLY=review: section 6 alone)
 main_session main 57600 38400
 $PY tools/vram2png.py --color "$OUT/main/dump.bin" "$OUT/net.png" 2>/dev/null || true
 main_session main2 57600 115200
 main_session main3 57600 57600
+SF2=${SF2:-/usr/share/soundfonts/FluidR3_GM.sf2}
+if [ -f "$SF2" ]; then
+	mkdir -p "$OUT/midi/VERANDA/.SYSTEM"   # (MODEM.CFG's folder; with a /VERANDA
+	cp "$A/SHELL.cvt" "$OUT/midi/VERANDA/" # the switcher looks for the desktop there)
+	main_session midi 57600 57600 9F80 -midicard 9F60 -sf2 "$SF2"
+	R=$OUT/midi
+	# (net_start's port: the probe's first UART; the session itself ran at
+	# $9F80: the modem there saw every connection, checked above)
+	[ "$(val "$R" "NET PORT")" = 96 ] || fail "midi: net_start took \$9F$(printf %X "$(val "$R" "NET PORT")"), not \$9F60 (the first found)"
+	[ "$(head -c 4 "$R/VERANDA/.SYSTEM/MODEM.CFG" 2>/dev/null)" = 9F80 ] || fail "midi: MODEM.CFG is not 9F80"
+	grep -q "Serial MIDI: Warning: improper divisor" "$R/console.txt" || fail "midi: AT was not tried at \$9F60 first"
+	N=$(grep -c "^@57600 AT$" "$R/modem.log")
+	ok "midi: the MIDI card at \$9F60 asked first (its bytes at a divisor not 32: the emulator's card dropped them), then the modem at \$9F80, saved in MODEM.CFG ($N AT at 57600 there)"
+else
+	echo "skip  midi: no SoundFont (SF2=$SF2) for the emulator's -midicard"
+fi
 
 echo "== nomodem: nothing on the line"
 R=$OUT/nomodem
@@ -219,6 +255,149 @@ R=$OUT/nocard
 run "$R" "nocard 0 0 0 576" 60
 grep -q "NET START -7$" "$R/log.txt" && grep -q "^NET END$" "$R/log.txt" || { grep "^NET" "$R/log.txt"; fail "nocard"; }
 ok "nocard: net_start returns NET_ENOCARD at once"
+fi
+
+# 6. (V630-V637) the review sessions: tests/net_review.c (with the SDK's
+#    vrhttp) against tests/zimreal.py (Zimodem as its firmware behaves:
+#    tools/zimreal.inc.sh), in real time, and tests/net_review_servers.py
+. tools/zimreal.inc.sh
+echo "== review: the modem's ids past 255, ERROR to ATT, a packet cut short, vrhttp's kept connection, net_stop's ATH"
+cl65 -t none --cpu 65C02 -O -I "$SDK/include" -I "$SDK/src" -I "$SDK/src/net" -C "$SDK/cfg/app-c.cfg" -m "$A/rev.map" -o "$A/rev.bin" \
+	tests/net_review.c "$SDK/src/net/vrhttp.c" "$SDK/lib/veranda.lib" > "$A/rev.log" 2>&1 || { cat "$A/rev.log"; fail "tests/net_review.c does not build"; }
+printf 'name = NetReview\nclass = NetReview\nmode = 640x480\napi = 6\nicon = %s\n' "$SDK/template/c/icon.pbm" > "$A/rev.hdr"
+$PY "$SDK/tools/vpack.py" --load 0x0801 -o "$A/NetReview.cvt" "$A/rev.hdr" "$A/rev.bin" >/dev/null || fail "vpack the review application"
+# (V635) every C read of ser_frames is ser_now(): vrser.h's macro; no C file declares ser_frames itself
+printf '#include <vrser.h>\nunsigned int f(void) { return ser_frames; }\n' > "$A/frames.c"
+cc65 -t none --cpu 65C02 -O -I "$SDK/include" -o "$A/frames.s" "$A/frames.c" || fail "vrser.h's ser_frames"
+grep -q "\(jsr\|jmp\)  *_ser_now" "$A/frames.s" && ! grep -q "_ser_frames" "$A/frames.s" || fail "a C read of ser_frames is not ser_now() (V635)"
+D=$(grep -rln --include='*.c' --include='*.h' 'extern[^;]*\bser_frames\b' apps sdk tests | grep -v '^sdk/lib/vrser\.h$' || true)
+[ -z "$D" ] || fail "ser_frames declared outside vrser.h (read in two halves there): $D"
+ok "a C read of ser_frames is ser_now() (vrser.h; no other declaration of it in apps, sdk, tests)"
+# (V636) the old key of vrhttp's and Web's kept connection: these two hosts were one
+$PY - <<-'EOF' || fail "the old hash"
+	def h(s, port):
+	    v = 0
+	    for c in s.encode():
+	        v = ((v << 1) ^ c) & 0xFFFF
+	    return v ^ (port & 0xFFFF)
+	a, b = 'raw.githubusercontent.com', 'objects.githubusercontent.com'
+	assert h(a, 8080) == h(b, 8080), 'no collision'
+	print('ok    the old 16-bit host hash: %s and %s the same (%04X): the http session tells them apart' % (a, b, h(a, 8080)))
+EOF
+review() {
+	local name=$1 secs=$2 zopts=$3
+	local R=$OUT/$name
+	rm -rf "$R"
+	mkdir -p "$R/srv"
+	$PY tests/net_review_servers.py "$R/srv" > "$R/srv/servers.log" 2>&1 &
+	SRVPID=$!
+	for _ in $(seq 50); do [ -f "$R/srv/ready" ] && break; sleep 0.1; done
+	[ -f "$R/srv/ready" ] || fail "$name: the review servers do not start"
+	read -r EPORT HPORT CPORT < "$R/srv/ready"
+	cp "$A/NetReview.cvt" "$R/AUTOSTART.cvt"
+	cp "$A/SHELL.cvt" build/VERANDA.PRG build/VERANDA.SYS "$R/"
+	echo "${name%%[0-9]*} $EPORT $HPORT $CPORT 576" > "$R/NET.TST"
+	MODEM=real ZIMREAL="$zopts" zim_uart "$R" "modem:baud=57600,log=$TOP/$R/modem.log"
+	(cd "$R" && SDL_VIDEODRIVER=dummy timeout -s INT "$secs" "$EMU_NET" -rom "$ROM" -prg VERANDA.PRG -run \
+		-sound none -echo -dump V -uartclock 14.7456 -uart 9FE0 "$UART" > console.txt 2>&1) || true
+	zim_end
+	servers_end
+	tr '\r' '\n' < "$R/console.txt" > "$R/log.txt"
+	grep -q "^NET END$" "$R/log.txt" || { grep "^NET" "$R/log.txt" | tail -12; fail "$name: the review application failed"; }
+}
+# the modem's log: its commands, its events
+rcheck() {
+	$PY - "$OUT/$1" "$2" <<-'EOF' || fail "$1"
+	import os, re, sys
+	r, what = sys.argv[1], sys.argv[2]
+	log = open(os.path.join(r, 'log.txt'), encoding='latin-1').read().split('\n')
+	net = {}
+	for l in log:
+	    m = re.match(r'^(NET [A-Z+ ]+?) (-?\d+)$', l)
+	    if m:
+	        net.setdefault(m.group(1), int(m.group(2)))
+	ml = open(os.path.join(r, 'modem.log'), encoding='latin-1').read().split('\n')
+	cmds = [m.group(1) for m in (re.match(r'^@\d+ (.*)$', l) for l in ml) if m]
+	def need(c, msg):
+	    if not c:
+	        sys.exit('FAIL  %s: %s' % (os.path.basename(r), msg))
+	# (V633) the profile's ATH and net_stop's: bare, every channel
+	i = cmds.index('ATE0V1X1Q0&M&D')
+	need(cmds[i - 1] == 'ATH', 'the profile: ATH before ATE0 (%s)' % cmds[max(0, i - 2):i + 1])
+	need(cmds[-1] == 'ATH', 'net_stop: bare ATH last (%s)' % cmds[-3:])
+	need('ATH0' not in cmds, 'ATH0 sent')
+	if what.startswith('ids'):
+	    first = int(what[3:])
+	    want = [first, first + 1, first + 2]
+	    got = [net.get('NET ID A'), net.get('NET ID B'), net.get('NET ID C')]
+	    need(got == want, 'the ids %s, want %s' % (got, want))
+	    for k in want:
+	        need('CONNECT %d 127.0.0.1:' % k in '\n'.join(ml), 'CONNECT %d' % k)
+	        need('HANGUP %d' % k in ml, 'ATH%d' % k)
+	    need(net.get('NET ORPHANS') == 0, 'orphans')
+	    print('ok    ids %d, %d, %d: 600 bytes echoed on each (two at once), each hung up with ATH<id>, its socket freed '
+	          '(%d, %d frames)' % (want[0], want[1], want[2], net['NET FREED AB FRAMES'], net['NET FREED C FRAMES']))
+	elif what == 'errs':
+	    d, b = net['NET CLOSEERR ID'], net['NET ATTERR ID']
+	    need('ATTCLOSE %d 55' % d in ml, 'the 55 bytes\' ATT closed')
+	    need('HANGUP %d' % d in ml, 'the closed socket\'s ATH%d (V634)' % d)
+	    k = ml.index('ATTCLOSE %d 77' % b)
+	    after = cmds[cmds.index('ath'):] if 'ath' in cmds else []
+	    need(after, 'the payload\'s ath run by the modem (the model)')
+	    need('RESET ATZ' in ml[k:] and 'RESET AT&F' in ml[k:], 'the payload\'s atz, at&f run by the modem')
+	    j = after.index('ATE0V1X1Q0&M&D') if 'ATE0V1X1Q0&M&D' in after else -1
+	    need(j > 0 and after[j + 1:j + 3] == ['ATS40=254S45=0S0=0', 'ATF3'], 'the profile again after the payload (V631): %s' % after[:8])
+	    need('ATH' not in after[:j], 'no bare ATH of the X16\'s in the recovery')
+	    need(net.get('NET ATTERR FAILED') == -1, 'the socket NET_ERR: %s' % net.get('NET ATTERR FAILED'))
+	    print('ok    a socket closed with its data out, its ATT answered ERROR: freed (%d frames), ATH%d sent (V634)' %
+	          (net['NET CLOSEERR FREED FRAMES'], d))
+	    print('ok    ERROR to ATT77 (ath, atz, at&f in it, run by the modem): the socket NET_ERR, a CR, the answers let go by, '
+	          'AT, the profile again; the modem usable after %d frames: a new connection echoes "after"' % net['NET ATTERR RECOVERED FRAMES'])
+	elif what == 'cut':
+	    need(any(l.startswith('CUT ') for l in ml), 'no packet cut')
+	    need(net.get('NET CUT FAILED') == -11, 'the cut socket: %s' % net.get('NET CUT FAILED'))
+	    print('ok    a packet stopped half way for 4 s, its rest a NO CARRIER and a good packet for the other connection: '
+	          'the first NET_EIO, the rest swallowed (V632), the other open, nothing forged in it, its echo exact')
+	elif what == 'resend':
+	    dmg = [l for l in ml if l.startswith('DAMAGE ')]
+	    rs = [l for l in ml if l.startswith('RESEND ')]
+	    need(any(l.startswith('CUT ') for l in ml), 'no packet cut')
+	    need(len(dmg) >= 3, 'only %d packets damaged' % len(dmg))
+	    need(len(rs) >= len(dmg) + 1 and net.get('NET RESENDS', 0) >= len(dmg) + 1,
+	         '%d damaged and one cut, %d asked again (%s)' % (len(dmg), len(rs), net.get('NET RESENDS')))
+	    need(net.get('NET RESEND OK') == 12000, 'the echo: %s' % net.get('NET RESEND OK'))
+	    need('ATS40=254S45=4S0=0' in cmds and 'ATS40=254S45=0S0=0' not in cmds, 'the profile: packets numbered (ATS45=4)')
+	    need(any(c.startswith('ATL') for c in cmds), 'no ATL')
+	    print('ok    net_resend_on: packets numbered (ATS45=4); one stopped half way for 4 s (past vrnet\'s 3 s) and %d '
+	          'damaged on the line (%d a byte changed, %d a byte lost) in 12,017 bytes echoed: each asked again with '
+	          'ATL<id> (%d in all), the echoes exact, the socket never failed' % (
+	              len(dmg), sum('corrupt' in l for l in dmg), sum('lose' in l for l in dmg), net['NET RESENDS']))
+	elif what == 'http':
+	    h1 = open(os.path.join(r, 'srv', 'http1.log')).read().split()
+	    h2 = open(os.path.join(r, 'srv', 'http2.log')).read().split()
+	    need(h1 == ['/one', '/three'] and h2 == ['/two'], 'the servers got %s and %s' % (h1, h2))
+	    cf = net.get('NET CLOSER FRAMES', 9999)
+	    need(cf < 300, 'H_ECONN after %d frames (V637: at once wanted, not 30 s)' % cf)
+	    print('ok    keep-alive: raw. and objects.githubusercontent.com each answered by its own server (V636); a 300-byte '
+	          'path to a server that closes at once: H_ECONN after %d frames (V637)' % cf)
+	print('ok    the profile\'s ATH and net_stop\'s: bare (every channel, V633)')
+	EOF
+}
+review ids254 150 "--first-id 254"
+rcheck ids254 ids254
+review ids1000 150 "--first-id 1000"
+rcheck ids1000 ids1000
+review errs 180 "--attclose 55,77"
+rcheck errs errs
+review cut 150 "--cutmark PADDING --cutstall 4000"
+rcheck cut cut
+# (http: no latency, so the closer's close is there with its CONNECT: the first step a pull, its NO
+# CARRIER with the request half written; before V637 that waited 30 s)
+# (V677) a damaged or cut packet asked again (net_resend_on, vrresend.s)
+review resend 240 "--cutmark PADDING --cutstall 4000 --corrupt 0.06 --lose 0.06"
+rcheck resend resend
+review http 150 "--net 0 --jitter 0 --hosts raw.githubusercontent.com=127.0.0.1,objects.githubusercontent.com=127.0.0.2"
+rcheck http http
 
 echo "screenshot: $OUT/net.png (the main session's end)"
 echo "GATE net: PASS"

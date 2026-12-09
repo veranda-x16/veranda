@@ -20,7 +20,7 @@ static struct menu2 mgeos = { 14, 14 + 2 * IH, 0, 0, VERTICAL | 2, {
     { "About Veranda Edit", MENU_ACTION, m_about }, { "\x1f" "Desk accessory...", MENU_ACTION, m_desk } } };
 static struct menu6 mfile = { 14, 14 + 6 * IH, 0, 0, VERTICAL | 6, {
     { "New\tCtrl N", MENU_ACTION, c_new }, { "Open...\tCtrl O", MENU_ACTION, c_open },
-    { "\x1f" "Save\tCtrl S", MENU_ACTION, c_save }, { "Save as...\tShift Ctrl S", MENU_ACTION, c_saveas },
+    { "\x1f" "Save\tCtrl S", MENU_ACTION, c_save }, { "Save as...\tCtrl Shift S", MENU_ACTION, c_saveas },
     { 0, MENU_ACTION, c_enc }, { "\x1f" "Quit\tCtrl Q", MENU_ACTION, quit } } };
 static struct menu5 medit = { 14, 14 + 5 * IH, 0, 0, VERTICAL | 5, {
     { "Undo\tCtrl Z", MENU_ACTION, m_undo }, { "\x1f" "Cut\tCtrl X", MENU_ACTION, mc_cut },

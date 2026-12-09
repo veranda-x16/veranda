@@ -52,7 +52,7 @@
 #define STAGE   ((unsigned char *)0xA100)       /* 256: a packet's payload */
 #define RXBUF(s) ((unsigned char *)0xA200 + ((unsigned int)(s) << 10))
 #define TXBUF(s) ((unsigned char *)0xB200 + ((unsigned int)(s) << 8))
-#define HOST(s)  ((char *)0xB600 + ((unsigned int)(s) << 6))
+/* (vrnetp.h: HOST at $B600, 256; V677: cmd $B700, line $B750) */
 
 /* deadlines, in frames */
 #define T_CMD     180           /* a command's OK: 3 s (Packet16's reply_timeout) */
@@ -62,6 +62,10 @@
 #define PULL_TRIES 4
 #define T_SPULL   10            /* (V211) sends in a row with nothing coming: a pull at least every 1/6 s */
 #define T_PKT     180           /* (V213) a pull whose packet has begun: 3 s (vrahead.c's too) */
+#define T_FLUSH   30            /* (V631) a recovery's CR, then what the modem says ignored: 0.5 s */
+#define T_CUT     120           /* (V632) after a packet cut short: 2 s for its rest, swallowed; then not
+                                   waited for (bytes lost to an overrun never come: gate radio) */
+#define T_FRESH   30            /* (V631) a send only within 0.5 s of a pull's answer */
 
 struct sock sk[NET_SOCKS];      /* (vrnetp.h's struct; not static since V210: vrahead.c reads them) */
 
@@ -70,11 +74,13 @@ unsigned char net_tls;
 void (*net__ahead)(void);       /* (V210: vrahead.c's, once net_ahead_on is called) */
 struct net_stats net_stats;
 
-static unsigned char rbank, nbank;
+static unsigned char rbank;
+unsigned char nbank;            /* (vrnetp.h: vrnetcmd.c writes its command there) */
 static unsigned char gst;
 static signed char gerr;
 static unsigned int want;
 static unsigned char setup_i;
+static unsigned char hunt;              /* (V711) 1: the port is the probe's first UART; 2: moved on */
 
 /* the operation under way: one at a time, as the modem takes them */
 #define OP_NONE    0
@@ -87,14 +93,18 @@ static unsigned char setup_i;
 #define K_HANGUP   2
 #define K_ORPHAN   3
 #define K_RECOVER  4
-static unsigned char op, kind, osk, tries;
+#define K_FLUSH    5            /* (V631) a CR, then the line quiet: what the modem says ignored */
+unsigned char op;               /* (V677: not static: vrresend.s sets it) */
+static unsigned char kind, osk, tries;
 unsigned char draining;
 unsigned int ot;                /* its start (ser_frames) */
 unsigned int olen;              /*   its deadline (V213: not static: vrahead.c sets it) */
-static unsigned char cur = 0xFF;        /* the modem's current channel */
-unsigned char orphan;                   /* a late CONNECT's channel, to hang up */
+static unsigned int cur;                /* the modem's current channel (0: none known) */
+unsigned int orphan;                    /* a late CONNECT's channel, to hang up */
 static unsigned char sendn, sendp;      /* ATT's payload: its size, pushed so far */
-static char cmd[80];
+static unsigned int pull_t;             /* (V631) a pull's last answer */
+#define cmd ((char *)0xB700)     /* (V677: 80 bytes in the sockets' bank, not main RAM: only step and
+                                   net_stop, which map it, touch it) */
 static unsigned char cmdl, cmdp;        /* the command line: its length, pushed so far */
 static unsigned char lastempty, flip;
 unsigned char nxt;                      /* (V210) an XON sent ahead: its answer comes after this one's */
@@ -105,21 +115,29 @@ static unsigned int hold_t;
 #define HOLD 10
 
 /* the parser (Packet16's zim.c, its payload into STAGE) */
-static unsigned char pst;               /* 0 a line, 1 a payload */
-static char line[80];
+unsigned char pst;                      /* 0 a line, 1 a payload, 2 (V632) the rest of one cut short: swallowed */
+#define line ((char *)0xB750)    /* (V677: 80, the sockets' bank, as cmd) */
+#define LINESZ 80
 static unsigned char llen, trunc;
-static unsigned char pch, hascrc, crcw;
+unsigned int pch;                       /* (V630) its channel (V677: vrresend.s reads it) */
+static unsigned char hascrc, crcw;
 static unsigned int pwant, plen;
 static unsigned char raw[64];
 
-static const char *const profile[] = {
-    "ATE0V1X1Q0&M&D", "ATS40=254S45=0S0=0", "ATF3", "ATH0"
+/* (V633) ATH, not Packet16's ATH0, and first: Zimodem's ATH0 hangs up
+   only the current channel, ATH with no number every one (zcommand.ino's
+   doHangupCommand); after a recovery (V631) the profile from its second
+   line again */
+const char *profile[] = {             /* (V677: vrresend.s's ATS45=4 in place of its third) */
+    "ATH", "ATE0V1X1Q0&M&D", "ATS40=254S45=0S0=0", "ATF3"
 };
+#define NPROF 4
 
 /*---------------------------------------------------------------
   the CRC-8 (Dallas/Maxim: polynomial $8C reflected, init 0): a table in
   the sockets' bank, made at start
  ---------------------------------------------------------------*/
+#pragma static-locals(push, on)       /* (V630: smaller) */
 static void crc_table(void)
 {
     unsigned char i = 0, c, k;
@@ -130,6 +148,7 @@ static void crc_table(void)
         CRCTAB[i] = c;
     } while (++i);
 }
+#pragma static-locals(pop)
 
 /* over STAGE's first n bytes (n <= 255; the firmware's byte length):
    vrnetcrc.s's loop (V210: some 17 cycles a byte, the C one's 60) */
@@ -138,6 +157,7 @@ unsigned char __fastcall__ net_crc8(unsigned char n);
 /*---------------------------------------------------------------
   helpers
  ---------------------------------------------------------------*/
+#pragma static-locals(push, on)       /* (V630: smaller) */
 static char *put_num(char *p, unsigned int v)
 {
     char t[5];
@@ -150,34 +170,51 @@ static char *put_num(char *p, unsigned int v)
         *p++ = t[--n];
     return p;
 }
+#pragma static-locals(pop)
 
-static unsigned char num(const char *s)
+/* (V630: an int, for ids past 255) the number at lp, spaces before it
+   skipped; lp after it */
+static const char *lp;
+static unsigned int num(void)
 {
-    unsigned char v = 0;
-    while (*s == ' ')
-        ++s;
-    while (*s >= '0' && *s <= '9')
-        v = v * 10 + (*s++ - '0');
+    unsigned int v = 0;
+    while (*lp == ' ')
+        ++lp;
+    while (*lp >= '0' && *lp <= '9')
+        v = v * 10 + (*lp++ - '0');
     return v;
 }
 
-static struct sock *by_id(unsigned char id)
+static struct sock *by_id(unsigned int id)
 {
-    unsigned char i;
-    for (i = 0; i < NET_SOCKS; ++i)
-        if (sk[i].st >= NET_OPEN && sk[i].st <= NET_EOF && sk[i].id == id)
-            return &sk[i];
+    struct sock *s;
+    for (s = sk; s != sk + NET_SOCKS; ++s)
+        if (s->st >= NET_OPEN && s->st <= NET_EOF && s->id == id)
+            return s;
     return 0;
 }
 
-static void fail(struct sock *s, signed char e)
+void fail(struct sock *s, signed char e)
 {
-    if (s->st == NET_CLOSING && !s->id) {
-        s->st = NET_FREE;       /* (closed while it was being made) */
+    if (net__rshook(e))         /* (V677: a damaged or cut packet, pch's, asked again instead: vrresend.s) */
+        return;
+    if (s->st == NET_CLOSING) {
+        /* (V634) the program has let it go: nobody would net_close it.
+           Closed while it was being made: free; else it stays closing,
+           its ATH next, as after NO CARRIER (V138) */
+        if (!s->id)
+            s->st = NET_FREE;
+        s->txt = s->txh;
         return;
     }
     s->st = NET_FAILED;
     s->err = e;
+}
+
+/* the operation's socket */
+static struct sock *osock(void)
+{
+    return &sk[osk];
 }
 
 static void fault(signed char e)
@@ -210,18 +247,35 @@ static void command(const char *s, unsigned char k)
     start(OP_CMD, k, T_CMD);
 }
 
-static void cmd_id(const char *at, unsigned char id, unsigned char k)
+void cmd_id(const char *at, unsigned int id, unsigned char k)
 {
-    cmdl = put_num(strcpy(cmd, at) + 3, id) - cmd;
+    cmdl = put_num(cmd + strlen(strcpy(cmd, at)), id) - cmd;   /* (V677: "ATL0" too) */
     start(OP_CMD, k, T_CMD);
 }
 
+/* after a timeout, or (V631) an ERROR to ATT: a CR, what the modem says
+   ignored for T_FLUSH frames, then AT until it answers OK, then the
+   profile again (not its ATH). Zimodem answers ATT ERROR at once when the
+   channel has gone and reads the payload's bytes as command lines
+   (zcommand.ino's doTransmitCommand, doSerialCommand: "at" anywhere in a
+   line): the CR ends the last of them, the wait lets their answers go
+   by, the profile undoes an ATZ or AT&F among them. (V632) A packet cut
+   short: its data lost, its rest swallowed when it comes (pst 2), not
+   read as the modem's lines */
 static void recover(void)
 {
-    command("AT", K_RECOVER);
-    olen = T_RECOVER;
-    pst = 0;
+    struct sock *s;
+    command("", K_FLUSH);
+    olen = T_FLUSH;
+    cur = 0;
     llen = 0;
+    if (pst == 1) {
+        pst = 2;
+        olen = T_CUT;
+        s = by_id(pch);
+        if (s)
+            fail(s, NET_EIO);   /* (V677: vrresend.s asks for it again, pst 2) */
+    }
 }
 
 /*---------------------------------------------------------------
@@ -237,6 +291,7 @@ static void done(void)
 static void answered(void)
 {
     tries = 0;
+    pull_t = ser_now();
     if (nxt) {
         nxt = 0;
         ot = ser_now();
@@ -246,21 +301,23 @@ static void answered(void)
 
 static void op_ok(void)
 {
-    struct sock *s = &sk[osk];
+    struct sock *s = osock();
     if (op == OP_SEND) {
         if (cmdp < cmdl || sendp < sendn)
             return;             /* (not ours: the payload is not all out) */
         ++net_stats.sends;      /* (V211: its bytes left the ring as they were pushed) */
-    } else if (op != OP_CMD)
+    } else if (op != OP_CMD || kind == K_FLUSH)
         return;
     else if (kind == K_SETUP) {
-        if (++setup_i == sizeof profile / sizeof profile[0])
+        if (++setup_i == NPROF)
             gst = NET_READY;
-    } else if (kind == K_SELECT)
+    } else if (kind == K_RECOVER)
+        setup_i = 1;            /* (V631: the profile again, from ATE0) */
+    else if (kind == K_SELECT)
         cur = s->id;
     else if (kind == K_HANGUP) {
         if (cur == s->id)
-            cur = 0xFF;
+            cur = 0;
         s->st = NET_FREE;
     } else if (kind == K_ORPHAN)
         orphan = 0;
@@ -269,19 +326,23 @@ static void op_ok(void)
 
 static void op_err(void)
 {
-    struct sock *s = &sk[osk];
-    if (op == OP_CONNECT || op == OP_SEND)
+    struct sock *s = osock();
+    if (op == OP_CONNECT || op == OP_SEND) {
         fail(s, NET_ERR);
-    else if (op != OP_CMD)
+        if (op == OP_SEND && sendp) {
+            recover();          /* (V631: its payload run as commands) */
+            return;
+        }
+    } else if (op != OP_CMD)
         return;
-    else if (kind == K_RECOVER)
-        return;                 /* (a late answer to what timed out) */
+    else if (kind >= K_RECOVER)
+        return;                 /* (a late answer to what timed out; V631: a flush's) */
     else if (kind == K_SETUP) {
-        if (setup_i < 3) {
+        if (setup_i) {
             fault(NET_ERR);
             return;
         }
-        gst = NET_READY;        /* (ATH0: best effort) */
+        setup_i = 1;            /* (ATH: best effort) */
     } else if (kind == K_SELECT)
         fail(s, NET_ERR);
     else if (kind == K_HANGUP)
@@ -293,16 +354,14 @@ static void op_err(void)
 
 static void timeout(void)
 {
-    struct sock *s = &sk[osk];
+    struct sock *s = osock();
     unsigned char k = kind, o = op;
     done();
     nxt = 0;                    /* (an answer to the one sent ahead may still come: as one late) */
     if (o == OP_PULL) {
-        if (pst) {              /* a packet cut short: its data lost */
-            pst = 0;
-            s = by_id(pch);
-            if (s)
-                fail(s, NET_EIO);
+        if (pst) {              /* a packet cut short (V632: its rest swallowed when it comes; then AT) */
+            recover();
+            return;
         }
         llen = 0;
         if (++tries < PULL_TRIES) {
@@ -313,6 +372,13 @@ static void timeout(void)
         return;
     }
     if (o == OP_CMD) {
+        if (k == K_FLUSH) {
+            if (pst == 2)
+                pst = 0;        /* (V632: the rest not come: lost, not late; else the AT's OK is swallowed) */
+            command("AT", K_RECOVER);
+            olen = T_RECOVER;
+            return;
+        }
         if (k == K_SETUP || k == K_RECOVER) {
             fault(gst == NET_SETUP && setup_i == 0 ? NET_ENOMODEM : NET_ETIMEOUT);
             return;
@@ -334,7 +400,7 @@ static void timeout(void)
 static void on_line(void)
 {
     struct sock *s;
-    unsigned char i;
+    unsigned int i;             /* (V630: an id) */
     if (!strcmp(line, "OK")) {
         reply = 1;
         if (op == OP_CMD || op == OP_SEND)
@@ -348,20 +414,24 @@ static void on_line(void)
         if (op == OP_CMD || op == OP_SEND || op == OP_CONNECT)
             op_err();
     } else if (!memcmp(line, "CONNECT", 7)) {
-        i = num(line + 7);
+        lp = line + 7;
+        i = num();
         if (op == OP_CONNECT && i) {
-            s = &sk[osk];
+            s = osock();
             if (s->st == NET_DIAL)
                 s->st = NET_OPEN;       /* (else closed meanwhile: hung up next) */
             s->id = i;
             cur = i;            /* (ATC leaves the new channel current) */
+            pull_t = ser_now() - (T_FRESH + 1);     /* (V631: a pull before its first send: a server that
+                                                       closed at once says NO CARRIER, not ERROR to ATT) */
             done();
         } else if (i) {
             orphan = i;         /* (after its timeout: hung up) */
             ++net_stats.orphans;
         }
     } else if (!memcmp(line, "NO CARRIER", 10)) {
-        i = num(line + 10);
+        lp = line + 10;
+        i = num();
         if (i) {
             s = by_id(i);
             if (s && s->st == NET_CLOSING)
@@ -369,45 +439,44 @@ static void on_line(void)
             else if (s && s->st != NET_FAILED)
                 s->st = NET_EOF;
             if (cur == i)
-                cur = 0xFF;
+                cur = 0;
         } else {
             /* no id: which one cannot be told, so all (Packet16) */
-            for (i = 0; i < NET_SOCKS; ++i)
-                if (sk[i].st == NET_OPEN)
-                    fail(&sk[i], NET_ECLOSED);
+            for (s = sk; s != sk + NET_SOCKS; ++s)
+                if (s->st == NET_OPEN)
+                    fail(s, NET_ECLOSED);
         }
         if (op == OP_PULL)
             answered();         /* (it used up the XON) */
     }
 }
 
+unsigned int hv[4];             /* (V677) the last header's numbers, how many: vrresend.s reads them */
+unsigned char hn;
+
 /* "[ a b ]", "[ a b c ]", "[ a b c d ]": ch sz | ch sz crc | ch num sz crc
    (ATS45 0, 3 or 4, told apart by the count, as Packet16 does) */
+#pragma static-locals(push, on)       /* (V630: smaller) */
 static unsigned char header(void)
 {
-    unsigned int v[4];
-    unsigned char n = 0, i = 1, d;
-    for (;;) {
-        while (line[i] == ' ')
-            ++i;
-        if (line[i] == ']')
+    unsigned char n;
+    lp = line + 1;
+    for (n = 0;; ++n) {
+        while (*lp == ' ')
+            ++lp;
+        if (*lp == ']')
             break;
-        if (line[i] < '0' || line[i] > '9' || n == 4)
+        if (n == 4 || *lp < '0' || *lp > '9')
             return 0;
-        v[n] = 0;
-        for (d = 0; line[i] >= '0' && line[i] <= '9'; ++i) {
-            if (++d > 5)
-                return 0;
-            v[n] = v[n] * 10 + (line[i] - '0');
-        }
-        ++n;
+        hv[n] = num();
     }
     if (n < 2)
         return 0;
-    pch = v[0];
+    hn = n;                     /* (V677: 4, the packet's number in hv[1]: vrresend.s's) */
+    pch = hv[0];
     hascrc = n > 2;
-    pwant = n == 4 ? v[2] : v[1];
-    crcw = v[n - 1];
+    pwant = n == 4 ? hv[2] : hv[1];
+    crcw = hv[n - 1];
     plen = 0;
     if (!pwant) {
         ++net_stats.empties;
@@ -418,8 +487,13 @@ static unsigned char header(void)
         }
         return 1;
     }
-    if (pwant > 256) {          /* (corruption, not a big packet) */
+    if (pwant > 256) {          /* (corruption, not a big packet; V632: how much follows is
+                                   not known: the pull ends, AT, and its OK after it) */
         pwant = 0;
+        if (op == OP_PULL) {
+            nxt = 0;
+            recover();
+        }
         return 1;
     }
     pst = 1;
@@ -432,6 +506,7 @@ static unsigned char header(void)
         net__ahead();           /* (V210: vrahead.c, the next XON at once) */
     return 1;
 }
+#pragma static-locals(pop)
 
 static void packet(void)
 {
@@ -447,12 +522,14 @@ static void packet(void)
     if (hascrc && (plen > 255 ? 0 : net_crc8(plen)) != crcw) {    /* (256: the firmware's CRC covers nothing) */
         ++net_stats.badcrc;
         if (s)
-            fail(s, NET_EBADCRC);
+            fail(s, NET_EBADCRC);       /* (V677: vrresend.s asks for it again) */
         return;
     }
     ++net_stats.packets;
     if (!s || s->st == NET_FAILED)
         return;                 /* (for a socket closed meanwhile) */
+    if (net__rshook(RS_TAKE))
+        return;                 /* (V677: vrresend.s: not the one that should come, by its number; pch's) */
     if (RXSZ - 1 - rx_used(s) < plen) {
         fail(s, NET_EIO);       /* (cannot happen: XON only with room) */
         return;
@@ -474,13 +551,18 @@ static void feed(unsigned char n)
     while (n) {
         if (pst) {
             t = pwant < n ? pwant : n;
-            memcpy(STAGE + plen, p, t);
-            plen += t;
+            if (pst == 1) {
+                memcpy(STAGE + plen, p, t);
+                plen += t;
+            }
             pwant -= t;
             p += t;
             n -= t;
-            if (!pwant)
-                packet();
+            if (!pwant) {
+                if (pst == 1)
+                    packet();
+                pst = 0;        /* (V632: a cut packet's rest swallowed) */
+            }
             continue;
         }
         c = *p++;
@@ -498,7 +580,7 @@ static void feed(unsigned char n)
                 continue;
             on_line();
         } else if (c == 13) {
-        } else if (llen < sizeof line - 1)
+        } else if (llen < LINESZ - 1)
             line[llen++] = c;
         else
             trunc = 1;
@@ -516,7 +598,7 @@ static void push(void)
         ser_byte(cmd[cmdp++]);
     if (op != OP_SEND || cmdp < cmdl)
         return;
-    s = &sk[osk];
+    s = osock();
     t = TXBUF(osk);
     while (sendp < sendn && ser_txroom()) {
         ser_byte(t[s->txt]);    /* (V211: its place free at once, so that the */
@@ -541,6 +623,8 @@ static void schedule(void)
         cmd_id("ATH", orphan, K_ORPHAN);
         return;
     }
+    if (net__rshook(RS_SEND))
+        return;                 /* (V677: a damaged packet asked again: ATL) */
     for (i = 0; i < NET_SOCKS; ++i) {
         s = &sk[i];
         osk = i;
@@ -551,6 +635,8 @@ static void schedule(void)
         if (s->st == NET_OPENING) {
             p = strcpy(cmd, "ATC") + 3;
             strcpy(p, HOST(i));         /* (its '"', after V114's S if TLS) */
+            if (cmd[3] == '+')
+                cmd[2] = ' ';           /* (V415, vrnetcmd.c's: "AT +...": Zimodem skips the space) */
             p += strlen(p);
             *p++ = ':';
             p = put_num(p, s->port);
@@ -570,9 +656,14 @@ static void schedule(void)
     }
     /* a send, or a pull (they take turns); (V211) while the pulls bring
        nothing, sends follow one another, a pull every T_SPULL frames */
-    if (snd >= 0 && (flip || !pull || !room || (lastempty && ser_now() - idle_t < T_SPULL))) {
+    /* (V631) and a send only soon after a pull's answer: a channel the
+       server has closed gets ERROR to its ATT, and its payload is run as
+       AT commands; the pull brings its NO CARRIER first */
+    if (snd >= 0 && (ser_now() - pull_t <= T_FRESH || !room || pst)
+        && (flip || !room || (lastempty && ser_now() - idle_t < T_SPULL))) {
         flip = 0;
-        s = &sk[osk = snd];
+        osk = snd;
+        s = osock();
         if (cur != s->id) {
             cmd_id("ATC", s->id, K_SELECT);
             return;
@@ -581,22 +672,27 @@ static void schedule(void)
         if (sendn > PKT)
             sendn = PKT;
         sendp = 0;
-        cmdl = put_num(strcpy(cmd, "ATT") + 3, sendn) - cmd;
-        start(OP_SEND, 0, T_CMD);
+        cmd_id("ATT", sendn, 0);
+        op = OP_SEND;
         return;
     }
     if (pull && room && !hold && !pst && (!lastempty || ser_now() != idle_t)) {
         flip = 1;
-        cmd[0] = XON;
-        cmdl = 1;
-        cmdp = 0;
-        op = OP_PULL;
-        ot = ser_now();
-        olen = T_PULL;
+        cmdl = 0;
+        start(OP_PULL, 0, T_PULL);
+        cmd[0] = XON;           /* (in place of start's CR) */
         ++net_stats.pulls;
     }
 }
 
+/* the UART at $9F00 + port at the rate wanted, the modem's rate looked for */
+static void __fastcall__ uart_on(unsigned char port)
+{
+    ser_open(port, ser_div(net_xtal, want), 0);
+    ser_sync(net_xtal, want);
+}
+
+#pragma static-locals(push, on)       /* (V630: smaller) */
 static void step(void)
 {
     unsigned char b = RAMBANK, i, n;
@@ -615,10 +711,19 @@ static void step(void)
             llen = 0;
         }
         if (n == 1) {
+            if (hunt == 2)
+                ser_save(ser_lo);       /* (V711) the next program goes there at once */
             gst = NET_SETUP;
             setup_i = 0;
-        } else if (n == 2)
-            fault(NET_ENOMODEM);
+        } else if (n == 2) {
+            /* (V711) the probe's first UART may be a MIDI card's: the
+               next one (never at 31250 baud: vrsync's rates) */
+            if (hunt && (n = ser_next(ser_lo)) != 0) {
+                hunt = 2;
+                uart_on(n);
+            } else
+                fault(NET_ENOMODEM);
+        }
     }
     /* (V211) a deadline only when the ring has been read to its end:
        bytes still waiting there are the answer. After a long pass of the
@@ -627,13 +732,16 @@ static void step(void)
        short by its deadline (NET_EIO) before its rest was read */
     if (op != OP_NONE && ser_now() - ot > olen && i < 8)
         timeout();
-    if (op == OP_NONE && !draining && gst == NET_SETUP)
-        command(profile[setup_i], K_SETUP);
-    else if (op == OP_NONE && !draining && gst == NET_READY)
-        schedule();
+    if (op == OP_NONE && !draining && (gst == NET_SETUP || gst == NET_READY)) {
+        if (setup_i < NPROF)
+            command(profile[setup_i], K_SETUP);
+        else
+            schedule();
+    }
     push();
     RAMBANK = b;
 }
+#pragma static-locals(pop)
 
 /* asideVector: the switcher is about to put the program aside. SerIrq
    stops being called next, and a packet that is arriving would overrun
@@ -653,13 +761,17 @@ static void net_aside(void)
 /*---------------------------------------------------------------
   the API
  ---------------------------------------------------------------*/
+#pragma static-locals(push, on)       /* (V630: smaller) */
 signed char __fastcall__ net_start(unsigned char port, unsigned int baud100)
 {
     unsigned char b;
     if (gst != NET_OFF)
         net_stop();
-    if (!port)
+    hunt = 0;
+    if (!port) {
         port = ser_probe();
+        hunt = ser_how == SER_SCAN;
+    }
     if (!port || !ser_at(port))
         return NET_ENOCARD;
     rbank = BankAlloc(2);
@@ -674,19 +786,20 @@ signed char __fastcall__ net_start(unsigned char port, unsigned int baud100)
     memset(sk, 0, sizeof sk);
     memset(&net_stats, 0, sizeof net_stats);
     op = OP_NONE;
-    cur = 0xFF;
-    orphan = pst = llen = trunc = cmdl = cmdp = lastempty = draining = nxt = 0;
+    cur = orphan = 0;
+    pst = llen = trunc = cmdl = cmdp = lastempty = draining = nxt = 0;
     gerr = 0;
     want = baud100 ? baud100 : 576;
     ser_fast = 1;
     intFirstVector = VR_FN(SerIrq);
     asideVector = VR_FN(net_aside);
-    ser_open(port, ser_div(net_xtal, want), 0);
-    ser_sync(net_xtal, want);
+    uart_on(port);
     gst = NET_SYNC;
     return NET_OK;
 }
+#pragma static-locals(pop)
 
+#pragma static-locals(push, on)       /* (V630: smaller) */
 void net_stop(void)
 {
     unsigned int t;
@@ -694,7 +807,7 @@ void net_stop(void)
         return;
     t = ser_now();
     if (ser_on == 1 && gst != NET_SYNC) {
-        /* the payload under way first (else ATH0 would be part of it) */
+        /* the payload under way first (else ATH would be part of it) */
         if (gst == NET_READY) {
             while ((cmdp < cmdl || (op == OP_SEND && sendp < sendn)) && ser_now() - t < 30) {
                 unsigned char b = RAMBANK;
@@ -703,10 +816,9 @@ void net_stop(void)
                 RAMBANK = b;
             }
         }
-        ser_byte('A');
+        ser_byte('A');          /* (V633: ATH, every channel; ATH0 is the current one only) */
         ser_byte('T');
         ser_byte('H');
-        ser_byte('0');
         ser_byte(13);
         while (!ser_sent() && ser_now() - t < 30)
             ;
@@ -722,6 +834,7 @@ void net_stop(void)
     op = OP_NONE;
     gst = NET_OFF;
 }
+#pragma static-locals(pop)
 
 void net_poll(void)
 {

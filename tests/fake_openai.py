@@ -129,6 +129,13 @@ HELLO_B = ('Raw UTF-8: łódź, ‘single’, 5°C, ½, → next. '
            'A tab\there, a backslash \\ and "plain quotes".')
 
 
+def task_of(m):
+    """(V676) a request's message from its task on: VeraBASIC's comes after its reference"""
+    if not m.startswith('Task: ') and '\nTask: ' in m:
+        return m[m.index('\nTask: ') + 1:]
+    return m
+
+
 def b64u(b):
     return base64.urlsafe_b64encode(b).rstrip(b'=').decode('ascii')
 
@@ -524,9 +531,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             bad.append('model %r' % body.get('model'))
         inp = body.get('input')
         rq = isinstance(inp, list) and inp and isinstance(inp[-1], dict) and \
-            str(inp[-1].get('content', '')).startswith('Task: ')
-        if not isinstance(body.get('instructions'), str) or \
-                ('Return only the result' if rq else 'plain ASCII') not in body['instructions']:
+            task_of(str(inp[-1].get('content', ''))).startswith('Task: ')
+        ins = body.get('instructions')      # (V600: a custom request's own: VeraBASIC's, or rq_gen)
+        if not isinstance(ins, str) or (('Return only the result' if rq else 'plain ASCII') not in ins and not
+                                        (rq and (ins.startswith('You help with programs in VeraBASIC')
+                                                 or ins == "Do what the user's message asks."))):
             bad.append('instructions %r' % str(body.get('instructions'))[:40])
         if rq and len(inp) != 1:            # (V199: a request sends its message alone)
             bad.append('a request with %d messages' % len(inp))
@@ -598,6 +607,70 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 'total_tokens': 366})})
         self.raw(b'0\r\n\r\n')
 
+    def stream_real(self, model, text):
+        """(V677) a long answer as the real service streams it: every event with
+        the fields OpenAI's carry (a 50-character item_id, logprobs, the
+        obfuscation padding: some 230 bytes an event for a token of 3-5
+        characters), the model's pauses (FAKE_PAUSES, seconds: before the
+        first token, then between bursts of FAKE_BURST tokens; FAKE_PACE
+        between two events, default 4 ms); the TLS
+        records' sizes left to the modem model"""
+        W = self.W
+        pauses = [float(x) for x in os.environ.get('FAKE_PAUSES', '6,3,8,2,5,4').split(',')]
+        burst = int(os.environ.get('FAKE_BURST', '400'))
+        pace = float(os.environ.get('FAKE_PACE', '0.004'))     # (between two events)
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+        self.send_header('Transfer-Encoding', 'chunked')
+        self.send_header('Connection', 'close')
+        self.end_headers()
+        rid = 'resp_' + secrets.token_hex(24)
+        mid = 'msg_' + secrets.token_hex(24)
+        resp = {'id': rid, 'object': 'response', 'created_at': int(time.time()), 'status': 'in_progress',
+                'background': False, 'error': None, 'incomplete_details': None, 'instructions': None,
+                'model': model + '-2026-10-01', 'output': [], 'parallel_tool_calls': True,
+                'reasoning': {'effort': 'medium', 'summary': None}, 'store': False, 'temperature': 1.0,
+                'text': {'format': {'type': 'text'}, 'verbosity': 'medium'}, 'tool_choice': 'auto', 'tools': [],
+                'top_p': 1.0, 'truncation': 'disabled', 'usage': None, 'metadata': {}}
+        seq = [0]
+
+        def out(d):
+            d['sequence_number'] = seq[0]
+            seq[0] += 1
+            b = self.ev(d)
+            return self.raw(b'%x\r\n' % len(b) + b + b'\r\n')
+        out({'type': 'response.created', 'response': resp})
+        out({'type': 'response.in_progress', 'response': resp})
+        pi = 0
+        time.sleep(pauses[pi % len(pauses)])
+        pi += 1
+        out({'type': 'response.output_item.added', 'output_index': 0,
+             'item': {'id': mid, 'type': 'message', 'status': 'in_progress', 'content': [], 'role': 'assistant'}})
+        out({'type': 'response.content_part.added', 'item_id': mid, 'output_index': 0, 'content_index': 0,
+             'part': {'type': 'output_text', 'annotations': [], 'logprobs': [], 'text': ''}})
+        i = n = 0
+        while i < len(text) and not getattr(self, 'closed', False):
+            k = W.rnd.randint(3, 5)
+            out({'type': 'response.output_text.delta', 'item_id': mid, 'output_index': 0, 'content_index': 0,
+                 'delta': text[i:i + k], 'logprobs': [], 'obfuscation': secrets.token_urlsafe(W.rnd.randint(4, 12))})
+            i += k
+            n += 1
+            time.sleep(pace)
+            if n % burst == 0:
+                time.sleep(pauses[pi % len(pauses)])
+                pi += 1
+        part = {'type': 'output_text', 'annotations': [], 'logprobs': [], 'text': text}
+        item = {'id': mid, 'type': 'message', 'status': 'completed', 'content': [part], 'role': 'assistant'}
+        out({'type': 'response.output_text.done', 'item_id': mid, 'output_index': 0, 'content_index': 0,
+             'text': text, 'logprobs': []})
+        out({'type': 'response.content_part.done', 'item_id': mid, 'output_index': 0, 'content_index': 0, 'part': part})
+        out({'type': 'response.output_item.done', 'output_index': 0, 'item': item})
+        out({'type': 'response.completed', 'response': dict(resp, status='completed', output=[item], usage={
+            'input_tokens': 5321, 'input_tokens_details': {'cached_tokens': 0}, 'output_tokens': n,
+            'output_tokens_details': {'reasoning_tokens': 0}, 'total_tokens': 5321 + n})})
+        self.raw(b'0\r\n\r\n')
+        self.events = seq[0]
+
     # (V199) a request from another program through Veranda Ask (apps/ask/rq.c):
     # "Task: ..." (a line), for ask "Question: ...", a blank line, then the text
     # between "<<<TEXT" and "TEXT>>>". The answer names the task and gives the
@@ -607,8 +680,53 @@ class Handler(http.server.BaseHTTPRequestHandler):
             ('into English', 'ENGLISH'), ('into Polish', 'POLSKI'), ('summarise', 'SUMMARY'),
             ('answer the question', 'ANSWER'))
 
+    # (V600) VeraBASIC's AI help (apps/vbasic/ide/ai.c, the action custom):
+    # Fix gives the program back in a code block with two lines added (one
+    # with Polish letters); Write a program that prints the description;
+    # Explain plain text (an "@", a code line, Polish letters)
+    VB_FIX_ADD = 'NEXT i\nPRINT "Zażółć gęślą jaźń"\n'
+    # (V673) Write's answers that do not pass: the lint (a keyword as a
+    # variable: the user's LINE INPUT ... TASK$), Check (FOR with no NEXT)
+    VB_BAD = {'lint test': 'PRINT "Excuses"\nLINE INPUT "What did you forget?  "; TASK$\nPRINT TASK$\n',
+              'check test': 'FOR i = 1 TO 3\n  PRINT i\n',
+              'bad test': 'REM ALWAYSBAD\nx$ = UCASE$("abc")\nPRINT x$\n'}
+    VB_EXPLAIN = ('Division by zero: line 2 divides by a, which is 0 there (see @a).\n\n'
+                  'Change it to test a first:\n    IF a <> 0 THEN b = 1 / a\nGęślą jaźń.')
+
+    # (V677) a long program, as a model writes a big one ("big christmas":
+    # some 12 KB of VeraBASIC that Check passes), streamed as OpenAI's
+    # service does (stream_real): long events, pauses before and between
+    # bursts
+    VB_BIG = 'REM A Christmas card for the Commander X16\nCLS\n' + ''.join(
+        'PRINT "Merry Christmas from the X16, line %03d: snow, stars and a tree"\n' % i for i in range(120)) + \
+        ''.join('REM decoration %03d: tinsel, baubles, candles and a star on the top\n' % i for i in range(50)) + 'END\n'
+
+    @classmethod
+    def vb_answer(cls, last):
+        code = last.split('```basic\n', 1)[1].split('```', 1)[0] if '```basic\n' in last else ''
+        if last.startswith('Task: fix or change this VeraBASIC program'):   # (V680)
+            return 'Here it is, fixed:\n\n```basic\n' + code + cls.VB_FIX_ADD + '```\nI added NEXT i.'
+        if last.startswith('Task: write a VeraBASIC program'):
+            d = last.split('What it should do:\n', 1)[1].strip()
+            if d.startswith('big christmas'):
+                return 'Here is your program:\n\n```basic\n' + cls.VB_BIG + '```\nRun it with Ctrl+R.'
+            if d in cls.VB_BAD:         # (V673: an answer the lint or Check refuses)
+                return '```basic\n' + cls.VB_BAD[d] + '```\n'
+            return '```basic\n  PRINT "' + d[:40] + '"\nEND\n```\nRun it with Ctrl+R.'
+        if last.startswith('Task: the VeraBASIC program below, your last answer'):
+            if 'REM ALWAYSBAD' in last:     # (V673: the retries: fixed, or bad again)
+                return '```basic\n' + cls.VB_BAD['bad test'] + '```\n'
+            return 'Fixed:\n```basic\nPRINT "fixed"\nEND\n```\n'
+        if last.startswith('Task: explain'):
+            return cls.VB_EXPLAIN
+        return None
+
     @classmethod
     def request_answer(cls, last):
+        last = task_of(last)            # (V676)
+        vb = cls.vb_answer(last)
+        if vb is not None:
+            return vb
         task = last.split('\n', 1)[0]
         tag = next((t for k, t in cls.TAGS if k in task), 'UNKNOWN')
         inner = last.split('<<<TEXT\n', 1)[-1].rsplit('\nTEXT>>>', 1)[0]
@@ -631,13 +749,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         bad = self.check(body, raw, plan)
         last = body['input'][-1]['content'] if body and isinstance(body.get('input'), list) and body['input'] \
             and isinstance(body['input'][-1], dict) else ''
+        # (V676) what the model is given: with the ChatGPT plan, as that
+        # endpoint does, not the request's instructions; only the messages
+        seen = ([] if plan or not isinstance(body, dict) else [str(body.get('instructions', ''))]) + \
+            [str(m.get('content', '')) for m in (body.get('input') or []) if isinstance(m, dict)] \
+            if isinstance(body, dict) else []
+        if isinstance(last, str):
+            last = task_of(last)        # (V676: a reference before the task: VeraBASIC's)
         word = last.split()[0].lower().strip(',!?.') if isinstance(last, str) and last.split() else ''
         model = body.get('model', '?') if isinstance(body, dict) else '?'
         rec = {'path': '/v1/responses', 'plan': plan, 'token_tail': (tok or '')[-8:], 'body': body, 'bad': bad,
                'kind': word, 'host': self.headers.get('host'), 'raw': raw.decode('utf-8', 'replace'),
                'raw_len': len(raw), 'auth_len': len(tok or ''),
                'auth_sha': hashlib.sha256((tok or '').encode('latin-1')).hexdigest(), 'head': self.head_lines(),
-               'raw_sha': hashlib.sha256(raw).hexdigest()}
+               'raw_sha': hashlib.sha256(raw).hexdigest(), 'seen': '\n'.join(seen)}
         known = tok == API_KEY or (tok in W.access and tok not in W.dead_access)
         if not known:
             rec['reply'] = 401
@@ -685,9 +810,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
             rec['reply'] = 400
             W.note(rec)
             return self.send(400, {'detail': 'Unsupported parameter.'})
+        if isinstance(last, str) and last.startswith('Task: ') and 'RATELIMIT' in last:
+            rec['reply'] = 429             # (V600: an error reply to a request: the rate limit)
+            W.note(rec)
+            return self.send(429, {'error': {'message': 'Rate limit reached for requests.', 'type': 'requests',
+                                             'code': 'rate_limit_exceeded', 'param': None}})
         rec['reply'] = 200
         if isinstance(last, str) and last.startswith('Task: '):
             rec['text'] = self.request_answer(last)
+            if 'What it should do:\nbig christmas' in last:
+                return_ = self.stream_real(model, rec['text'])
+                rec['events'] = getattr(self, 'events', 0)
+                rec['client_closed'] = bool(getattr(self, 'closed', False))
+                W.note(rec)
+                return return_
             return_ = self.stream(model, rec['text'], 6, 0.03)
             rec['client_closed'] = bool(getattr(self, 'closed', False))
             W.note(rec)

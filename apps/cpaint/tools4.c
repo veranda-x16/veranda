@@ -502,7 +502,7 @@ unsigned char __fastcall__ t4_pal_click(unsigned int x, unsigned char y)
     v = (x - BX - 14) / 4;
     pal[pent] = (pal[pent] & ~(0x0F00 >> 4 * k)) | ((unsigned int)v << (8 - 4 * k));
     vr_canvas_palette(&pal[pent], pent, 1);
-    dirty = 1;
+    dirty = 0x80;
     bar(k);
     return 1;
 }

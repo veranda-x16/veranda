@@ -27,6 +27,7 @@ tools: an oval filled by the fill with pattern 2, a filled oval, a brush
 stroke, the spray.
 """
 import os
+import re
 import sys
 
 VDUMP = 132878                  # x16emu's VRAM section in a -dump V file
@@ -301,6 +302,34 @@ def column(vram):
        'row 15 the paper' % sorted(rows))
 
 
+def undo_redo(run, con):
+    """(V523) Edit > Undo twice (the eraser's stroke, the text), Redo twice:
+    each step's drawing area and colour map from the test build"""
+    m = re.search(r'PAINT HISTORY (\d+) BANKS', con)
+    if not m or int(m.group(1)) < 3:
+        fail('undo\'s history: no banks (%s)' % (m.group(0) if m else 'no PAINT HISTORY line'))
+    if con.count('PAINT UNDONE') != 2 or con.count('PAINT REDONE') != 2:
+        fail('undo: %d undos, %d redos (want 2 and 2)' % (con.count('PAINT UNDONE'), con.count('PAINT REDONE')))
+    r = {}
+    for n in ('UNDO1', 'UNDO2', 'REDO1', 'REDO2', 'SAVED'):
+        r[n] = [open(os.path.join(run, n + e), 'rb').read() for e in ('.RAW', '.MAP')]
+
+    def rows(a, b):
+        return sorted({i // CBYTES for i in range(len(a)) if a[i] != b[i]})
+    u1, u2, r1, r2, sv = r['UNDO1'], r['UNDO2'], r['REDO1'], r['REDO2'], r['SAVED']
+    if r2 != sv:
+        fail('undo, undo, redo, redo: not the picture before them (the one saved after; %d, %d bytes differ)'
+             % (sum(1 for a, b in zip(r2[0], sv[0]) if a != b), sum(1 for a, b in zip(r2[1], sv[1]) if a != b)))
+    if r1 != u1:
+        fail('the redo of the text: not the picture of the first undo')
+    er, tx = rows(u1[0], r2[0]), rows(u2[0], u1[0])
+    if not er or not tx or min(er) + CY < 290 or max(er) + CY > 360 or min(tx) + CY < 400:
+        fail('undo: the rows the eraser (%s) and the text (%s) changed are not theirs' % (er[:3], tx[:3]))
+    ok('Undo and Redo (V523, %s RAM banks): the eraser\'s stroke (rows %d-%d) and the text (rows %d-%d) undone, '
+       'then redone: the drawing area and its colours byte for byte as before' % (m.group(1), min(er) + CY,
+                                                                              max(er) + CY, min(tx) + CY, max(tx) + CY))
+
+
 def main():
     if sys.argv[1] == '--band':
         band(sys.argv[2], *map(int, sys.argv[3:7]))
@@ -318,6 +347,7 @@ def main():
     if before.count('PAINT INVERTED') != 2 or 'PAINT ABOUT' not in before:
         fail('edit/invert twice and options/about before the save: not in the console')
     timings(con)
+    undo_redo(run, con)
     ok('the session ran: file/open cancelled (Esc), drawn, edit/invert twice, '
        'options/about, saved, new, a second picture saved, new, opened through the dialog three times (the console in order)')
     for i in range(1, 6):

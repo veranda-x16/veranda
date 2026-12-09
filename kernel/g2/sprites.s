@@ -11,7 +11,7 @@
 .include "kernel.inc"
 
 .export k_DrawSprite, k_PosSprite, k_WPosSprite, k_EnablSprite, k_DisablSprite, PointerInit
-.import PtrShowInit, PtrPics, PtrPal, kPtrShown
+.import PtrShowInit, PtrRle, PtrPal, kPtrShown
 .include "pointers.inc"
 
 SPR_PAL = 1                     ; palette offset: entries 16-31
@@ -168,21 +168,46 @@ PointerInit:
 	LoadB VERA_ADDR_L, <(VRAM_SPRITES + PTR_SLOT_OFFSET)
 	LoadB VERA_ADDR_M, >(VRAM_SPRITES + PTR_SLOT_OFFSET)
 	LoadB VERA_ADDR_H, ^(VRAM_SPRITES + PTR_SLOT_OFFSET) | VERA_INC1
-	LoadW kPtr, PtrPics
-	ldx #>(PTR_SHAPES * 128)
-	ldy #0
-@1:	lda (kPtr),y
-	sta VERA_DATA0
-	iny
+	; (V531) the shapes unpacked from their runs (tools/mkpointers.py:
+	; a byte a run, value * 32 + its length - 1; $FF the end): two pixels
+	; a byte, the first in the high half (kTmp+1: a first one waiting, in
+	; bits 4-6, with bit 7 set)
+	LoadW kPtr, PtrRle
+	stz kTmp+1
+@rd:	lda (kPtr)
+	inc kPtr
 	bne @1
 	inc kPtr+1
-	dex
-	bne @1
-@2:	lda (kPtr),y            ; the last part page
+@1:	cmp #$FF
+	beq @end
+	tax
+	and #$1F
+	tay                     ; the run's length - 1
+	txa
+	lsr
+	lsr
+	lsr
+	lsr
+	lsr
+	sta kTmp                ; its value
+@px:	lda kTmp+1
+	bmi @lo
+	lda kTmp
+	asl
+	asl
+	asl
+	asl
+	ora #$80
+	sta kTmp+1
+	bra @nx
+@lo:	and #$7F
+	ora kTmp
 	sta VERA_DATA0
-	iny
-	cpy #<(PTR_SHAPES * 128)
-	bne @2
+	stz kTmp+1
+@nx:	dey
+	bpl @px
+	bra @rd
+@end:
 	jsr PtrShowInit
 	lda #PTR_ARROW
 	jsr ShowArrow

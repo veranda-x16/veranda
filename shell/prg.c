@@ -38,7 +38,11 @@
 #include "winp.h"
 #pragma code-name ("OVERLAY17")
 #pragma rodata-name ("OVL17RO")
-#pragma bss-name ("OVL17BSS")
+/* (V561) its variables (13 bytes) in main RAM's BSS, not OVL17BSS: this
+   overlay's record goes on past them (the small icons after its code,
+   mkicons3.py ovf), so the loader, which clears a bank after its record,
+   would not clear them when the kernel starts the desktop from its kept
+   overlays (they came as the file's zeros from the card) */
 
 void boxPlain(void);
 unsigned char __fastcall__ dlg(const void *b);
@@ -140,7 +144,7 @@ unsigned char prg_run(unsigned char w)
     r5 = (unsigned int)msg;
     r6 = (unsigned int)(buf + L2);
     r7 = (unsigned int)(buf + L3);
-    if (dlg(buf) != OK)
+    if (dlg(buf) != OK || (h && XCALL(bOps, shut_aside, RB)(0)))     /* (V644: their work asked about first) */
         return 1;
     /* the script: BASIC's text (crunched by BASIC as it is typed) */
     strcpy(tmp, VR_SYSDIR);
@@ -223,6 +227,10 @@ static unsigned char req(void)
     if (s == str)
         ++s;                            /* (a program in the top folder) */
     *s = 0;
+    /* (V490) not there (a request naming /VERANDA/APPS, from before the
+       category folders): looked for by its name */
+    if ((ChDir(str) || FindFile(tmp)) && app_find(0))
+        strcpy(str, appDir);
     if (testing) {
         strcpy(msg, "SHELL START.REQ ");
         strcat(msg, str);
@@ -256,18 +264,32 @@ void prg_log(void)
    by its name; else that kind. Its library key (tools/mkicons3.py) into
    k3buf; the kind: 1 ".cwr" (Veranda Write's documents, V156), 2 ".prg"
    (an X16 program, V197), 3 music and sound (".mid", ".midi", ".zsm",
-   ".zcm", ".wav", ".mod", ".sid"), 4 video (".spv"); 0 none (not a
-   window's plain file, another extension) */
+   ".zcm", ".wav", ".mod", ".sid"), 4 video (".spv"), (V305) 5 a picture
+   (".jpg", ".jpeg", ".png", ".gif", ".bmp"), 6 a web page (".htm",
+   ".html"); (V492) 7-14 a category folder of /VERANDA/APPS (a window's
+   folder of that name there: app_cat), its emblem's; 0 none (not a
+   window's plain file or category folder, another extension) */
 extern char k3buf[13];
-static const char extKey[4][13] = { "Write Image ", "*Prg        ", "*Music      ", "*Video      " };
-static const char exts[] = "cwrprgmidzsmzcmwavmodsidspvvcs";     /* (.vcs: Veranda Composer's songs, V227) */
-static const unsigned char extK[] = { 1, 2, 3, 3, 3, 3, 3, 3, 4, 3 };
+static const char extKey[14][13] = { "Write Image ", "*Prg        ", "*Music      ", "*Video      ",
+                                     "*Picture    ", "*Web page   ",
+                                     "*Office     ", "*Graphics   ", "*Media      ", "*Internet   ",
+                                     "*Programming", "*Tools      ", "*Games      ", "*Ai         " };
+static unsigned char catOf(const char *dir, const char *name);
+static const char exts[] = "cwrprgmidzsmzcmwavmodsidspvvcsjpgpnggifbmphtm";   /* (.vcs: Veranda Composer's songs, V227) */
+static const unsigned char extK[] = { 1, 2, 3, 3, 3, 3, 3, 3, 4, 3, 5, 5, 5, 5, 6 };
+static const char exts4[] = "midijpeghtml";                     /* (V305) the four letters' */
+static const unsigned char ext4K[] = { 3, 5, 6 };
 
 unsigned char ic3_ext(unsigned char w, unsigned char kind)
 {
     char x[5];
     const char *e;
     unsigned char i, n;
+    if (!kind && E.type == 'D') {       /* (V492) a category folder */
+        if (w >= 2 || !(kind = catOf(wins[w].path, E.name)))
+            return 0;
+        kind += 6;
+    }
     if (!kind) {
         if (w >= 2 || E.geos || (e = strrchr(E.name, '.')) == 0)
             return 0;
@@ -276,9 +298,13 @@ unsigned char ic3_ext(unsigned char w, unsigned char kind)
             return 0;
         for (i = 0; i <= n; ++i)
             x[i] = e[i] | (e[i] >= 'A' && e[i] <= 'Z' ? 32 : 0);
-        if (n == 4)
-            kind = memcmp(x, "midi", 4) ? 0 : 3;
-        else
+        if (n == 4) {
+            for (i = 0; i < sizeof ext4K; ++i)
+                if (!memcmp(x, exts4 + 4 * i, 4)) {
+                    kind = ext4K[i];
+                    break;
+                }
+        } else
             for (i = 0; i < sizeof extK; ++i)
                 if (!memcmp(x, exts + 3 * i, 3)) {
                     kind = extK[i];
@@ -293,28 +319,175 @@ unsigned char ic3_ext(unsigned char w, unsigned char kind)
 
 /* (V207) key k in the shell's library of colour icons (look3.c's inLib,
    here for overlay 12's room): records 13 and 14 (banks bLook3 + 1 and
-   + 2), then the icons past them after this overlay's code (OVF_BIG,
-   tools/mkicons3.py ovf); its icon's offset in its bank (0: none), the
+   + 2), then (V492) record 18 (bank bPrg + 1: the icons past them, the
+   category folders' among them; they were after this overlay's code,
+   from $1500, 4 at most); its icon's offset in its bank (0: none), the
    bank in k3buf[12] */
-#define OVF_BIG 0x1600
 #define IC_LEN  658
 
 unsigned int ic3_lib(const char *k)
 {
     unsigned char i, c, n;
-    unsigned int o;
     for (n = 0; n < 3; ++n) {
-        o = 0;
-        k3buf[12] = bLook3 + 1 + n;
-        if (n == 2) {
-            k3buf[12] = bPrg;
-            o = OVF_BIG;
-        }
-        bget(k3buf[12], o, buf, 1 + 12 * 12);
+        k3buf[12] = n == 2 ? bPrg + 1 : bLook3 + 1 + n;
+        bget(k3buf[12], 0, buf, 1 + 12 * 12);
         c = buf[0] > 12 ? 0 : buf[0];
         for (i = 0; i < c; ++i)
             if (!memcmp(buf + 1 + 12 * i, k, 12))
-                return o + 160 + i * IC_LEN;
+                return 160 + i * IC_LEN;
     }
     return 0;
+}
+
+/*---------------------------------------------------------------- the category folders
+   (V490) /VERANDA/APPS holds a folder for each category of programs
+   (vrpath.h's VR_CATS: Office, Graphics, Music and Video, Internet,
+   Programming, Tools, Games, AI, the order programs are looked for in);
+   Veranda Update and the user's own programs may be in APPS itself.
+   A program is found by its name by trying the folders (a ChDir and an
+   open each), never by listing them */
+extern char appDir[40];                 /* (main.c's: main RAM, the kernel reads it) */
+static const char cats[] = VR_CATS;
+
+/* the category named name: 1-8 (VR_CATS's order), 0 none */
+static unsigned char isCat(const char *name)
+{
+    const char *c = cats;
+    unsigned char k = 1;
+    for (; *c; c += strlen(c) + 1, ++k)
+        if (!strcmp(c, name))
+            return k;
+    return 0;
+}
+
+/* the category of folder name in folder dir: when dir is /VERANDA/APPS */
+static unsigned char catOf(const char *dir, const char *name)
+{
+    return strcmp(dir, VR_APPSDIR) ? 0 : isCat(name);
+}
+
+/* (files.c's delete, here for overlay 4's room) path s (of type type)
+   stays, as Veranda needs it: /VERANDA, what is right in it (VERANDA.PRG,
+   SHELL.cvt, APPS ...), all in its dot folders (.SYSTEM; V182); (V490)
+   a category folder of APPS. 8, 9: VR_SYSDIR's length, past its "/" */
+unsigned char app_keep(const char *s, char type)
+{
+    const char *n;
+    if (!vr_insys(s))
+        return 0;
+    if (!s[8] || s[9] == '.' || !strchr(s + 9, '/'))
+        return 1;
+    n = strrchr(s, '/');
+    return type == 'D' && n - s == sizeof VR_APPSDIR - 1 && !memcmp(s, VR_APPSDIR, n - s) && isCat(n + 1);
+}
+
+/* where programs are looked for, place i into appDir: 0 /VERANDA/APPS,
+   1-8 its category folders, 9 /VERANDA (a card not set up), 10 the top
+   folder; 0 past them */
+unsigned char app_dir(unsigned char i)
+{
+    const char *c = cats;
+    if (i > 10)
+        return 0;
+    strcpy(appDir, i == 10 ? "/" : i == 9 ? VR_SYSDIR : VR_APPSDIR);
+    if (i && i < 9) {
+        while (--i)
+            c += strlen(c) + 1;
+        strcat(appDir, "/");
+        strcat(appDir, c);
+    }
+    return 1;
+}
+
+/* the program tmp (its GEOS name, FindFile's) in those places from place
+   i on: 1, its folder in appDir and the current one (dirEntryBuf its
+   entry); 0 none (back in curDirName) */
+unsigned char app_find(unsigned char i)
+{
+    for (; app_dir(i); ++i)
+        if (ChDir(appDir) == 0 && FindFile(tmp) == 0)
+            return 1;
+    ChDir((char *)curDirName);
+    return 0;
+}
+
+/*---------------------------------------------------------------- documents
+   (V513: main.c's openDoc until then, here for main RAM's room) */
+
+static char ext[4];
+static const char tNoApp[] = "No application opens this file.";
+
+/* the extension of n into ext, upper case, space padded; 0: none */
+static unsigned char extOf(const char *n)
+{
+    static const char *d;
+    static unsigned char i;
+    d = strrchr(n, '.');
+    if (!d || !*++d || strlen(d) > 4)
+        return 0;
+    memset(ext, ' ', 4);
+    for (i = 0; d[i]; ++i)
+        ext[i] = d[i] >= 'a' && d[i] <= 'z' ? d[i] - 32 : d[i];
+    if (!memcmp(ext, "JPEG", 4)) {      /* (V325) ".jpeg" is a JPG document (info blocks' slots are 3 letters) */
+        ext[2] = 'G';
+        ext[3] = ' ';
+    }
+    return 1;
+}
+
+/* does an info block's documents (16 bytes) name ext? */
+static unsigned char opensExt(const unsigned char *d)
+{
+    unsigned char i;
+    for (i = 0; i < 16; i += 4)
+        if (d[i] && memcmp(d + i, ext, 4) == 0)
+            return 1;
+    return 0;
+}
+
+/* in folder dir: an application whose documents name the file's extension
+   (the name in tmp, the folder made current); 0 if none (back in
+   curDirName) */
+static unsigned char appIn(const char *dir)
+{
+    static unsigned char i, n;
+    static const char *a;
+    if (ChDir((void *)dir))
+        return 0;
+    n = 60 - FindFTypes(buf, APPLICATION, 60, 0);       /* names, 17 bytes each */
+    for (i = 0, a = (char *)buf; i < n; ++i, a += 17)
+        if (FindFile((void *)a) == 0 && GetFHdrInfo((void *)dirEntryBuf) == 0 && opensExt(fileHeader + 144)) {
+            strcpy(tmp, a);
+            return 1;
+        }
+    ChDir((char *)curDirName);
+    return 0;
+}
+
+/* a plain file (E, of window w): the application that opens it, here, in
+   /VERANDA/APPS and its category folders, /VERANDA or the top folder
+   (prg.c's app_dir: V490) */
+void doc_open(unsigned char w)
+{
+    static unsigned char i;
+    shell_keep();                     /* (before the folders change) */
+    /* (V197) prg.c: an X16 program (.PRG) run by BASIC; no extension
+       (the warning there: main RAM's room) */
+    if (prg_run(w) || !extOf(E.name))
+        return;
+    strcpy(str, E.name);                /* (a long name: dataLongName, V82) */
+    for (i = 0; i < wins[w].n; ++i) {
+        ent_get2(w, i);
+        if (E2.geos == APPLICATION && E2.icon >= I_OWN && opensExt(icon_get(w, E2.icon - I_OWN, 1))) {
+            shown(&E2, tmp);
+            startDoc((char *)curDirName);
+            return;
+        }
+    }
+    for (i = 0; app_dir(i); ++i)
+        if (strcmp((char *)curDirName, appDir) && appIn(appDir)) {
+            startDoc(appDir);
+            return;
+        }
+    warnT(tNoApp);
 }

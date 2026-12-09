@@ -310,6 +310,18 @@ An expired access token is renewed as for any turn. The request
 uses the sign-in or key of Settings, a system prompt of its own and its
 one message; it is not kept in Chats. `rq.c`, overlay 11.
 
+(V600) The action `custom` is the asker's own request: AI.IN is the
+whole message (12,288 bytes at most), `AI.SYS` the system prompt (V671:
+16,384 bytes, in two RAM banks of its own; V676: sent at the start of
+the user's message, `rq.c`'s `rq_msg`, not as the instructions; a note
+gives its length), `input` (V676: the message's end typed in the field;
+V680 `input optional`: may be left empty),
+`auto` (V672) sends
+at once and uses a whole answer with no click, `title` names
+it, `answer code` makes AI.OUT the first fenced code block's lines (AI.RES
+`code 1`, else `code 0` and the whole answer). VeraBASIC's Ask menu (Fix
+my program, Write a program..., Explain the error) uses it.
+
 ## For developers
 
 A turn is `POST /v1/responses` (HTTP/1.1, `Connection: close`) with

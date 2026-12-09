@@ -19,11 +19,13 @@ as it was.
   from the list.
 - **In a Veranda program:** the first menu (the program's name) has
   **Desk accessory...**.
-- **Double-click** it in `/VERANDA/APPS` (the desktop comes back when
-  it closes).
+- **Double-click** it in `/VERANDA/APPS/Office` (Preferences: in
+  `/VERANDA/APPS`; the desktop comes back when it closes).
 - Preferences also opens from the menu bar's clock and speaker.
 
-The list shows the desk accessories in `/VERANDA/APPS`.
+The list shows the desk accessories in `/VERANDA/APPS/Office`.
+Preferences has its own place: **Options > Preferences...** in the
+desktop, and the menu bar's clock and speaker.
 
 ## How to close one
 

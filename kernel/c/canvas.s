@@ -68,6 +68,7 @@ CanvCtl:
 	cmp #MODE_320x240
 	bne @no
 	lda VERA_DC_VIDEO
+	ora screenSaver         ; (V350: as the program has it)
 	and #%00100000          ; layer 1 on: the colour map or tiles
 	beq @1
 @no:	ldx #UNSUPPORTED

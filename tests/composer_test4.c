@@ -1,15 +1,11 @@
 /* gate composer (DECISIONS V237): Veranda Composer's test build: the
-   Tracks view's drawing timed (in overlay 10's bank; composer_test3.c's
-   t3_tick calls it).
+   Tracks view's drawing timed (in composer_test5.c's overlay since V662;
+   composer_test3.c's t3_tick calls it).
    MIT licence (see LICENSE). */
 #include <veranda.h>
 #include <string.h>
 #include "../apps/composer/co.h"
 
-#pragma code-name ("OVERLAY10")
-#pragma rodata-name ("OVL10RO")
-#pragma data-name ("OVL10DATA")
-#pragma bss-name ("OVL10BSS")
 
 #define UI(f) (far_bank = ui_bank, far_call(f))
 void t_view(void), t_open(void), t_length(void), t_play_toggle(void);
@@ -31,10 +27,7 @@ static unsigned long t_cycles(void)
 void t_open(void), t_length(void), t_play_toggle(void);
 void tracks_draw(void), tracks_key(void), tracks_tick(void), ui_redraw(void), tracks_header(void), reg_put(void);
 #define TRK(f) (far_bank = trk_bank, far_call(f))
-static void perf_say(const char *a, unsigned long c)
-{
-    t_saynum(a, c);
-}
+#define perf_say t_saynum          /* (V331: room) */
 
 void trk_perf(void)
 {
@@ -67,7 +60,7 @@ void trk_perf(void)
     }
     cur_t = 0;
     c = t_cycles();
-    far_bank = regd_bank;
+    far_bank = frame_bank;                /* (ruler.c, overlay 9) */
     far_call(reg_ruler);
     perf_say("CO PERF RULER ", t_cycles() - c);
     t_a = 64;                           /* (64 bars: a page to scroll, room for a move) */

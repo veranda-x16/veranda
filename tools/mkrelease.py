@@ -160,7 +160,48 @@ def build(pkg, out, repo=DEFAULT_REPO, allow=DEFAULT_ALLOW, log=print, channel='
         tag = 'v%s' % version
     else:
         tag = 'veranda-%s-%s' % (head['date'], head['build'])
-    ents = mkmanifest.entries(take)
+    # (V482) Veranda Shop's catalogue: the package's VERANDA/SHOP.LST with
+    # the release's tag, its programs whose files are all in the release
+    # (one with a file left out is left out whole); published as the asset
+    # SHOP.LST (the X16 reads releases/<...>/download/SHOP.LST) and, as a
+    # file of the release, VERANDA/SHOP.LST (the catalogue a card keeps for
+    # when it is offline). Its programs' files are "opt" in UPDATE.LST
+    shop, shopnames, shots = None, [], {}
+    ti = {p: i for i, (p, _) in enumerate(take)}
+    if 'VERANDA/SHOP.LST' in ti:
+        import mkshop
+        head0 = mkshop.parse(take[ti['VERANDA/SHOP.LST']][1].decode('latin-1'))
+        keep = []
+        for p in head0['programs']:
+            gone = [e['path'] for e in p['files'] if e['path'] not in have]
+            if gone:
+                log('mkrelease: left out of the Shop: %s (%s not in the release)' % (p['id'], gone[0]))
+            else:
+                keep.append(p)
+                shopnames.append('%s %s' % (p['name'], p['version']))
+        for p in keep:                  # (V502) the programs' pictures: assets too
+            sh = p.get('shot')
+            if not sh:
+                continue
+            try:
+                with open(os.path.join(pkg, *mkshop.SHOTS.split('/'), sh['asset']), 'rb') as f:
+                    data = f.read()
+            except OSError:
+                data = b''
+            if len(data) != sh['size'] or (zlib.crc32(data) & 0xFFFFFFFF) != sh['crc']:
+                log('mkrelease: %s: its picture is not in the package (%s/%s): left out' % (p['id'], mkshop.SHOTS,
+                                                                                         sh['asset']))
+                p['shot'] = None
+            else:
+                shots[sh['asset']] = data
+        shop = mkshop.render(head0, keep, tag).encode('latin-1')
+        take[ti['VERANDA/SHOP.LST']] = ('VERANDA/SHOP.LST', shop)
+        opt = {e['path'] for p in keep for e in p['files']}
+        out_of_shop = {e['path'] for p in head0['programs'] for e in p['files']} - opt
+        take = [(p, d) for p, d in take if p not in out_of_shop]
+    else:
+        opt = set()
+    ents = mkmanifest.entries(take, opt=opt)
     pak, where = None, None
     if packed:
         data = {e['asset']: d for (_, d), e in zip(take, ents)}
@@ -177,6 +218,14 @@ def build(pkg, out, repo=DEFAULT_REPO, allow=DEFAULT_ALLOW, log=print, channel='
             with open(os.path.join(out, e['asset']), 'wb') as f:
                 f.write(data)
             assets[e['asset']] = path
+    if shop is not None:
+        with open(os.path.join(out, 'SHOP.LST'), 'wb') as f:
+            f.write(shop)
+    for a, data in shots.items():
+        if a not in assets:
+            with open(os.path.join(out, a), 'wb') as f:
+                f.write(data)
+            assets[a] = 'SHOP/SHOTS/' + a
     with open(os.path.join(out, 'NOTES.md'), 'w') as f:
         f.write('Veranda %sfor the Commander X16, build %s (%s)%s.\n\n' % (
             version + ' ' if version else '', head['build'], head['date'],
@@ -186,9 +235,13 @@ def build(pkg, out, repo=DEFAULT_REPO, allow=DEFAULT_ALLOW, log=print, channel='
         f.write('Install it with **Veranda Update** (in /VERANDA/APPS: Check, then Update), '
                 'or copy the files to the card by hand: each asset `<crc32>.bin` is one file, '
                 'named in UPDATE.LST (`file <size> <crc32> <kind> <min> <asset> <path>`).\n\n')
+        if shopnames:
+            f.write('**Veranda Shop** (in /VERANDA/APPS/Tools) installs, updates and removes the optional programs '
+                    'of this release, one by one: %s. Their files are the assets marked *Shop* below, named in '
+                    'SHOP.LST.\n\n' % ', '.join(shopnames))
         f.write('| File | Size | Asset |\n|---|---:|---|\n')
         for e in ents:
-            f.write('| %s | %d | %s |\n' % (e['path'], e['size'], e['asset']))
+            f.write('| %s%s | %d | %s |\n' % (e['path'], ' (*Shop*)' if e.get('opt') else '', e['size'], e['asset']))
         f.write('\n' + CREDITS + '\n')
     verify(out)
     for p, why in leftout:
@@ -202,7 +255,8 @@ def build(pkg, out, repo=DEFAULT_REPO, allow=DEFAULT_ALLOW, log=print, channel='
     title = 'Veranda %s (%s, %s)' % (version, head['build'], head['date']) if version else \
         'Veranda %s (%s)' % (head['date'], head['build'])
     files = '%s %s' % (q(os.path.join(out, 'UPDATE.LST')),
-                       ' '.join(q(os.path.join(out, a)) for a in sorted(assets) + ([pak[0]] if pak else [])))
+                       ' '.join(q(os.path.join(out, a)) for a in sorted(assets) + ([pak[0]] if pak else [])
+                                + (['SHOP.LST'] if shop is not None else [])))
     notes = q(os.path.join(out, 'NOTES.md'))
     if channel == 'test':
         title = 'Veranda test build %s (%s)' % (head['build'], head['date'])
@@ -232,9 +286,9 @@ def verify(out):
         if len(pdata) != psize or mkmanifest.pack_name(pdata) != pname:
             raise ReleaseError('%s: not the pack the manifest names' % pname)
         for e in ents:
-            if e['kind'] == 'doc-sample':
+            if e['kind'] == 'doc-sample' or e['opt']:
                 if 'z' in e:
-                    raise ReleaseError('%s: a doc-sample in the pack' % e['path'])
+                    raise ReleaseError('%s: a doc-sample or an optional program\'s file in the pack' % e['path'])
                 continue
             if 'z' not in e:
                 raise ReleaseError('%s: not in the pack' % e['path'])
@@ -261,9 +315,43 @@ def verify(out):
         why = denied(e['path'], data)
         if why:
             raise ReleaseError('%s (%s) is a personal-use port (%s)' % (e['asset'], e['path'], why))
+    # (V482) the Shop's catalogue: every file of it an opt line of the
+    # manifest (the same bytes), and the manifest's VERANDA/SHOP.LST the
+    # same catalogue; (V502) its pictures, assets of their own
+    sl = os.path.join(out, 'SHOP.LST')
+    sh = None
+    if os.path.isfile(sl):
+        import mkshop
+        with open(sl, 'rb') as f:
+            raw = f.read()
+        sh = mkshop.parse(raw.decode('latin-1'))
+        for p in sh['programs']:
+            s = p.get('shot')
+            if not s:
+                continue
+            try:
+                with open(os.path.join(out, s['asset']), 'rb') as f:
+                    data = f.read()
+            except OSError:
+                raise ReleaseError('SHOP.LST: %s\'s picture %s is not in the release' % (p['id'], s['asset']))
+            if len(data) != s['size'] or (zlib.crc32(data) & 0xFFFFFFFF) != s['crc'] or not mkshop.shot_ok(data):
+                raise ReleaseError('%s: not %s\'s picture' % (s['asset'], p['id']))
+            names.add(s['asset'])
     for f in os.listdir(out):
-        if f not in names and f not in ('UPDATE.LST', 'NOTES.md'):
+        if f not in names and f not in ('UPDATE.LST', 'NOTES.md', 'SHOP.LST'):
             raise ReleaseError('%s: not in the manifest' % f)
+    if sh is not None:
+        opt = {e['path']: e for e in ents if e['opt']}
+        for p in sh['programs']:
+            for e in p['files']:
+                m = opt.get(e['path'])
+                if not m or (m['size'], m['crc'], m['asset']) != (e['size'], e['crc'], e['asset']):
+                    raise ReleaseError('SHOP.LST: %s is not an opt file of the manifest' % e['path'])
+        if sum(len(p['files']) for p in sh['programs']) != len(opt):
+            raise ReleaseError('SHOP.LST and the manifest\'s opt files differ')
+        me = [e for e in ents if e['path'] == 'VERANDA/SHOP.LST']
+        if not me or me[0]['crc'] != (zlib.crc32(raw) & 0xFFFFFFFF):
+            raise ReleaseError('the manifest\'s VERANDA/SHOP.LST is not the release\'s SHOP.LST')
 
 
 def main():

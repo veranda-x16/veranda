@@ -11,6 +11,8 @@
 #include "ide.h"
 
 unsigned char need_fix, ide_first, colour_on, gutter_on, help_open, help_file, ide_test;
+unsigned char ai_wait, ai_last, ai_h;   /* (V600: B_AI's) */
+struct ai_state ai_st;                  /* (V673: B_AI's, kept while its banks are given back for Check) */
 unsigned char tk_x0, tk_cols = SB_X;
 unsigned long sb_first, sb_total;       /* the scroll bar (B_FMT's sbar.c) */
 unsigned int sb_at, sb_len, sb_y;
@@ -143,11 +145,6 @@ void view_status_msg(const char *s)
 
 char scrap_path[40];                    /* (the scrap library's: B_FILE) */
 
-void sys_dir(void)
-{
-    vr_cd(VR_APPS);
-}
-
 void doc_dir(void)
 {
     ChDir((char *)curDirName);
@@ -184,9 +181,10 @@ unsigned char __fastcall__ file_dlg(unsigned char mode, const char *title, char 
  ---------------------------------------------------------------*/
 struct item { const char *text; unsigned char type; void *p; };
 struct menu1 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[1]; };
+struct menu3 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[3]; };
 struct menu4 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[4]; };
 struct menu5 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[5]; };
-struct menu6 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[6]; };
+
 struct menu7 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[7]; };
 struct menu12 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[12]; };
 #define IH 14
@@ -208,21 +206,20 @@ struct menu12 mi_run = { 14, 14 + 12 * IH, 0, 0, VERTICAL | 12, {
     { 0, MENU_ACTION, mn_output }, { 0, MENU_ACTION, mn_cont }, { 0, MENU_ACTION, mn_step },
     { 0, MENU_ACTION, mn_over }, { 0, MENU_ACTION, mn_out }, { 0, MENU_ACTION, mn_bp },
     { 0, MENU_ACTION, mn_watch }, { 0, MENU_ACTION, mn_tron }, { 0, MENU_ACTION, mn_trace } } };
+struct menu3 mi_ask = { 14, 14 + 3 * IH, 0, 0, VERTICAL | 3, {      /* (V600: AI help, B_AI) */
+    { 0, MENU_ACTION, mn_ai }, { 0, MENU_ACTION, mn_ai }, { 0, MENU_ACTION, mn_ai } } };
 struct menu5 mi_help = { 14, 14 + 5 * IH, 0, 0, VERTICAL | 5, {
     { 0, MENU_ACTION, mn_help }, { 0, MENU_ACTION, mn_contents }, { 0, MENU_ACTION, mn_index },
     { 0, MENU_ACTION, mn_tutorial }, { 0, MENU_ACTION, mn_errors } } };
-struct menu6 mi_bar = { 0, 14, 0, 0, HORIZONTAL | UN_CONSTRAINED | 6, {
+struct menu7 mi_bar = { 0, 14, 0, 0, HORIZONTAL | UN_CONSTRAINED | 7, {
     { "VeraBASIC", SUB_MENU, &mi_vb }, { "File", SUB_MENU, &mi_file }, { "Edit", SUB_MENU, &mi_edit },
-    { "Search", SUB_MENU, &mi_search }, { "Run", SUB_MENU, &mi_run }, { "Help", SUB_MENU, &mi_help } } };
+    { "Search", SUB_MENU, &mi_search }, { "Run", SUB_MENU, &mi_run }, { "Ask", SUB_MENU, &mi_ask },
+    { "Help", SUB_MENU, &mi_help } } };
 void *const ide_menubar = &mi_bar;
-unsigned int barx[6];                   /* the bar's items (the test's script) */
-char mi_text[560];                      /* the items' texts, one after the other (cmd_layout: 528 bytes, V149) */
+unsigned int barx[7];                   /* the bar's items (the test's script) */
+char mi_text[594];                      /* the items' texts, one after the other (cmd_layout: 528 bytes, V149; V600 580; V680 594) */
 
-void ide_redraw_menu(void)
-{
-    theme_menus();
-    DoMenu(ide_menubar, 0);
-}
+/* (ide_redraw_menu: B_CMD's, cmd2.c; V600: out of LOW for its room) */
 
 /*---------------------------------------------------------------
   the test build's log (the emulator's console)
@@ -285,14 +282,7 @@ void __fastcall__ dput(unsigned int at, const void *from, unsigned char n)
     ide_bput();
 }
 
-unsigned char __fastcall__ bp_has(unsigned int line)
-{
-    unsigned char i;
-    for (i = 0; i < bp_n; ++i)
-        if (bp_line[i] == line)
-            return 1;
-    return 0;
-}
+/* (bp_has: B_LEX's, colour.c; V600: out of LOW for its room) */
 
 /* textkit's row hook (view.c in B_VIEW): the row coloured by B_LEX */
 unsigned char lex_row;

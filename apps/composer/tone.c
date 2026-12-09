@@ -70,20 +70,31 @@ static void kset(unsigned char i, signed char v)
 }
 
 static unsigned char knobs_n(void) { return trk[cur_t].kind == 1 ? 2 : NKNOB; }
+/* (V660) a PSG sound: Bright its pulse's width, Vibrato its wave (0-3) */
+static signed char khi(unsigned char i) { return i == K_VIB && trk[cur_t].kind == K_PSG ? 3 : kmax[i]; }
+static const char *const pwave[4] = { "Pulse", "Saw", "Triangle", "Noise" };
 
 static void knob(unsigned char i)
 {
     unsigned char x = 12 + i * 7, face;
     unsigned int cx = x * 8 + 12, w;
-    signed char v = kget(i), lo = kmin[i], hi = kmax[i];
+    signed char v = kget(i), lo = kmin[i], hi = khi(i);
     char *p = sb;
+    const char *nm = kname[i];
+    unsigned char psg = trk[cur_t].kind == K_PSG;
+    if (psg && i == K_BRIGHT)
+        nm = "Width";
+    if (psg && i == K_VIB)
+        nm = "Wave";
     face = (unsigned char)((unsigned int)(v - lo) * 16 / (hi - lo));
     clear(x * 8 - 16, KN_Y * 8 - 16, x * 8 + 39, KN_Y * 8 + 35);
-    w = ft_width(kname[i], 0);
-    ft_text(cx - w / 2, KN_Y * 8 - 16, kname[i], 0);
+    w = ft_width(nm, 0);
+    ft_text(cx - w / 2, KN_Y * 8 - 16, nm, 0);
     PIC(pics_bank, lo < 0 || i == K_PAN ? P_KNOBB(face) : P_KNOB(face), x, KN_Y, 3, 3, PIC_COPY);
     if (i == K_PAN)
         strcpy(sb, v == 0 ? "Left" : v == 1 ? "Centre" : "Right");
+    else if (i == K_VIB && psg)
+        strcpy(sb, pwave[v & 3]);
     else if (i == K_VIB && !v)
         strcpy(sb, "Off");
     else {
@@ -161,7 +172,7 @@ void tone_draw(void)
     far_bank = trk_bank;
     far_call(trk_sound);
     strcpy(sb, gm);
-    strcat(sb, k->kind == 1 ? "  .  FM drums, track " : "  .  FM, track ");
+    strcat(sb, k->kind == 1 ? "  .  FM drums, track " : k->kind == K_PSG ? "  .  PSG, track " : "  .  FM, track ");
     ui_num(sb + strlen(sb), cur_t + 1);
     ft_text(x, P0 * 8 + 1, sb, 0);
     co_btn(40, 13, P0, "Change sound", 0);
@@ -280,8 +291,8 @@ void tone_drag(void)
     v = kd_v + ((int)kd_y - (int)ev_y) / (kdrag == K_PAN ? 12 : 4);
     if (v < kmin[kdrag])
         v = kmin[kdrag];
-    if (v > kmax[kdrag])
-        v = kmax[kdrag];
+    if (v > khi(kdrag))
+        v = khi(kdrag);
     if ((signed char)v == kget(kdrag))
         return;
     kset(kdrag, (signed char)v);
@@ -316,7 +327,7 @@ void tone_key(void)
   (for Sounds, snd.c) the families' descriptions
  ---------------------------------------------------------------*/
 /* about each family: two lines and what it is good for (original words) */
-static const char *const about[54] = {
+static const char *const about[57] = {
     "Struck strings: a bright attack that fades.", "Chords and melodies, soft or hard.", "Good for: ballads, pop, sketches.",
     "Tuned metal and wood, mallets and bells.", "Short notes that ring a little.", "Good for: arpeggios, music boxes.",
     "Sustained tones that hold while keyed.", "From church pipes to rock drawbars.", "Good for: pads, gospel, chiptune.",
@@ -334,7 +345,8 @@ static const char *const about[54] = {
     "Tuned percussion: drums with pitch.", "Short and punchy.", "Good for: accents, rhythm parts.",
     "Sounds, not notes: wind, birds, phones.", "For effects at a moment.", "Good for: games, jokes, stingers.",
     "The ROM's kit of 61 FM drums.", "Kicks, snares, hats, toms, cymbals.", "Good for: the Drums view's steps.",
-    "Your own short recordings (PCM).", "Played through VERA, mixed in software.", "Good for: hits, loops, voices." };
+    "Your own short recordings (PCM).", "Played through VERA, mixed in software.", "Good for: hits, loops, voices.",
+    "Pulse, saw, triangle and noise.", "Plays on VERA's PSG: one voice a note.", "Good for: chiptune, bleeps, hats." };
 
 
 /* line t_a2 (a family's 3 a family) into gm */

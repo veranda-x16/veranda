@@ -152,7 +152,10 @@ Click:	sty deskNote
 	pha
 	lda #SP_BAR             ; (bank S's BarDesk)
 	FARCALL k_SysPrefs
+	bit deskNote            ; (V681) DN_DONE (bank S's BarDesk, the desktop):
+	bmi @k                  ; kept for the shell
 	stz deskNote
+@k:
 	pla
 	sta tOn
 	txa
@@ -554,6 +557,7 @@ Dow:	stz dK
 LookHi:	tax
 	stz VERA_CTRL
 	lda VERA_DC_VIDEO
+	ora screenSaver         ; (V350: as the program has it under the saver)
 	and #$20
 	bne @on
 @no:	sec

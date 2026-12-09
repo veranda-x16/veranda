@@ -1,0 +1,13 @@
+# Veranda application header (tools/vpack.py)
+name        = Veranda PDF
+class       = VerandaPDF
+version     = 1.2
+author      = Veranda
+description = A PDF reader: the text of PDF files, reflowed in the screen's font, page by page.
+mode        = 640x480
+api         = 5
+icon        = icon.pbm
+tile        = tile.txt
+icon3       = icon.txt
+documents   = PDF
+overlays    = banked

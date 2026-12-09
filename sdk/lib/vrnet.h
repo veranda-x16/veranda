@@ -54,8 +54,10 @@
    TexElec card's 14.7456 MHz, the default) */
 extern unsigned int net_xtal;
 
-/* start: the UART at $9F00 + port (0: the first found, vrser.h's
-   ser_probe), its banks, its interrupt; then (in net_poll) the modem's
+/* start: the UART at $9F00 + port (0: vrser.h's ser_probe, the address
+   chosen, else $9FE0, else the first UART found; from a first UART found,
+   V711, the next ones while the modem does not answer, and the one that
+   answers saved as the address chosen), its banks, its interrupt; then (in net_poll) the modem's
    rate found and moved to baud / 100 (576: 57600, the default when 0;
    Packet16's rate on the real card), the profile sent. Returns NET_OK or
    NET_ENOCARD, NET_ENOBANKS; then watch net_state(). */
@@ -85,6 +87,22 @@ extern unsigned char net_tls;
    it, an XON after each packet, as before (vrahead.c, about 150 bytes,
    is linked only by a program that calls this) */
 void net_ahead_on(void);
+/* (V677) from now on a packet that comes damaged (its CRC) or cut short
+   (bytes lost on the line) is asked for again (Zimodem's ATL<id>, up to 3
+   times) instead of failing its connection, and the packets carry their
+   numbers (ATS45=4) so that one lost or repeated is seen (NET_EIO).
+   Call it before net_start (the profile's ATS45). vrresend.s, about 340
+   bytes, is linked only by a program that calls this */
+void net_resend_on(void);
+/* (V410; vrnetcmd.c, linked only by a program that calls it) a
+   connection inside the modem: the command AT <at>:<n>" in place of
+   ATC"host:port" (at: "+..." with its opening quote, 62 characters at
+   most), answered CONNECT <id> as ATC is (NET_OPEN), or ERROR
+   (NET_FAILED, NET_ERR). Veranda Web's AT+VPIC"368,0,912,15,T4,FFF,R:57"
+   then writes the 57 bytes of a URL, and reads the modem's reply until
+   NET_ECLOSED (the optional Veranda Zimodem firmware; Zimodem itself says
+   ERROR). The socket, its reads and writes, net_close: as any other */
+signed char __fastcall__ net_opencmd(const char *at, unsigned int n);
 unsigned char __fastcall__ net_sock(signed char s);
 signed char __fastcall__ net_sockerr(signed char s);
 /* up to n received bytes into buf: the count (0: none yet), or
@@ -103,6 +121,7 @@ void __fastcall__ net_close(signed char s);
 /* counters (gates, a diagnostics page) */
 struct net_stats {
     unsigned int pulls, packets, empties, xon_retries, badcrc, sends, orphans;
+    unsigned int resends;       /* (V677) damaged or cut packets asked again (ATL) */
 };
 extern struct net_stats net_stats;
 

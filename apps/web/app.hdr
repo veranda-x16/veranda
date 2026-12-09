@@ -1,0 +1,11 @@
+# Veranda application header (tools/vpack.py)
+name        = Veranda Web
+class       = VerandaWeb
+version     = 0.5
+author      = Veranda
+description = Simple web pages and their pictures through the Wi-Fi modem: FrogFind, 68k.news, text news.
+mode        = 640x480
+api         = 7
+icon        = icon.pbm
+icon3       = icon.txt
+overlays    = banked

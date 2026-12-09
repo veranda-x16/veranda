@@ -1,0 +1,18 @@
+# APP ICON16's file: 16 rows of 16, indented
+  ................
+  .KKKKKKKKKKK....
+  KmmmmmmmmmmmK...
+  KmmmmmmmmmmmKc..
+  KaaabaabaaaaKK..
+  KaaabaabaaabKeK.
+  KbbbbbbbbbbbKgKc
+  KaaabaababbbKgKc
+  KaaabaabbKKaKgKc
+  KbbbbbbbbbbbKgKc
+  KaaabaabbKKaKgKc
+  KaaabaabbKKaKgKc
+  KabbbbbbbKKaKgKc
+  .KKKKKKKKhjKegKc
+  ..ccccccKhjKegKc
+  .........KKcKKcc
+

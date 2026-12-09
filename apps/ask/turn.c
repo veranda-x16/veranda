@@ -79,9 +79,12 @@ static const char *net_why(void)
 {
     switch (tnet) {
     case NET_ERR: return "(refused, or no such host)";
-    case NET_ETIMEOUT: return "(no answer)";
+    case NET_ETIMEOUT: return "(the modem stopped answering)";
     case NET_EBADARG: return "(a bad host name)";
     case NET_ENOSOCK: return "(no free connection)";
+    case NET_EIO: return "(data from the modem was lost)";        /* (V677: which side) */
+    case NET_EBADCRC: return "(data from the modem came damaged)";
+    case NET_ECLOSED: return "(the server closed it)";
     }
     return "(the modem's connection failed)";
 }
@@ -98,7 +101,7 @@ static void __fastcall__ net_box(unsigned char e)
         message(line, rq == RQ_SIGNIN && e == TE_CONNECT ? "Is chatgpt_signin.py running on the PC?" : net_why());
         break;
     case TE_TIMEOUT:
-        message("The server stopped sending.", "(nothing for 2 minutes: the connection was closed)");
+        message("The server stopped sending.", "(nothing for 5 minutes: the connection was closed)");
         break;
     case TE_CLOSED:
         message("The connection closed", "before the reply ended.");
@@ -221,6 +224,36 @@ static void ev_note(const char *how)
     lnote();
 }
 
+/* (V677) why a reply that came in part was cut, which side (the note,
+   ASK.LOG; a request's box): nothing came, the server closed, the modem
+   (vrnet's error), too long for the conversation */
+static void __fastcall__ cut_why(unsigned char e)
+{
+    const char *a = "The reply was cut:", *w;
+    unsigned char n;
+    if (e == TE_TIMEOUT)
+        w = "nothing came for 5 minutes";
+    else if (e == TE_CLOSED || e == TE_OK)
+        w = "the server stopped before the end";        /* (its close, or its body's end, before response.completed) */
+    else if (e == TE_FULL) {
+        a = "The answer was too long:";
+        strcpy(unum(ebuf, p_text), " characters at most");
+        w = ebuf;
+    } else
+        w = net_why();                  /* ("(...)": the modem's side) */
+    strcpy(line, "(");
+    strcat(line, a);
+    strcat(line, " ");
+    strcat(line, w + (*w == '('));
+    n = strlen(line);
+    if (*w == '(')
+        line[--n] = 0;
+    strcpy(line + n, ". The part that came is kept.)");
+    lnote();
+    if (rqm)
+        message(a, w);
+}
+
 static void chat_end(void)
 {
     unsigned char e = tend, got = p_text != 0, ok200 = p_status == 200;
@@ -246,10 +279,8 @@ static void chat_end(void)
             ev_note("(The reply was cut by an error: ");
         else if (e == TE_STOP)
             note("(Stopped: the part that came is kept.)");
-        else if (e == TE_FULL)
-            note("(The reply was cut: no more room for it.)");
-        else if (!p_ok && !p_inc)
-            note("(The reply was interrupted: the connection ended before it was complete. The part that came is kept.)");
+        else if (e == TE_FULL || (!p_ok && !p_inc))
+            cut_why(e);                 /* (V677: which side: no data, the server, the modem, too long) */
         p = unum(msg, p_text);          /* (V149: no "Done: ", the status bar's 63 characters) */
         strcpy(p, " characters in ");
         p = unum(p + strlen(p), (t + 30) / 60);

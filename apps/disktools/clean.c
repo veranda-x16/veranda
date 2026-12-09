@@ -12,8 +12,9 @@
    cut short, looked for on the whole card (walk.c, a folder a pass; the
    trash is left out):
      ~VEDIT.TMP   Veranda Edit's save (textkit: the text written there,
-                  then renamed over the document): may hold the text that
-                  was being saved
+                  then given the document's name, V640): left only when
+                  that did not finish, so it may be the only copy of the
+                  last changes (the list says so)
      ~VBASIC.TMP  VeraBASIC's, the same
      NAME.tmp     beside NAME.cvt: the Font Editor's save of NAME (without
                   the .cvt beside it, it is the only copy: not offered)
@@ -21,7 +22,9 @@
                   credentials being written (without ASK.CFG it holds the
                   sign-in: not offered)
    Each kind is listed with its files and deleted only after its own OK;
-   nothing else on the card is ever deleted.
+   nothing else on the card is ever deleted (V640: nor the other saves'
+   temporary files, ~VCS.TMP, ~FONT.TMP, ~PAINT.cvt, ~CPNT.cvt, ~PICS.TMP,
+   or ~BAK.TMP, the file before a save: each may be the only copy).
 
    Its code is overlay 1 (mapped for good, as appBank), its texts and
    buffers in main RAM; its RAM banks' contents go through bget and bput
@@ -47,10 +50,10 @@ static const char *const kname[K_N] = {
 static const char *const kshort[K_N] = {
     "as ~VEDIT.TMP?", "as ~VBASIC.TMP?", "as NAME.tmp?", "as ASK.TMP?"
 };
-static const char *const knote[K_N] = {
-    "(each may hold the text that was being saved: open it first if a text is missing)",
-    "(each may hold the program that was being saved)",
-    "(the font itself is NAME.cvt)",
+static const char *const knote[K_N] = {        /* (V640: a save that did not finish keeps it) */
+    "(each may be an unsaved document, the only copy of its changes: open it first)",
+    "(each may be an unsaved program, the only copy of its changes: open it first)",
+    "(the font is NAME.cvt; a NAME.tmp may be changes not saved)",
     "(ASK.CFG holds the settings)"
 };
 

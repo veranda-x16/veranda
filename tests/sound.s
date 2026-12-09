@@ -19,6 +19,11 @@
 ;   OP_WAIT n    n frames
 ;   OP_WAV       the emulator's WAV recording on ($9FB6 = 1)   "W frame"
 ;   OP_END       the end (the main loop: the emulator stops)    "E frame"
+;   OP_OWN v     (gate robot, DECISIONS V532) sndOwner = v      "O frame v"
+;   OP_PCM v     (V532) v 1: VERA's FIFO filled with silence at rate 0 (it
+;                never drains: AFLOW never rises) and AFLOW's interrupt
+;                enabled, as a PCM player has it; 0: AFLOW off, the FIFO
+;                emptied                                        "A frame v"
 
 .include "veranda.inc"
 .include "macros.inc"
@@ -31,6 +36,8 @@ OP_SENT  = 4
 OP_WAIT  = 5
 OP_WAV   = 6
 OP_END   = 7
+OP_OWN   = 8
+OP_PCM   = 9
 
 EMU_WAV  = $9FB6
 ip       = $50                  ; the script (application zero page)
@@ -233,7 +240,47 @@ Op:	cmp #OP_PLAY
 	jsr NL
 	clc
 	rts
-@7:	lda #'E'                ; OP_END
+@7:	cmp #OP_OWN
+	bne @8
+	jsr Byte
+	sta sndOwner
+	ldx #'O'
+	bra @log
+@8:	cmp #OP_PCM
+	bne @9
+	jsr Byte
+	pha
+	cmp #0
+	beq @poff
+	lda #$80                ; the FIFO reset; volume 0, 8 bits, mono
+	sta AUDIO_CTRL
+	stz AUDIO_RATE          ; (held: nothing drains it)
+	ldx #16
+	ldy #0
+@f:	stz AUDIO_DATA          ; (4,096: the FIFO keeps 4,095)
+	iny
+	bne @f
+	dex
+	bne @f
+	lda VERA_IEN
+	ora #$08
+	bra @pset
+@poff:	lda #$80
+	sta AUDIO_CTRL
+	lda VERA_IEN
+	and #$F7
+@pset:	sta VERA_IEN
+	pla
+	ldx #'A'
+@log:	pha
+	txa
+	jsr Head
+	pla
+	jsr PutHex
+	jsr NL
+	clc
+	rts
+@9:	lda #'E'                ; OP_END
 	jsr Head
 	jsr NL
 	LoadB endF, $80

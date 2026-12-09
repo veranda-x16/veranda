@@ -1,17 +1,28 @@
 /* Preferences: Veranda's control panel, a desk accessory in C.
 
    A row a setting, each changed with its < and > buttons (or a click on
-   a switch): the screen's blanking delay (blankDelay), the paper and the
+   a switch): the screen saver's delay (blankDelay; V350: its button
+   opens the Screen saver page), the paper and the
    ink (palette entries 0 and 1 at every program's start: SetColors; shown
    at once in the window), the sounds (on or off, their volume 0-63, the
-   menu ticks: DECISIONS V69), the pointer's speed (x1, x2,
+   menu ticks: DECISIONS V69; the Robot sound scheme or the standard
+   sounds: V530, the settings' PREFS_ROBOT), the pointer's speed (x1, x2,
    x4), the video mode Veranda starts in and gives programs that keep the
    mode (the shell's), the desktop (Veranda's shell, or TopDesk: its
    TopDesk.cvt, from the applications' folder, copied as DESKTOP.cvt in
    the system folder /VERANDA (DECISIONS V71), or DESKTOP.cvt
-   deleted: DECISIONS V46), the time zone (kept for programs that take the
-   time from a network), and the date and time (SetClock, the X16's
-   battery-backed clock).
+   deleted: DECISIONS V46) and, beside it, what starts when the X16 is
+   switched on (V385: Veranda, BASIC, or "Another program" while
+   the card's top folder has an AUTOBOOT.X16 that is not Veranda's), the
+   time zone (kept for programs that take the time from a network), and
+   the date and time (SetClock, the X16's battery-backed clock).
+
+   At power on (V385, V386): only the settings' bits PREFS_BOOT (the
+   choice: Veranda) and PREFS_BOOTX (another program's AUTOBOOT.X16 is
+   there), which the desktop sets from the card before Preferences starts
+   and acts on when it closes (shell/boot.s: Veranda's AUTOBOOT.X16 in the
+   card's top folder written or deleted, another program's kept unless
+   the user says yes; the room here is short).
 
    The date and time (V127): they tick with the clock while they are not
    edited (appMain: each new minute); a change (< >, a digit typed, Up
@@ -55,6 +66,15 @@
    and the mode from the next program's start). Closing without Save
    leaves everything as it was (the window's colours go with it).
 
+   Screen saver (DECISIONS V350; the button by the first row) shows the
+   screen saver: which (Blank screen, as before: the video off; Pipes,
+   Stars, Clock), the delay (the first row's), the screen off after it
+   (never, or 1-60 more minutes: the video off, so a monitor may sleep),
+   and Preview (SysPrefs PREFS_PREVIEW: the saver chosen, a second after
+   the click, until a key or the mouse). Saved in the settings block's
+   byte PREFS_SAVER (bits 1-3 the saver, 4-6 the screen off; bit 0 the
+   desktop's, as before).
+
    Opened by the kernel from the menu bar (DECISIONS V120: deskNote, in any
    native program with its bar up): a click on the clock opens the window
    with the Date and Time rows marked in the highlight colour; a click on
@@ -86,7 +106,7 @@
 
 static unsigned char p[PREFS_SIZE];
 static unsigned char rh, ry;            /* the rows' height, the first row */
-static unsigned char iblank, ipaper, iink, ispeed, imode, idesk, topdesk;
+static unsigned char iblank, ipaper, iink, ispeed, imode, idesk, topdesk, iboot, boot0;
 static signed char tz;
 static unsigned char dd, dm, dy, th, tmi;       /* the clock being edited */
 static unsigned char cdirty;            /* (V127) the date or time changed, not saved */
@@ -95,7 +115,9 @@ static unsigned char cfoc = 0xFF;       /* the part picked for typing (0-4: day,
 static unsigned char ctn;               /* digits typed into it */
 static unsigned int ctb;                /* their number */
 static char line[64];
-static unsigned char page;              /* 0 the settings, 1 the theme, 2 the desktop, 3 the dock (V163) */
+static unsigned char page;              /* 0 the settings, 1 the theme, 2 the desktop, 3 the dock (V163),
+                                           4 the screen saver (V350) */
+static unsigned char isav, ioff;        /* (V350) PREFS_SAVER's saver and screen off */
 static unsigned char wcfg[WALL_CFGLEN]; /* the desktop's background (wallcfg.h) */
 static struct theme tt;                 /* the theme being edited */
 
@@ -128,8 +150,15 @@ static const char *const inkt[6] = { "Slate", "Black", "Navy", "Brown", "Forest"
 static const char *const speedt[3] = { "Normal", "Fast", "Faster" };
 static const char *const modet[4] = { "640 x 480", "640 x 240", "320 x 240", "as it is" };
 static const char *const deskt[2] = { "Veranda's shell", "TopDesk" };
-static const char *const labels[NROW] = { "Blank the screen after", "Paper", "Ink", "Sounds",
-    "Pointer, keyboard", "Video mode, switching", "Desktop", "Time zone", "Date", "Time" };
+static const char *const boott[3] = { "BASIC", "Veranda", "Another program" };    /* (V385) */
+/* (V350) the screen saver: PREFS_SAVER's kinds, the screen off after it */
+#define NSAV 4
+static const char *const savt[NSAV] = { "Blank screen", "Pipes", "Stars", "Clock" };
+#define offt blankt              /* (V530: the same texts, for room) */
+#define SROWS 3
+static const char *const slabels[SROWS] = { "Screen saver", "Start it after", "Then the screen off" };
+static const char *const labels[NROW] = { "Screen saver after", "Paper", "Ink", "Sounds",
+    "Pointer, keyboard", "Video mode, switching", "Desktop, at power on", "Time zone", "Date", "Time" };
 static const char *const mon[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug",
     "Sep", "Oct", "Nov", "Dec" };
 
@@ -168,6 +197,11 @@ static unsigned char volume(void)
     return p[PREFS_VOLUME] & PREFS_VOLSET ? 63 - (p[PREFS_VOLUME] & 63) : 63;
 }
 
+/* (V530) the Robot sound scheme: PREFS_ROBOT (the kernel reads it with
+   PREFS_VOLSET, which a block saved before V72 lacks; such a block never
+   has bit 6: its byte was 0 or V69's 63 - the volume) */
+#define ROBOT (p[PREFS_VOLUME] & PREFS_ROBOT)
+
 static unsigned char mdays(unsigned char y, unsigned char m)
 {
     static const unsigned char n[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
@@ -199,7 +233,10 @@ static void draw_row(unsigned char r)
     unsigned int x = ui_x0 + CX, y = ry_of(r);
     char *q;
     switch (r) {
-    case 0: spin(x, y, VW, blankt[iblank]); break;
+    case 0:                             /* (V350) the delay; the saver's page */
+        spin(x, y, VW, blankt[iblank]);
+        ui_button(x + 168, y, 120, savt[isav], C_BTN);
+        break;
     case 1: spin(x, y, VW, papert[ipaper]); break;
     case 2: spin(x, y, VW, inkt[iink]); break;
     case 3:                             /* on/off, < volume >, the menu ticks */
@@ -208,6 +245,7 @@ static void draw_row(unsigned char r)
         spin(x + 56, y, 32, line);
         ui_button(x + 128, y, 104, p[6] & PREFS_MENUTICK ? "Menu ticks" : "No menu ticks",
                   p[6] & PREFS_MENUTICK ? C_GREEN : C_BTN);
+        ui_button(x + 240, y, 48, "Robot", ROBOT ? C_GREEN : C_BTN);
         break;
     case 4:                             /* the speed; the keyboard (V142) */
         spin(x, y, VW, speedt[ispeed]);
@@ -219,7 +257,10 @@ static void draw_row(unsigned char r)
         ui_button(x + 168, y, 120, roomy() ? "Programs aside: card" : "Programs aside: RAM",
                   roomy() ? C_GREEN : C_BTN);
         break;
-    case 6: spin(x, y, VW, deskt[topdesk ? idesk : 0]); break;
+    case 6:                             /* the desktop; at power on (V385) */
+        spin(x, y, VW, deskt[topdesk ? idesk : 0]);
+        ui_button(x + 168, y, 120, boott[iboot], iboot == 1 ? C_GREEN : C_BTN);
+        break;
     case 7:
         q = ui_put(line, "UTC");
         if (tz) {
@@ -357,6 +398,19 @@ static void draw_drow(unsigned char r)
 
 static void draw_dock(void);
 
+/* (V350) the screen saver's page: row r (the saver, the delay, the
+   screen off after it), each a spin of its table */
+static unsigned char *const sidx[SROWS] = { &isav, &iblank, &ioff };
+static const unsigned char sn[SROWS] = { NSAV, 8, 8 };
+static const char *const *const stab[SROWS] = { savt, blankt, offt };
+static void draw_srow(unsigned char r)
+{
+    unsigned int x = ui_x0 + CX, y = ry_of(r);
+    spin(x, y, VW, stab[r][*sidx[r]]);
+    if (!r)
+        ui_button(x + 168, y, 80, "Preview", C_GREEN);
+}
+
 /* the rows' area: the page's labels and controls */
 static void draw_page(void)
 {
@@ -366,7 +420,13 @@ static void draw_page(void)
     ui_color(ui_x0 + 8, y, W - 16, ry_of(NROW) + UI_BH - y, C_NONE);
     if (page == 3)
         draw_dock();
-    else if (page == 2) {
+    else if (page == 4) {               /* (V350) */
+        for (r = 0; r < SROWS; ++r) {
+            ui_text(slabels[r], ui_x0 + LX, ry_of(r) + 11);
+            draw_srow(r);
+        }
+        ui_text("A key or the mouse brings the screen back.", ui_x0 + LX, ry_of(SROWS) + 11);
+    } else if (page == 2) {
         for (r = 0; r < DROWS; ++r) {
             ui_text(dlabels[r], ui_x0 + LX, ry_of(r) + 11);
             draw_drow(r);
@@ -457,7 +517,7 @@ static void collect(void)
     p[6] = (p[6] & (PREFS_NOSOUND | PREFS_MENUTICK | PREFS_POLISH | PREFS_SWITCH)) | ispeed;
     p[7] = imode < 3 ? imode : 0xFF;
     p[8] = tz;
-    p[9] = idesk;
+    p[PREFS_SAVER] = idesk | isav << 1 | ioff << 4 | (iboot & 1) << 7;    /* (V350; V385: PREFS_BOOT) */
     p[PREFS_ACCENT] = tt.accent;
     p[PREFS_DESK] = tt.desk;
     p[PREFS_HILITE] = tt.hilite;
@@ -465,14 +525,33 @@ static void collect(void)
     p[PREFS_LOOK] = LOOK_V2 | tt.dark;  /* (V74: Look 2's colours) */
 }
 
+#define NAPPS   40              /* the dock's picker's names (FindFTypes: GEOS names, 17 bytes) */
+static char apps[NAPPS][17];
+static unsigned char aend[9];           /* (V490) where folder k's end in apps (0 APPS itself, k the k-th of VR_CATS) */
+
+/* (V490) folder k of the programs into d (the next pin's place: main
+   RAM, room for it): 0 /VERANDA/APPS, 1-8 its category folders
+   (vrpath.h's VR_CATS) */
+static void cat_dir(unsigned char k, char *d)
+{
+    const char *c = VR_CATS;
+    char *e = ui_put(d, VR_APPSDIR);
+    if (k) {
+        while (--k)
+            c += strlen(c) + 1;
+        ui_put(ui_put(e, "/"), c);      /* (no strcat: its room) */
+    }
+}
+
 /* from (in the applications' folder) copied to "to" in the system folder
-   (an open stream keeps its folder) */
+   (an open stream keeps its folder); (V350: through the dock's picker's
+   names, 680 bytes, which Save does not need) */
 static unsigned char copy_file(const char *from, const char *to)
 {
-    static unsigned char buf[512];
+#define buf ((unsigned char *)apps)
     unsigned char a, b, e = 0;
     unsigned int n;
-    vr_cd(VR_APPS);
+    vr_cd(VR_APPS);                     /* (V490: TopDesk, a port, stays in APPS itself) */
     a = FOpen((void *)from, 'r');
     if (a < 2 || a > 9 || dosStatus >= 20)
         return FILE_NOT_FOUND;
@@ -482,15 +561,16 @@ static unsigned char copy_file(const char *from, const char *to)
         FClose(a);
         return DOS_ERROR;
     }
-    while ((n = FRead(a, buf, sizeof buf)) != 0 && !e)
+    while ((n = FRead(a, buf, 512)) != 0 && !e)
         e = FWrite(b, buf, n);
+#undef buf
     FClose(a);
     if (FClose(b) && !e)
         e = DOS_ERROR;
     return e;
 }
 
-static void desktop(void)
+static unsigned char desktop(void)
 {
     unsigned char e = 0;
     if (idesk) {
@@ -501,8 +581,7 @@ static void desktop(void)
         say("DESKTOP SHELL");
     }
     sys_leave();
-    if (e)
-        ui_msg("The desktop could not be changed", "in the system folder.");
+    return e;                           /* (V385: Save's message, for the room) */
 }
 
 /* WALLPAPER.CFG (V78) into wcfg; without one: the plain colour (V132),
@@ -601,8 +680,9 @@ static void choose(void)
 
 /* (V163) Dock: the shell's pinned programs, in their order, from and to
    its desk file (SHELL.DSK in the system's data folder: shell/dir.c's
-   format, version 4; versions 1-3 read too); Add... (the Open box, in
-   /VERANDA/APPS: an application), Remove, Move up, Move down; written by
+   format, version 4; versions 1-3 read too); Add... (the applications of
+   /VERANDA/APPS and, V490, its category folders), Remove, Move up, Move
+   down; written by
    Save; the shell reads the pins again when the accessory closes */
 #define DSKHDR  79              /* the windows' part, its last byte the pins' number */
 #define PINDIR  62
@@ -703,9 +783,7 @@ static unsigned char lh(void)
 static const char *const dbt[4] = { "Add...", "Remove", "Move up", "Move down" };
 
 
-#define NAPPS   40              /* the picker's names (FindFTypes: GEOS names, 17 bytes) */
 #define PCW     112             /* a name's column */
-static char apps[NAPPS][17];
 static unsigned char napps, picking;
 
 /* the picker's first row (its line above) */
@@ -737,18 +815,22 @@ static void draw_dock(void)
     ui_text("Saved with Save.", ui_x0 + DBX2, y + 4 * 24 + 27);
 }
 
-/* Add...: the applications of /VERANDA/APPS listed to pick from */
+/* Add...: the applications of /VERANDA/APPS and its category folders
+   (V490) listed to pick from */
 static void dock_add(void)
 {
+    unsigned char k;
     if (dn >= DMAX) {
         ui_msg("The dock is full:", "remove a program first.");
         return;
     }
-    if (ChDir(VR_APPSDIR)) {
-        ui_msg("There is no folder", VR_APPSDIR ".");
-        return;
+    napps = 0;                          /* (V490: no APPS, none listed; its message gone for the room) */
+    for (k = 0; k < 9 && napps < NAPPS; ++k) {
+        cat_dir(k, pin(dn));
+        if (ChDir(pin(dn)) == 0)
+            napps += NAPPS - napps - FindFTypes(apps[napps], APPLICATION, NAPPS - napps, 0);
+        aend[k] = napps;
     }
-    napps = NAPPS - FindFTypes(apps, APPLICATION, NAPPS, 0);
     sys_leave();
     picking = 1;
     say("DOCK PICK");
@@ -759,27 +841,30 @@ static void dock_add(void)
 static void dock_pick(unsigned char i)
 {
     unsigned char j, e;
+    char *d;
     picking = 0;
     if (i < napps) {
-        *ui_put(ui_put(line, apps[i]), ".cvt") = 0;
+        d = pin(dn);                    /* (V490: made in its place: its folder, its name) */
+        memset(d, 0, PSZ);
+        for (j = 0; i >= aend[j]; ++j)
+            ;
+        cat_dir(j, d);
+        *ui_put(ui_put(d + PINDIR, apps[i]), ".cvt") = 0;
         for (j = 0; j < dn; ++j)
-            if (!strcmp(pin(j), VR_APPSDIR) && !strcmp(pin(j) + PINDIR, line)) {
+            if (!strcmp(pin(j), d) && !strcmp(pin(j) + PINDIR, d + PINDIR)) {
                 ui_msg("It is in the dock already.", "");
                 i = 0xFF;
                 break;
             }
         if (i != 0xFF) {
-            ChDir(VR_APPSDIR);          /* (its file, by its long name) */
+            ChDir(d);                   /* (its file, by its long name) */
             longNames = LONG_NAMES;
             e = FindFile(apps[i]);
             longNames = 0;
             sys_leave();
             if (e)
-                ui_msg("It is not in", VR_APPSDIR ".");
+                ui_msg("It is not in", d);
             else {
-                memset(pin(dn), 0, PSZ);
-                strcpy(pin(dn), VR_APPSDIR);
-                strcpy(pin(dn) + PINDIR, line);
                 dsel = dn++;
                 ddirty = 1;
             }
@@ -843,15 +928,21 @@ static void dock_press(void)
 
 static void set_clock(void);
 
+/* "Veranda Prefs" written with the block (V385: one call, for the room) */
+static unsigned char prefs_write(void)
+{
+    return sys_write("Veranda Prefs", "Veranda Prefs V1.0", "Veranda's settings (Preferences).", p, PREFS_SIZE);
+}
+
 static void save(void)
 {
     unsigned char e, i;
     char *q;
     collect();
-    e = sys_write("Veranda Prefs", "Veranda Prefs V1.0", "Veranda's settings (Preferences).", p, PREFS_SIZE);
+    e = prefs_write();
     SysPrefs(PREFS_SET, p);
     vr_kbd();                           /* (V142: the ROM's key map, PL-PL) */
-    desktop();
+    e |= desktop();
     e |= wall_save();
     if (ddirty && !(e |= dock_write()))     /* (V163) the Dock page */
         ddirty = 0;
@@ -971,10 +1062,13 @@ static void change(unsigned char r, unsigned char k, signed char d)
             p[6] ^= PREFS_NOSOUND;
         else if (k == 2)
             p[6] ^= PREFS_MENUTICK;
+        else if (k == 3)                /* (V530) the Robot scheme or not */
+            p[PREFS_VOLUME] = p[PREFS_VOLUME] & PREFS_VOLSET ? p[PREFS_VOLUME] ^ PREFS_ROBOT
+                : PREFS_VOLSET | PREFS_ROBOT;
         else {                          /* the volume in steps of 9 */
             k = volume();
             k = d > 0 ? (k > 54 ? 63 : k + 9) : (k < 9 ? 0 : k - 9);
-            p[PREFS_VOLUME] = PREFS_VOLSET | (63 - k);
+            p[PREFS_VOLUME] = ROBOT | PREFS_VOLSET | (63 - k);
         }
         break;
     case 4:
@@ -989,7 +1083,12 @@ static void change(unsigned char r, unsigned char k, signed char d)
         else
             imode = (imode + 4 + d) % 4;
         break;
-    case 6: if (topdesk || idesk) idesk ^= 1; break;
+    case 6:
+        if (k == 2)                     /* (V385) Veranda and BASIC, or other and Veranda */
+            iboot = iboot == 1 ? boot0 & 2 : 1;
+        else if (topdesk || idesk)
+            idesk ^= 1;
+        break;
     case 7:
         if ((d > 0 && tz < 56) || (d < 0 && tz > -48))
             tz += d;
@@ -1015,6 +1114,16 @@ static void change(unsigned char r, unsigned char k, signed char d)
         clock_rows();
     else
         draw_row(r);
+}
+
+/* (V350) the screen saver page's row r: < (d = -1) or > (d = 1) */
+static void schange(unsigned char r, signed char d)
+{
+    unsigned char *v = sidx[r];
+    *v = (*v + sn[r] + d) % sn[r];
+    *ui_num(ui_num(ui_num(ui_put(line, "SAVER "), isav, 0), iblank, 0), ioff, 0) = 0;
+    say(line);
+    draw_srow(r);
 }
 
 /* part k (0-4) typed into: digit c; the value as far as it is valid,
@@ -1118,7 +1227,7 @@ static void vol_set(unsigned char v)
         v = 63;
     if (v == volume())
         return;
-    p[PREFS_VOLUME] = PREFS_VOLSET | (63 - v);
+    p[PREFS_VOLUME] = ROBOT | PREFS_VOLSET | (63 - v);
     SysPrefs(PREFS_SET, p);
     changed = 1;
     vol_value();
@@ -1149,8 +1258,7 @@ static void vol_mutes(void)
 static void vol_close(void)
 {
     if (changed) {
-        if (sys_write("Veranda Prefs", "Veranda Prefs V1.0", "Veranda's settings (Preferences).", p,
-                      PREFS_SIZE))
+        if (prefs_write())
             say("NOT SAVED");
         else
             say("SAVED VOLUME");
@@ -1275,6 +1383,25 @@ static void press(void)
         dock_press();
         return;
     }
+    if (page == 4) {                    /* (V350) the screen saver */
+        for (r = 0; r < SROWS; ++r) {
+            y = ry_of(r);
+            x = ui_x0 + CX;
+            if (ui_py < y || ui_py >= y + UI_BH)
+                continue;
+            if (r == 0 && ui_in(x + 168, y, 80, UI_BH)) {
+                collect();
+                SysPrefs(PREFS_PREVIEW, p);
+                say("PREVIEW");
+                return;
+            }
+            k = ui_in(x, y, 16, UI_BH) ? 0xFF : ui_in(x + 16 + VW, y, 16, UI_BH) ? 1 : 0;
+            if (k)
+                schange(r, (signed char)k);
+            return;
+        }
+        return;
+    }
     if (page == 2) {
         for (r = 0; r < DROWS; ++r) {
             y = ry_of(r);
@@ -1332,9 +1459,17 @@ static void press(void)
                 change(r, 1, 1);
             else if (ui_in(x + 128, y, 104, UI_BH))
                 change(r, 2, 1);
+            else if (ui_in(x + 240, y, 48, UI_BH))
+                change(r, 3, 1);
             return;
         }
-        if ((r == 4 || r == 5) && ui_in(x + 168, y, 120, UI_BH)) {
+        if (r == 0 && ui_in(x + 168, y, 120, UI_BH)) {     /* (V350) */
+            page = 4;
+            say("SAVER PAGE");
+            draw_page();
+            return;
+        }
+        if (r >= 4 && r <= 6 && ui_in(x + 168, y, 120, UI_BH)) {      /* (V385: 6) */
             change(r, 2, 1);
             return;
         }
@@ -1368,6 +1503,8 @@ static void press(void)
 static void typed(void)
 {
     unsigned char c = keyData, k = cfoc;
+    if ((keyDataMods & (2 | KEYM_ARROW)) == 2)
+        return;                         /* (V520) Ctrl + a letter: nothing (Ctrl P, Q are the arrows' codes) */
     if (c == 27)
         close_box();
     else if (c == 13)
@@ -1410,6 +1547,10 @@ int main(void)
     ui_y0 = ((screenHeight - ui_h) / 2) & ~7;
     SysPrefs(PREFS_GET, p);
     iblank = find(blanks, 8, p[4] | p[5] << 8);
+    isav = p[PREFS_SAVER] >> 1 & 7;     /* (V350) */
+    if (isav >= NSAV)
+        isav = 1;
+    ioff = p[PREFS_SAVER] >> 4 & 7;
     ipaper = find(papers, 6, p[0] | p[1] << 8);
     iink = find(inks, 6, p[2] | p[3] << 8);
     ispeed = p[6] & 3;
@@ -1426,6 +1567,7 @@ int main(void)
     vr_cd(VR_SYS);                      /* DESKTOP.cvt by the shell (V46, V71) */
     idesk = FindFile("DESKTOP") == 0;
     sys_leave();
+    iboot = boot0 = p[6] & PREFS_BOOTX ? 2 : p[PREFS_SAVER] >> 7;      /* (V385) */
     wall_read();
     dock_read();                        /* (V163) */
     clock_read();

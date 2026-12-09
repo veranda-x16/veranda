@@ -113,8 +113,20 @@ TC_DAUNPACK     = $87           ; RstrAppl: it unpacked, the banks freed
 C_TASKMSK       = $BF00         ; (V183) bank C's last page: each task on the card,
 				; its own banks but the fonts as they were then
 				; (TASK_MAX x 32; tools/kbuild.py keeps it free)
+kCwd            = $05E0         ; (V616) the last absolute path bank F's ChDir
+KCWD_LEN        = 31            ; took (0: a relative one, or longer than 30), in
+kCwdH           = $05FF         ; the system variables' unused $05E0-$05FF (each
+				; program's own, kept with it while it is aside);
+				; not while kCwdH's bit 7 is set (bank W's task
+				; files: it comes back to kCwd after them)
+W_KEEP          = $BB3D         ; (V612) bank W's tasks' records and what goes with
+				; them, to its end (segment WKEEP, cfg/bank.cfg): a
+				; crash leaves them (CrashInit copies bank W from its
+				; pristine copy only up to here)
 TC_NEXT         = $88           ; the unpack image: a = the chain's next bank
 				; (V145: from the card in Roomy mode)
+TC_CRASH        = $89           ; (V612) CrashInit: the tasks kept (W_KEEP) made to
+				; agree with the fresh bank table, then BanksInit
 PK_RUN          = $0600         ; the pack image runs there (dbFileNames: the
 				; system variables are put aside first, V83)
 PK_BUF          = $0400         ; and its page buffer (fileHeader)
@@ -147,5 +159,28 @@ FAR_STACK       = 6
 	lda #ch
 	sta EMU_STDOUT
 .endmacro
+
+; (V620) the start screen: VERANDA.PRG's in text mode (loader/loader.s),
+; then the same at 640 x 480 (kernel/res/splash.s, from SysInit at a
+; start and back from BASIC) until the desktop is drawn (shell/spl.s,
+; main.c end it). Its bar: SPL_N columns of 8 pixels from x SPL_X, rows
+; SPL_Y .. SPL_Y + 3 inside a frame of 2 pixels (SPL_Y - 2 .. SPL_Y + 5:
+; text cell row 30); the word Veranda above it in the UI font, bold
+; (SPL_WX, its baseline SPL_WB: in text cells 36-42 of rows 26 and 27,
+; the loader's copy of its pixels)
+splash          = $0595         ; bit 7: the start screen shows (the desktop's
+				; first start keeps it); bits 0-6: the bar's columns
+				; filled (not in the API; Init and ResumeInit zero it)
+SPL_PAPER       = $07A8         ; Sunroom's sage: palette entry 0 meanwhile
+SPL_INK         = $0223         ; Sunroom's ink: entry 1
+SPL_X           = 192           ; the bar: x 192-447
+SPL_N           = 32
+SPL_Y           = 242           ; its inside: rows 242-245
+SPL_WX          = 320 - 27      ; "Veranda": 55 pixels wide
+SPL_WB          = 220           ; its baseline
+SPL_PY          = 264           ; the pointer meanwhile: under the bar
+; the bar's columns at each stage, by the times measured (DECISIONS V622)
+SPL_LOADER      = 9             ; VERANDA.PRG done (the kernel's start shows it so)
+SPL_REC         = 14            ; a program's records: SPL_REC + 5/8 y after record y
 
 .endif

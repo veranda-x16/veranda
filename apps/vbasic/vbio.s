@@ -548,6 +548,9 @@ con_newline:
 	jsr con_rowp
 	rts
 @scroll:
+.ifdef VB_CON
+	jsr con_sbrow           ; (Veranda Console: the top row into its scrollback)
+.endif
 	lda _ctop
 	inc a
 	cmp #CON_H

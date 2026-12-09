@@ -263,7 +263,9 @@ publish_history() {    # repo tree key refs branch
 			rm=""
 		fi
 	else
-		git -C "$c" checkout -q -B "$br" "$src"
+		# (-f: the clone's orphan branch still holds the default branch's files,
+		# e.g. the fork's main; the clone is fresh, nothing of yours is in it)
+		git -C "$c" checkout -q -f -B "$br" "$src"
 	fi
 	if [ -n "$rm" ] && [ "$prev" != "$full" ]; then
 		(cd "$c" && echo "$rm" | tr '\n' '\0' | xargs -0 git rm -q -f --)

@@ -180,8 +180,21 @@ extern unsigned char rqm, rqa;
 #define RA_NONE   3
 #define RA_USE    4             /* (from here on m_quit's: rq_do ends the program) */
 #define RA_CANCEL 5
-extern unsigned int rq_sn;      /* rq_sys's length (main RAM: auth.c reads it) */
-extern const char rq_sys[];     /* the request's system prompt (overlay 11) */
+extern unsigned int rq_sn;      /* the request's system prompt: its length (main RAM: auth.c reads it), */
+extern unsigned char rq_sb;     /* (V600) its bank (bLog: rq_sys; a custom request's AI.SYS: the */
+extern unsigned int rq_sa;      /* conversation's bank) and its offset in that bank */
+extern unsigned char rq_pb;     /* (V676) AI.SYS's banks (0: none): sent first in the user's message, */
+extern unsigned int rq_pn, rq_p2;       /* its lengths in the first and the second bank, */
+extern unsigned int rq_um;      /* then the message (the conversation's, at rq_um) */
+extern const char rq_lit[];     /* (V676) its literals (main RAM): the head, at RQL_NL a blank line, at RQL_END the end */
+#define RQL_NL  27
+#define RQL_END 32
+extern const char *const a_task[8];     /* (V676) the tasks (rqsys.c: overlay 10) */
+void rq_msg(void);              /* (V676) rq.c's: the message's parts, auth.c's chat */
+extern unsigned char rq_auto;   /* (V672) "auto": sent at once, a whole answer used */
+extern unsigned char rqgo;      /* (V672) what ui_tick does next for it (RA_SEND, RA_USE), 0: nothing */
+extern const char rq_sys[], rq_gen[];   /* (V671) the request's system prompts (rqsys.c: overlay 10, bLog) */
+extern const unsigned int rq_sysn, rq_genn;     /* their lengths (main RAM) */
 extern unsigned char bRq;       /* its bank */
 void __fastcall__ ovq(void (*f)(void));
 void rq_start(void);            /* ui_start's: AI.REQ read (rqm), the store filled; msg */

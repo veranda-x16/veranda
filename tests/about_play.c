@@ -10,6 +10,9 @@
      plain    the values, the end (2 MB, an SD card image)
      modem    Ask the modem (the emulator's Zimodem): its firmware line,
               MODEM.RAW, the end
+     midife   (V712) the same with a serial MIDI card at $9F60 too
+     midi     (V712) the modem at $9F80 behind a MIDI card at $9F60: Ask
+              the modem (the next UART asked), then Choose modem twice
    Every session ends with "AB END" and dump.bin (the screen).
    MIT licence (see LICENSE). */
 #include <veranda.h>
@@ -27,6 +30,7 @@ void __fastcall__ hw_jiffies(unsigned char *buf);
 void ab_refresh(void);
 unsigned int ab_copy(void);
 void ab_ask(void);
+void ab_choose(void);
 extern unsigned char ab_asided, ab_net, ab_naside, ab_aside, ab_free, ab_progs, ab_mine, ab_uart, ab_emu;
 extern unsigned int ab_total, ab_mhz10;
 
@@ -68,7 +72,7 @@ void ab_test_tick(void)
         if (now() - t0 < 150)           /* (2.5 s: the live lines drawn again) */
             return;
         t_say("AB LIVE");
-        if (!strcmp(t_session, "modem")) {
+        if (t_session[0] == 'm') {       /* modem, midife, midi */
             ab_ask();
             step = 20;
             t0 = now();
@@ -100,6 +104,10 @@ void ab_test_tick(void)
     case 20:
         if (ab_net && now() - t0 < 900)
             return;
+        if (!strcmp(t_session, "midi")) {
+            ab_choose();                /* (automatic) */
+            ab_choose();                /* ($9F60) */
+        }
         numbers();
         snap("MODEM.RAW");
         t_end("AB");

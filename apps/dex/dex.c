@@ -677,7 +677,8 @@ static void b_connect(void)
     }
     if (!ui_ask("Connect with Veranda Term?", "It starts in place of the program underneath."))
         return;
-    vr_cd(VR_APPS);                     /* Term: with the applications, else here */
+    if (!vr_app("Term"))                /* Term: with the applications (V490: Internet), else here */
+        vr_cd(VR_APPS);
     t = find_term();
     if (!t) {
         sys_leave();
@@ -808,6 +809,8 @@ static void press(void)
 static void typed(void)
 {
     unsigned char c = keyData;
+    if ((keyDataMods & (2 | KEYM_ARROW)) == 2)
+        return;                         /* (V520) Ctrl + a letter: nothing (Ctrl P, Q are the arrows' codes) */
     if (c == 27) {
         close_box();
         return;

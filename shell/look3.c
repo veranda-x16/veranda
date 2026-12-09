@@ -22,7 +22,7 @@
    class, 12 bytes of its info block):
    - the shell's library (tools/mkicons3.py lib shell/icons3.txt: overlay
      records 13 and 14, banks bLook3 + 1 and + 2; V207: past 24 after
-     overlay 17's code, bank bPrg from OVF_BIG): the shell's own
+     overlay 17's code; V492: record 18, bank bPrg + 1): the shell's own
      (folder, up, document, card, printer, trash), the ports, the
      programs of other repositories;
    - else the file's own colour icon (vpack.py's "icon3": 658 bytes at
@@ -58,9 +58,11 @@
 
 #define IROW    12              /* the icons' palette row (on the paper) */
 #define DROW    11              /* the same with entry 14 the desktop's colour */
-#define NSLOT   44              /* (V209: 40 held 40 keys; the package's Apps, both pages,
+#define NSLOT   48              /* (V209: 40 held 40 keys; the package's Apps, both pages,
                                    the up icon and the desktop's three are 41: a page turned
-                                   read a page's icons again from the card) */
+                                   read a page's icons again from the card; V420: 48, the
+                                   package's 41 programs, the up icon, the desktop's three
+                                   and room after) */
 #define NONE    0xFF            /* (V153) sN: a key with no colour icon (not looked for again) */
 #define FULL    0xFE            /* (V157) sN: a key with a colour icon, no tiles left for it */
 #define FREE    0xFD            /* (V165) sN: a slot given back (its key $FF) */
@@ -81,41 +83,54 @@ static const char bkeys[13][13] = {
     "VSidPlay    ", "*Folder     ", "*Up         ", "*Document   ", "*SD card    ", "*Printer    ",
     "*Trash      " };
 
-static unsigned char on = 0;                    /* the tile desktop: plain or a picture (DATA: an */
-static unsigned char bInk = 0;                  /* overlay's BSS is not cleared) */
-static unsigned char ns = 0;
-static unsigned char plain = 0;                 /* (V153) the plain desktop: desktop icons in DROW */
+static unsigned char on;                    /* the tile desktop: plain or a picture (BSS, 0 at every */
+static unsigned char bInk;                  /* start: V260; no DATA in an overlay, V561) */
+static unsigned char ns;
+static unsigned char plain;                 /* (V153) the plain desktop: desktop icons in DROW */
 static unsigned int tLo;
 static char sKey[NSLOT][12];
 static unsigned int sBase[NSLOT][2];            /* its tiles (0: not in VRAM), paper and desktop */
 static unsigned char sN[NSLOT];
 static unsigned char sLib[NSLOT];               /* its library bank (0: the file's own) */
-static unsigned int sOff[NSLOT];
 static unsigned char sUse[NSLOT];               /* (V165) what shows it: U_WIN << w, U_DESK, U_DOCK */
 #define U_WIN   1
 #define U_DESK  4
 #define U_DOCK  8
 #define ONE     0x80            /* (V209) evict: one slot */
-static unsigned char retry = 0;                   /* (V165) a FULL key tried again (ic3_want: before a page is drawn) */
+static unsigned char retry;                   /* (V165) a FULL key tried again (ic3_want: before a page is drawn) */
 #define tset(t, n, v) XCALL(bIc2, ic3_tset, void (*)(unsigned int, unsigned int, unsigned char))(t, n, v)
-#define WKEY    6400            /* (merge of V151-V153: the windows' GEOS files' classes in bInk,
-                                   2 x MAXICON x 13 bytes from here (V209: after NSLOT x SLOT),
-                                   for overlay 12's room; V165:
+#define WKEY    6912            /* (merge of V151-V153: the windows' GEOS files' classes in bInk,
+                                   2 x MAXICON x 13 bytes from here (V209: after NSLOT x SLOT;
+                                   V420: 48 x 144, to 8,160), for overlay 12's room; V165:
                                    the 13th its colour icon: 0 none, 1 the library's, 2 its own) */
 #define WREC    13
+#if WKEY < NSLOT * SLOT || WKEY + 2 * MAXICON * WREC > 8192
+#error "look3.c: bInk's slots and keys do not fit its bank"
+#endif
 extern char k3buf[13];                          /* (main.c: a class read back) */
 #define NDOCK (MAXPINS + TASK_MAX)
-static char dKey[NDOCK][12];                    /* (V152) the dock's programs' (the desk bank's icons) */
+static unsigned char dOk[NDOCK];                /* (V152) the dock's programs' classes (the desk bank's icons) */
+#define DK_AT   7808                            /* kept: (V715) their 12 bytes in the desk bank from here, for
+                                                   overlay 12's room (shell.h's SO_KEYS ... 7807) */
+#if DK_AT < SO_ICONS + NOWN * 165 || DK_AT + NDOCK * 12 > 8192 || SO_ICONS < SO_KEYS + NOWN * 12
+#error "look3.c: the dock's classes do not fit the desk bank"
+#endif
 extern unsigned char wRows[2];                  /* (wall.c, overlay 11) the picture's first palette row, rows */
 
 static unsigned int shT;                        /* (V151) the soft shadow's 5 tiles: T_LO (the first
                                                    given out: bars.c's SH_T), 0 none */
+/* (V153) vn tiles (32 bytes each, vn 0-16) from vp to VERA's tile t
+   (the C loop took 1,300 cycles a tile's byte: gate tile's ALL); (V715)
+   sort.s's vput, in assembly with VERA's address (it was tileAt, in C) */
+const unsigned char *vp;
+unsigned char vn;
+void __fastcall__ vput(unsigned int t);
+
 static void smInit(void);
 static unsigned char fromLib(const char *k);
-static void tileAt(unsigned int t);
 static void smKeys(void);
-static unsigned char smFind(const char *k);
-static unsigned char wSm[2][MAXICON];           /* (V151) the windows' GEOS files' small icons ($FF: none) */
+unsigned char __fastcall__ smFind(const char *k);
+unsigned char wSm[2][MAXICON];                  /* (V151) the windows' GEOS files' small icons ($FF: none) */
 
 /* palette rows IROW and DROW, the shadow's shades: look3b.c (V165, for
    the room) */
@@ -130,9 +145,11 @@ void ic3_reset(unsigned char o)
 {
     unsigned char k;
     unsigned int lo = T_LO;
-    tileAt(991);                    /* (V151) the scroll bar's track (chrome.c): the paper */
-    for (k = 0; k < 32; ++k)        /* and the chrome, a pixel each */
-        VREG(0x9F23) = k & 4 ? 0x20 : 0x02;
+    for (k = 0; k < 32; ++k)        /* (V151) the scroll bar's track (chrome.c): the paper */
+        tileBuf[k] = k & 4 ? 0x20 : 0x02;       /* and the chrome, a pixel each */
+    vp = tileBuf;
+    vn = 1;
+    vput(991);
     if (o == 2) {                   /* (V153) a picture: above its tiles, if it leaves rows 11-12 */
         bget(bWall, (unsigned int)wRows - 0xA000, tileBuf, 2);
         lo = wmLen >> 5;
@@ -179,9 +196,11 @@ void ic3_pal(void)
    card) */
 #define tget(n) XCALL(bIc2, ic3_tget, unsigned int (*)(unsigned char))(n)
 static unsigned char evict(unsigned char m);
-static unsigned char prio = 0;                    /* (V165) the icon wanted is the front window's,
+static unsigned char prio;                    /* (V165) the icon wanted is the front window's,
                                                    the dock's or the desktop's */
-static unsigned char noEv = 0;                    /* (V165) ic3_spare: nothing given up for it */
+static unsigned char noEv;                    /* (V165) ic3_spare: nothing given up for it */
+
+#pragma static-locals (push, on)       /* (V420: for overlay 12's room) */
 
 /* (V165) still none: the window behind gives up its page's (prio), and
    is drawn again when the drawing is done (main.c's idle, bars.c's
@@ -194,12 +213,34 @@ static unsigned char back(void)
     return 1;
 }
 
+/* (V420) none: one icon nothing on the screen shows given back at a
+   time (evictN), until a run of n fits; then the window behind's (back).
+   evict(0) gave back every such icon: a page turned back read its icons
+   again from the card when the two pages and the desktop's were more
+   than the tiles (Dusk with 40 programs: 7.8 million cycles) */
+static unsigned char evictN(unsigned char n);
+
 static unsigned int talloc(unsigned char n)
 {
     unsigned int t;
-    if (!(t = tget(n)) && !noEv && (!evict(0) || !(t = tget(n))) && back())
+    while (!(t = tget(n)) && !noEv && evictN(n))
+        ;
+    if (!t && !noEv && back())
         t = tget(n);
     return t;
+}
+
+/* slot s given back, its tiles freed */
+static void drop(unsigned char s)
+{
+    unsigned char n = sN[s];
+    if (n && n <= 16) {
+        tset(sBase[s][0], n, 0);
+        if (sBase[s][1])
+            tset(sBase[s][1], n, 0);
+    }
+    sN[s] = FREE;
+    memset(sKey[s], 0xFF, 12);
 }
 
 /* (V165) the slots nothing on the screen shows but what m says (m 0:
@@ -211,22 +252,37 @@ static unsigned int talloc(unsigned char n)
    dock, the sidebars' (the small icons), NSLOT keys at most */
 static unsigned char evict(unsigned char m)
 {
-    unsigned char s, any = 0, n;
+    unsigned char s, any = 0;
     for (s = 0; s < ns; ++s) {
-        if ((sUse[s] & ~m) || (n = sN[s]) == FREE)
+        if ((sUse[s] & ~m) || sN[s] == FREE)
             continue;
-        if (n && n <= 16) {
-            tset(sBase[s][0], n, 0);
-            if (sBase[s][1])
-                tset(sBase[s][1], n, 0);
-        }
-        sN[s] = FREE;
-        memset(sKey[s], 0xFF, 12);
+        drop(s);
         any = 1;
         if (m & ONE)
             break;
     }
     return any;
+}
+
+/* (V420) for n tiles: one slot with tiles that nothing shows given back,
+   the best first: a library's (from its bank again, no file read) of n
+   tiles or more, then a file's own of n or more (either frees a run that
+   fits), then a library's, then any; 0 none */
+static unsigned char evictN(unsigned char n)
+{
+    unsigned char s, k, p, b = 0, bs = 0;
+    for (s = 0; s < ns; ++s) {
+        if (sUse[s] || !(k = sN[s]) || k > 16)
+            continue;
+        p = (k >= n ? 3 : 1) + (sLib[s] != 0);
+        if (p > b) {
+            b = p;
+            bs = s;
+        }
+    }
+    if (b)
+        drop(bs);
+    return b;
 }
 
 /* (V165) window w (in front) drawn whole: what it showed no longer keeps
@@ -281,46 +337,11 @@ got:
     return s;
 }
 
-/* VERA's port 0 at tile t's first byte, increment 1 */
-static void tileAt(unsigned int t)
-{
-    unsigned long a = 0x13000UL + ((unsigned long)t << 5);
-    VREG(0x9F25) = 0;
-    VREG(0x9F20) = a;
-    VREG(0x9F21) = a >> 8;
-    VREG(0x9F22) = 0x10 | (unsigned char)(a >> 16);
-}
-
-/* (V153) vn tiles (32 bytes each, vn 1-16) from vp to VERA's port 0
-   (the C loop took 1,300 cycles a tile's byte: gate tile's ALL) */
-static const unsigned char *vp;
-static unsigned char vn;
-static void vout(void)
-{
-    __asm__("lda %v", vp);
-    __asm__("sta ptr1");
-    __asm__("lda %v+1", vp);
-    __asm__("sta ptr1+1");
-    __asm__("ldx %v", vn);
-    __asm__("ic3vo1: ldy #0");
-    __asm__("ic3vo2: lda (ptr1),y");
-    __asm__("sta $9F23");
-    __asm__("iny");
-    __asm__("cpy #32");
-    __asm__("bne ic3vo2");
-    __asm__("tya");
-    __asm__("clc");
-    __asm__("adc ptr1");
-    __asm__("sta ptr1");
-    __asm__("bcc ic3vo3");
-    __asm__("inc ptr1+1");
-    __asm__("ic3vo3: dex");
-    __asm__("bne ic3vo1");
-}
+#pragma static-locals (pop)
 
 /* the record in buf (IC_LEN bytes) into slot ns for key k (or its
    slot that says none: V153); its paper tiles to VRAM; NSLOT if no room */
-static unsigned char load(const char *k, unsigned char lib, unsigned int off)
+static unsigned char load(const char *k, unsigned char lib)
 {
     unsigned char s = slotFor(k), n = buf[0];
     unsigned int t;
@@ -333,14 +354,12 @@ static unsigned char load(const char *k, unsigned char lib, unsigned int off)
     sHash[s] = hash(k);
     sN[s] = n;
     sLib[s] = lib;
-    sOff[s] = off;
     sBase[s][0] = t;
     sBase[s][1] = 0;
     bput(bInk, s * SLOT, buf + 2, SLOT);
-    tileAt(t);
     vp = buf + 146;
-    if ((vn = n) != 0)
-        vout();
+    vn = n;
+    vput(t);
     if (s == ns)
         ++ns;
     return s;
@@ -392,7 +411,7 @@ static unsigned char fromLib(const char *k)
         return NSLOT;
     }
     bget(libB, libO, buf, IC_LEN);
-    if ((s = load(k, libB, libO)) >= NSLOT)
+    if ((s = load(k, libB)) >= NSLOT)
         keep(k, FULL);
     return s;
 }
@@ -406,18 +425,21 @@ static unsigned char fromLib(const char *k)
    none yet): its icon into the cache now */
 static unsigned char own(const char *k, const char *name, unsigned char w);
 
+unsigned char __fastcall__ ownSm(void);        /* (V715) sort.s: the file's own small icon (its ic3_own16 reads it), $FF none */
+
 unsigned char ic3_file(unsigned char w, unsigned char n, const char *name)
 {
     const char *k = (const char *)fileHeader + 77;
     unsigned char s, mine = !memcmp(fileHeader + 137, "VRND", 4) && (fileHeader[143] & 8);
     if (w == 2) {
         if (n >= NDOCK) {
-            memset(dKey, 0, sizeof dKey);
+            memset(dOk, 0, sizeof dOk);
             for (s = 0; s < ns; ++s)
                 sUse[s] &= ~U_DOCK;
             return 0;
         }
-        memcpy(dKey[n], k, 12);
+        bput(bDesk, DK_AT + n * 12, k, 12);
+        dOk[n] = 1;
         if (!on)
             return 0;
         s = find(k);                    /* (cached, or none yet: V153; FULL tried again; V180:
@@ -434,7 +456,8 @@ unsigned char ic3_file(unsigned char w, unsigned char n, const char *name)
     wSm[w][n] = 0xFF;
     if (on) {                           /* (its small icon: V151) */
         smKeys();
-        wSm[w][n] = smFind(k);
+        if ((wSm[w][n] = smFind(k)) == 0xFF && mine && (fileHeader[143] & 0x20))
+            wSm[w][n] = ownSm();        /* (V715: its own, when its class is not the library's) */
     }
     if (!bInk)
         return 0;
@@ -459,15 +482,19 @@ static unsigned char own(const char *k, const char *name, unsigned char w)
         return NSLOT;
     if (w < 2 && w != front)
         ChDir(wins[w].path);
-    h = FOpen((void *)name, 'r');
+    /* (V571) the dock's program (dir.c's pins_icons): its file is open
+       (pinH) and its first 508 bytes are in buf: the library's keys read
+       since (prg.c's ic3_lib) went over buf's first 145 alone */
+    h = pinH ? pinH : FOpen((void *)name, 'r');
     ok = 0;
     if (h >= 2 && h <= 9) {
-        ok = FRead(h, buf, 230) == 230 && buf[225] == 'I' && buf[226] == '3';
+        ok = (pinH || FRead(h, buf, 230) == 230) && buf[225] == 'I' && buf[226] == '3';
         if (ok) {
             o = buf[227] | (unsigned long)buf[228] << 8 | (unsigned long)buf[229] << 16;
             ok = !FSeek(h, (unsigned int)o, (unsigned int)(o >> 16)) && FRead(h, buf, IC_LEN) == IC_LEN;
         }
-        FClose(h);
+        if (!pinH)
+            FClose(h);
     }
     if (w < 2 && w != front && front < NWIN)
         ChDir(wins[front].path);
@@ -477,7 +504,7 @@ static unsigned char own(const char *k, const char *name, unsigned char w)
     }
     XCALL(bIc2, ic3_stput, FV)();
 got:
-    if ((s = load(k, 0, 0)) >= NSLOT)
+    if ((s = load(k, 0)) >= NSLOT)
         keep(k, FULL);                  /* (V157: its own, no tiles left) */
     return s;
 }
@@ -488,7 +515,8 @@ got:
    X16 program BASIC runs (prg.c), with the library's "X16 program" (the
    small icons: a program's); (V207) the players' music and video files.
    prg.c's ic3_ext (overlay 18, for this one's room): E's kind (1 ".cwr",
-   2 ".prg", 3 music, 4 video; 0 none, or not a window's plain file) or
+   2 ".prg", 3 music, 4 video, (V305) 5 a picture, 6 a web page; 0 none,
+   or not a window's plain file) or
    kind's, its library key in k3buf */
 typedef unsigned char (*FEXT)(unsigned char, unsigned char);
 #define ext(w, kind) XCALL(bPrg, ic3_ext, FEXT)(w, kind)
@@ -506,14 +534,16 @@ static unsigned char slotOf(unsigned char w, unsigned char t, unsigned char i)
         if (t >= 13)
             return NSLOT;
         k = bkeys[t];
-        if (t == 9 && ext(w, 0))                /* (9: tiles.h's T_DOCUMENT) */
+        if (ext(w, 0))                          /* (9, tiles.h's T_DOCUMENT: by its extension; V492 7, T_FOLDER: a category's) */
             k = k3buf;
     } else if (w < 2 && i < MAXICON) {
         bget(bInk, WKEY + (w * MAXICON + i) * WREC, k3buf, WREC);
         k = k3buf;
     }
-    else if (w == 2 && i < NDOCK && dKey[i][0])
-        k = dKey[i];
+    else if (w == 2 && i < NDOCK && dOk[i]) {
+        bget(bDesk, DK_AT + i * 12, k3buf, 12);
+        k = k3buf;
+    }
     else
         return NSLOT;
     s = find(k);
@@ -638,15 +668,15 @@ static unsigned int deskTiles(unsigned char s)
     if (!t)
         return 0;
     i = sN[s] << 5;
-    bget(sLib[s], sOff[s] + 146, buf, i);
+    inLib(sKey[s]);                     /* (V420: its offset looked up again, no sOff) */
+    bget(libB, libO + 146, buf, i);
     for (p = buf; i; --i, ++p) {        /* (V153: the count once; it was evaluated a byte) */
         v = *p;
         *p = nib[v >> 4] << 4 | nib[v & 15];
     }
-    tileAt(t);
     vp = buf;
     vn = sN[s];
-    vout();
+    vput(t);
     sBase[s][1] = t;
     return t;
 }
@@ -721,16 +751,18 @@ static void shTiles(void)
 #define SM_LEN  165             /* ... icon i at SM_AT + SM_LEN i: tiles n, the map (4), the ink (32), the tiles */
 #define NSM     46
 #define bSm     (bLook3 + 3)
-#define NOVF    8                       /* (V207) icons NSM and up: after prg.c's code (bank bPrg, */
-#define OVF     0x1000                  /* tools/mkicons3.py ovf: [count, keys] at OVF, icon j at */
+#define NOVF    21                      /* (V207) icons NSM and up: after prg.c's code (bank bPrg, */
+#define OVF     0x1100                  /* tools/mkicons3.py ovf: [count, keys] at OVF, icon j at (V305: was $1000; */
+                                        /* V421: $0C00 and 13, were $0F00 and 8; V492: $1100 and 21) */
 #define OVF_AT  (OVF + 1 + NOVF * 12)   /* OVF_AT + SM_LEN j) */
 
-static unsigned int smT[NSM + NOVF];            /* icon i's tiles in VRAM (0: not yet) */
-static unsigned char smN;                       /* the library's icons */
+#define NSMALL  (NSM + NOVF + NOWN)           /* (V715) then the files' own (shell.h: the desk bank's) */
+unsigned int smT[NSMALL];                       /* icon i's tiles in VRAM (0: not yet; 4 of them) */
+unsigned char smN;                              /* the library's icons (sort.s's smFind reads it) */
 static unsigned char smB[13];                   /* the shell's own tiles' (tiles.h's order) */
 static unsigned char smApp;
 static unsigned char smB2;                      /* (V207) ic3_small's icon's bank */
-static unsigned char smX[5];                    /* (V156, V207) a plain file's by its extension (ext's kind) */
+static unsigned char smX[15];                   /* (V156, V207, V305) a plain file's by its extension (ext's kind; V492 7-14 the category folders) */
 
 /* the library's keys into buf (V207: the overflow's from buf + 1 +
    NSM * 12, its count first); their count */
@@ -741,15 +773,10 @@ static void smKeys(void)
     smN = buf[0] + buf[1 + NSM * 12];   /* (tools/mkicons3.py lib: NSM, then the overflow's) */
 }
 
-/* key k's icon (smKeys first), $FF none */
-static unsigned char smFind(const char *k)
-{
-    unsigned char i;
-    for (i = 0; i < smN; ++i)
-        if (!memcmp(buf + 1 + 12 * i + (i >= NSM), k, 12))
-            return i;
-    return 0xFF;
-}
+/* key k's icon (smKeys first), $FF none: sort.s (V572, in assembly: the
+   keys walked and compared in place; in C smInit's 28 searches of up to
+   67 keys, a multiplication and a memcmp each, took 70 ms of a start) */
+unsigned char __fastcall__ smFind(const char *k);
 
 #pragma static-locals (push, on)
 
@@ -762,7 +789,7 @@ static void smInit(void)
     for (t = 0; t < 13; ++t)
         smB[t] = smFind(bkeys[t]);
     smApp = smFind("*App        ");
-    for (t = 1; t < 5; ++t) {
+    for (t = 1; t < sizeof smX; ++t) {
         ext(0, t);
         smX[t] = smFind(k3buf);
     }
@@ -777,7 +804,7 @@ static unsigned char smOf(unsigned char w, unsigned char t)
     if (t & TL_BUILT) {
         if ((t &= 0x1F) >= 13)
             return 0xFF;
-        if (t == 9 && (i = ext(w, 0)) != 0)
+        if ((i = ext(w, 0)) != 0)                /* (a document's, a category folder's: V492) */
             return smX[i];
         return smB[t];
     }
@@ -793,22 +820,26 @@ unsigned char ic3_small(unsigned char cx, unsigned int y, unsigned char w, unsig
 {
     unsigned char s, k, m, lo, hi;
     unsigned int b, o;
-    if (!on || (s = smOf(w, t)) >= NSM + NOVF)
+    if (!on || (s = smOf(w, t)) >= NSMALL)
         return 0;
     k = bSm;
     o = SM_AT + s * SM_LEN;
     if (s >= NSM) {
         k = bPrg;
         o += OVF_AT - SM_AT - NSM * SM_LEN;     /* (OVF_AT + (s - NSM) SM_LEN, modulo 2^16) */
+        if (s >= NSM + NOVF) {                  /* (V715) a file's own: the desk bank's (SO_ICONS + */
+            k = bDesk;                          /* (s - NSM - NOVF) SM_LEN) */
+            o += SO_ICONS - OVF_AT - NOVF * SM_LEN;
+        }
     }
     smB2 = k;
-    if (!(b = smT[s])) {
-        bget(k, o, buf, SM_LEN);
-        if (buf[0] > 4 || !(b = talloc(buf[0])))
+    if (!(b = smT[s])) {                        /* (V715: always 4 tiles, the 128 bytes written: */
+        bget(k, o, buf, SM_LEN);                /* talloc(n) and 128 bytes wrote past n < 4) */
+        if (buf[0] > 4 || !(b = talloc(4)))
             return 0;
-        tileAt(b);
-        for (k = 0; k < 128; ++k)
-            VREG(0x9F23) = buf[37 + k];
+        vp = buf + 37;
+        vn = 4;
+        vput(b);
         smT[s] = b;
     }
     if (ink) {

@@ -21,15 +21,17 @@ $(OUT)/vrwin.o: $(SDK)/src/vrwin.c $(SDK)/include/vrwin.h
 $(OUT)/vrscroll.o: $(SDK)/src/vrscroll.c $(SDK)/include/vrwin.h
 	$(CC65) --code-name OVERLAY2 -c -o $@ $<
 
+# the C stack: 1 KB; the test build 992 bytes (V415: vrnet's 12 bytes for AT +...)
+STACK ?= 0x0400
 $(OUT)/gopher.bin: $(SRC) gopher.h app.hdr $(VRW)
-	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c-ovl.cfg -Wl -D,__STACKSIZE__=0x0400 -m $(OUT)/gopher.map -o $@ $(SRC) $(EXTRA) $(VRW) $(SDK)/lib/veranda.lib
+	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c-ovl.cfg -Wl -D,__STACKSIZE__=$(STACK) -m $(OUT)/gopher.map -o $@ $(SRC) $(EXTRA) $(VRW) $(SDK)/lib/veranda.lib
 
 $(OUT)/Gopher.cvt: $(OUT)/gopher.bin icon.pbm tile.txt
 	python3 -I -B $(SDK)/tools/vpack.py --load 0x0801 -o $@ app.hdr $(OUT)/gopher.bin $(OUT)/gopher.bin.1 $(OUT)/gopher.bin.2 $(OVL3)
 
 test:
 	rm -f $(OUT)/gopher.bin
-	$(MAKE) OUT=$(OUT) CFLAGS="-DGOPHER_TEST $(TESTFLAGS)" EXTRA="$(TEST_SRC)" OVL3='$(OUT)/gopher.bin.3' all
+	$(MAKE) OUT=$(OUT) STACK=0x03E0 CFLAGS="-DGOPHER_TEST $(TESTFLAGS)" EXTRA="$(TEST_SRC)" OVL3='$(OUT)/gopher.bin.3' all
 
 run: $(OUT)/Gopher.cvt
 	$(SDK)/tools/vrun $(OUT)/Gopher.cvt

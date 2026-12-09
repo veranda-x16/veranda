@@ -168,13 +168,46 @@ static void load(void)
     dirty = 0;
 }
 
-static void save(void)
+/* (V647) the boxes when the notes could not be kept: a page (the record
+   file's banks full: the page stays, not turned), or the file at the end
+   (the card full: Yes closes and loses the changes, No stays) */
+struct box2 {
+    unsigned char pos, w;
+    unsigned char t1, x1, y1; const char *s1;
+    unsigned char t2, x2, y2; const char *s2;
+    unsigned char b1, b1x, b1y;
+    unsigned char b2, b2x, b2y;
+    unsigned char end;
+};
+static const struct box2 fullbox = {
+    DEF_DB_POS | DB_WIDTH | 1, 0,
+    DBTXTSTR, TXT_LN_X, TXT_LN_1_Y, "This page could not be kept:",
+    DBTXTSTR, TXT_LN_X, TXT_LN_2_Y, "there is no more room for notes.",
+    OK, DBI_X_0, DBI_Y_2,
+    0
+};
+static const struct box2 lostbox = {
+    DEF_DB_POS | DB_WIDTH | 1, 0,
+    DBTXTSTR, TXT_LN_X, TXT_LN_1_Y, "The notes could not be saved (is the card full?).",
+    DBTXTSTR, TXT_LN_X, TXT_LN_2_Y, "Close the Note Pad and lose the changes?",
+    YES, DBI_X_0, DBI_Y_2,
+    NO, DBI_X_2, DBI_Y_2,
+    0
+};
+
+/* the page into its record: 0, else the error (said; the page kept here) */
+static unsigned char save(void)
 {
+    unsigned char e;
     if (!dirty)
-        return;
-    PointRecord(pg);
-    WriteRecord(page, len);
-    dirty = 0;
+        return 0;
+    if ((e = PointRecord(pg)) == 0 && (e = WriteRecord(page, len)) == 0) {
+        dirty = 0;
+        return 0;
+    }
+    log2("NOTE NOT KEPT", e, pg + 1);
+    DoDlgBox((void *)&fullbox);
+    return e;
 }
 
 /*---------------------------------------------------------------
@@ -280,7 +313,8 @@ static void frame(void)
  ---------------------------------------------------------------*/
 static void turn(unsigned char to)
 {
-    save();
+    if (save())
+        return;
     pg = to;
     load();
     draw_page();
@@ -297,7 +331,8 @@ static void next(void)
         Beep();
         return;
     }
-    save();
+    if (save())
+        return;
     PointRecord(pg);
     AppendRecord();
     ++npages;
@@ -318,7 +353,8 @@ static void newpage(void)
         Beep();
         return;
     }
-    save();
+    if (save())
+        return;
     PointRecord(pg);
     AppendRecord();
     ++npages;
@@ -341,7 +377,14 @@ static void delpage(void)
 
 static void quit(void)
 {
-    save();
+    unsigned char e = save();
+    if (!e)
+        e = UpdateRecordFile();         /* (V647: written while still open: on an error the notes stay) */
+    if (e) {
+        log2("NOTE NOT SAVED", e, 0);
+        if (DoDlgBox((void *)&lostbox) != YES)
+            return;
+    }
     CloseRecordFile();
     app_dir();
     LogText("NOTE CLOSED");

@@ -23,7 +23,7 @@
 #define RUL() (far_bank = frame_bank, far_call(reg_ruler))     /* (ruler.c, overlay 9: V246) */
 static unsigned char dmode;             /* the drag: 1 move, 2 copy, 3 resize, 4 the cycle's start, 5 its end */
 static unsigned int dx0, dpos;          /* the press's x; the drag's new start or end (ticks) */
-static unsigned char dclick;
+static unsigned char dclick, dtr;      /* (V665) the lane the region is dragged to */
 static unsigned char f_trk, f_link;     /* a region read (fetch) */
 static unsigned int f_start, f_len;
 #define f_name ((char *)rgbuf + 6)
@@ -305,6 +305,7 @@ void reg_press(void)
     select(i);
     fetch(i);
     dmode = (int)x >= x_of(f_start + f_len) - 4 ? 3 : ev_mods & 1 ? 2 : 1;
+    dtr = tr;
     dpos = dmode == 3 ? f_start + f_len : f_start;
     LOG("CO REGION PRESS");
 }
@@ -348,26 +349,51 @@ void reg_drag(void)
         if (t + f_len > e_len)
             t = e_len - f_len;
         dpos = t;
-        say_at(dmode == 2 ? "A copy at " : "Move to ", t);
+        t = ev_y >> 3;                  /* (V665) the lane under the pointer */
+        if (t >= LANE0 && t < LANE0 + LANE_H * NT)
+            dtr = (unsigned char)((t - LANE0) / LANE_H);
+        say_at(dtr != f_trk ? "To track at " : dmode == 2 ? "A copy at " : "Move to ", dpos);
     }
 }
 
 void reg_release(void)
 {
-    unsigned char m = dmode, t;
+    unsigned char m = dmode, t, k;
     scale();
     dmode = 0;
     if (!m || m >= 4 || sel == 0xFF)
         return;
     fetch(sel);
     t = f_trk;
-    if (dpos == (m == 3 ? f_start + f_len : f_start))
+    if (m == 3)
+        dtr = t;
+    if (dpos == (m == 3 ? f_start + f_len : f_start) && dtr == t)
         return;
+    if (dtr != t) {                     /* (V665) another track: of the same kind (FM and PSG are both notes) */
+        k = trk[t].kind == K_PSG ? 0 : trk[t].kind;
+        if (k != (trk[dtr].kind == K_PSG ? 0 : trk[dtr].kind)) {
+            Beep();
+            co_status("Not a track of its kind");
+            LOG("CO REGION REFUSED");
+            return;
+        }
+        rg_to = dtr;
+        u_trk = dtr;                    /* (undo: the track it goes to; a move, a second step for the one it left) */
+        UNDO(undo_push);
+    }
     cr_a = m;
     cr_w = dpos;
     REG(reg_apply);
     if (cr_r)
         return;
+    if (dtr != t) {
+        if (m == 1) {
+            u_trk = t;
+            UNDO(undo_push);
+            REG(reg_xdrop);
+        }
+        lane_of(dtr);
+    }
     lane_of(t);
     co_status(m == 1 ? "Moved" : m == 2 ? "Copied (linked: Make unique to part them)" : "Resized");
     LOG("CO REGION DONE");

@@ -10,8 +10,9 @@ on the X16.
 ## Start it
 
 - Select a file in the desktop and choose **File > View**: any file.
-- Double-click a `.BMP` file.
-- Double-click **View** in `/VERANDA/APPS`: the Open box appears.
+- Choose **File > Open** in View for a `.BMP` file (a double click on one
+  opens it in Veranda Pictures).
+- Double-click **View** in `/VERANDA/APPS/Office`: the Open box appears.
 
 ## What it shows
 
@@ -35,9 +36,9 @@ arrows move it.
 
 | Menu | Items |
 |---|---|
-| View | About View, Quit |
-| File | Open... (Esc), Open as text, Info, Copy |
-| Show | Zoom: fit / 1:1, Find..., Find again, Next page (PgDn), Previous page (PgUp) |
+| View | About View, Quit (Ctrl+Q) |
+| File | Open... (Ctrl+O, Esc), Open as text, Info, Copy (Ctrl+C) |
+| Show | Zoom: fit / 1:1, Find... (Ctrl+F), Find again (Ctrl+G), Next page (PgDn), Previous page (PgUp) |
 
 - **File > Open as text** shows any file as text.
 - **File > Copy** puts the picture, or the page of text shown, on
@@ -54,7 +55,7 @@ arrows move it.
 | Left, Right | | move the picture (at 1:1) |
 | PgUp, PgDn (or Space) | a page | a screen; in an album, the page |
 | Home, End | the start, the end | |
-| Esc | the Open box (choose another file) | the Open box |
+| Esc, Ctrl+O | the Open box (choose another file) | the Open box |
 
 In a text, a click on the scroll bar's arrows moves a line, a click on
 its track a page.

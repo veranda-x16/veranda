@@ -106,7 +106,7 @@ struct note {
 
 struct track {
     char name[13];
-    unsigned char kind;         /* 0 melodic, 1 drums */
+    unsigned char kind;         /* 0 melodic, 1 drums, 2 a sample, 3 (V660) the PSG's (melodic) */
     unsigned char prog;         /* the GM program (melodic) */
     unsigned char vol;          /* 0-15 */
     unsigned char pan;          /* PAN_L, PAN_C, PAN_R */
@@ -122,6 +122,17 @@ struct track {
     unsigned char slot;         /* (V224) a sample track's slot, 1-16 */
 };
 #define CUSTOM_PATCH(t) (0x0D00 + 26 * (t))     /* (an offset in the presets bank) */
+/* (V660) a PSG track's sound (kind 3, prog its preset 0-7, vib its wave
+   0-3: pulse, saw, triangle, noise): its base in the presets bank, 6
+   bytes: wave, width 0-63, attack, decay (0-15: 15 the fastest), sustain
+   (0-15), release (0-15: 15 the shortest); patch_make puts the engine's
+   bytes in tk_patch (Tone's Bright the width, Attack and Release over it) */
+#define PSG_BASE(t) (0x0E00 + 8 * (t))
+#define K_PSG 3
+#define NPSG 8
+void __fastcall__ eng_lights(unsigned char *n);     /* each track's voices sounding, at most 4 */
+unsigned char eng_psg_on(void);
+void psg_make(void);                    /* (overlay 7) track cr_a's base in tk_patch made the engine's bytes */
 #define PAN_L 0
 #define PAN_C 1
 #define PAN_R 2
@@ -168,7 +179,7 @@ extern unsigned char dsteps[16][16];   /* the Drums view's bar: [row][step] velo
 extern unsigned char dpage, d_arg;     /* the bar shown; drow.c's argument */
 extern unsigned char dspare[16][16];   /* (V229) the bar's steps' repeats (bits 0-1) and flam (bit 2) */
 extern unsigned char dw_r, dw_s, dw_v, dw_sp, d_last;  /* step_write's step; the step last clicked */
-void step_write(void), bar_load(void), bars_clear(void), bar_copy(void);
+void step_write(void), bar_load(void), bars_clear(void), bar_copy(void), drow_range(void);
 void dlane(void), lane_bar(void), lane_info(void), lane_op(void), lane_v(void), humanize(void);
 void ui_bar_more(void);
 extern unsigned char dr_att[NDRUM], dr_smp[NDRUM], tk_slot[NT];     /* (eng.s) each drum note's attenuation, $FF muted */
@@ -209,6 +220,8 @@ void rec_arm(void), rec_go(void), rec_drain(void), rec_end(void), rec_off(void);
 #define RECU(f) (far_bank = frame_bank, far_call(f))
 void reg_take(void), reg_sync_range(void);
 void zsm_export(void), zsm_write(void); /* zsm.c (overlay 18): File > Export ZSM; fname written */
+void mid_export(void), mid_write(void), mid_import(void), mid_load(void);  /* (V662, V663) mid.c (overlay 19): File > Export MIDI, Import MIDI */
+extern unsigned char f_ok;
 extern const char dlg_zsm[];
 /* pcm.s (V224): the samples' stream */
 extern unsigned char pcm_on, pcm_cap, pcm_buf[256], vo_on[2], pa_slot, pa_pitch;
@@ -252,7 +265,7 @@ void trk_apply(unsigned char t);        /* a track's (its patch, volume, pan, mu
 void solo_apply(void);
 void patch_make(unsigned char t);       /* track t's patch: its program's, Tone's offsets over it */
 /* a track's picture (pics.h's I32 order: the GM families, then the kit) */
-#define trk_pic(t) (trk[t].kind == 1 ? PI_DRUMS : trk[t].kind == 2 ? PI_SAMPLE : trk[t].prog >> 3)
+#define trk_pic(t) (trk[t].kind == 1 ? PI_DRUMS : trk[t].kind == 2 ? PI_SAMPLE : trk[t].kind == K_PSG ? PI_LEAD : trk[t].prog >> 3)
 extern unsigned char t_sound;           /* trk_sound's track */
 void trk_sound(void);                   /* (tracks.c) track t_sound's sound's name into gm */
 void tracks_header(void), tracks_idle(void);
@@ -263,7 +276,9 @@ extern unsigned char reg_bank, trk_off, rgbuf[16];
 void reg_clear(void), reg_new_song(void), reg_from_sects(void), reg_song_len(void), reg_get(void), reg_put(void);
 void reg_at(void), reg_sync(void), reg_ruler(void), reg_lane(void), reg_press(void), reg_drag(void), reg_release(void);
 void reg_cmd(void), ui_cpaper(void), reg_apply(void), reg_newbar(void);
-extern unsigned char reg_sel, regd_bank;   /* the region selected; regd.c's overlay (20) */       /* overlays 11 (tone.c), 14 (the keyboards' pictures) */
+extern unsigned char reg_sel, regd_bank, rg_to;
+void reg_xdrop(void);
+unsigned char __fastcall__ banks_take(unsigned char *p, unsigned char n);                   /* (V665) a move to another track: the notes left where it was deleted */   /* the region selected; regd.c's overlay (20) */       /* overlays 11 (tone.c), 14 (the keyboards' pictures) */
 void ui_sounds(void);                   /* (ui.c) the Sounds view */
 unsigned int bar_ticks(void);
 void __fastcall__ pre_peek(unsigned char *dst, unsigned int off, unsigned char n);
@@ -387,7 +402,7 @@ void drums_drag(void);
 void drums_release(void);
 void snd_draw(void), snd_press(void), snd_key(void);   /* snd.c (overlay 12): Sounds */
 void smp_draw(void), smp_press(void), smp_key(void), smp_drag(void), smp_release(void), smp_overviews(void);   /* smp.c (overlay 13): Samples */
-extern unsigned char snd_bank, smp_bank;
+extern unsigned char snd_bank, smp_bank, mid_bank;     /* (V660) mid_bank: overlay 19 */
 void snd_leave(void), snd_about(void);
 extern unsigned char t_a2;
 extern unsigned char nslots, t_slot;    /* (V224) the samples' slots used; smp_name's slot */
@@ -407,6 +422,7 @@ struct sslot {
 #define NSLOT 16
 extern struct sslot slots[NSLOT + 1];
 extern unsigned char pool_bank, smp_ob[64], imp_err, imp_bank;
+extern unsigned char pool_kb;            /* (V701) the pool in KB: 64, fewer at 512 KB */
 extern unsigned int imp_len, imp_page;
 unsigned char pool_alloc(void);         /* 0: no banks */
 void __fastcall__ pool_put(unsigned int page, unsigned int off, const void *src, unsigned char n);
@@ -419,6 +435,7 @@ extern unsigned char cr_a, cr_r, cor_bank;
 extern unsigned int cr_w;
 void cr_patch_make(void), cr_drum_colour(void), cr_drum_pic(void), cr_drows_apply(void), cr_drows_default(void);
 void cr_song_new(void), cr_slots_apply(void), cr_pool_end(void), cr_pool_room(void);
+void imp_pool_alloc(void), imp_vkit(void), imp_smp_mem(void);  /* (V700, V701: imp.c's, cr_r, cr_w) */
 void imp_file(void);                    /* imp.c (overlay 17): fname into slot t_slot */
 void tracks_key(void);
 void inst_choose(void);                 /* the instrument list for cur_t */
@@ -446,7 +463,9 @@ void __fastcall__ ph_colour(unsigned char c);
 #ifdef CO_TEST
 /* the test build's driver, tests/composer_play.c, is overlay 7 (test_bank);
    the hooks in the other overlays take their arguments in t_a, t_b, t_c, t_w */
-extern unsigned char test_bank, test2_bank, t_a, t_b, t_c;
+extern unsigned char test_bank, test2_bank, test3_bank, t_a, t_b, t_c;
+void __fastcall__ t_load(unsigned char k);
+void t_bss(void);
 extern unsigned int t_w;
 #define TEST(f) (far_bank = test_bank, far_call(f))
 void co_test_start(void);

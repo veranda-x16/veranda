@@ -6,7 +6,7 @@ green felt, in black and white. The rules come from PySolFC. Version
 
 ## Start it
 
-Double-click **Solitaire** in `/VERANDA/APPS`. You need a mouse and at
+Double-click **Solitaire** in `/VERANDA/APPS/Games`. You need a mouse and at
 least 512 KB.
 
 ## The games
@@ -49,11 +49,12 @@ shows "You won!" with your time, moves, and games won.
 
 | Key | Action |
 |---|---|
-| Alt+N | a new deal |
+| Ctrl+N, Alt+N | a new deal |
 | Alt+R | restart the deal |
 | Alt+D | play a deal by its number (1 to 2147483647) |
-| Alt+Z | undo |
-| Alt+Y | redo |
+| Ctrl+Z, Alt+Z | undo |
+| Ctrl+Y, Alt+Y | redo |
+| Ctrl+Q | quit |
 
 Undo and redo go back as far as the deal, as far as memory allows.
 

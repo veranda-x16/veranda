@@ -7,10 +7,10 @@ this repository's `apps/` folder) is under the **MIT licence**.
 Copyright (c) 2026 Marcin Spoczynski. See [LICENSE](../../LICENSE).
 
 This includes: the desktop, Paint, Colour Paint, Veranda Edit, View, Archive, Term,
-Veranda FTP, Veranda Gopher, Veranda Gemini, Veranda Chat, Veranda
-Claude, Veranda Ask, Disk Tools, About this X16, MIDI Player, Veranda Update, FontEd,
+Veranda FTP, Veranda Gopher, Veranda Gemini, Veranda Web, Veranda Chat, Veranda
+Claude, Veranda Ask, Disk Tools, About this X16, MIDI Player, Veranda Radio, Veranda Update, FontEd,
 Calculator, Note Pad, Dex, Calendar, Preferences, Photo Manager, Text
-Manager, Veranda Setup, VeraBASIC and VeraBASIC Run, the fonts Gate
+Manager, Veranda Setup, VeraBASIC and VeraBASIC Run, Veranda Console, the fonts Gate
 Sans and Gate Mono, the desktop pictures Dusk, Still Water, Low Hills and Sunroom Tiles, the icons, and
 the PC helpers in `/PC`.
 
@@ -24,7 +24,8 @@ Code that came from elsewhere into Veranda's tree:
   ([github.com/mooinglemur/melodius](https://github.com/mooinglemur/melodius),
   [github.com/mooinglemur/ZSMKit](https://github.com/mooinglemur/ZSMKit)),
   MIT licence, Copyright (c) 2023 MooingLemur: MIDI Player plays MIDI
-  files with the first and ZSM files with the second. They keep their
+  files with the first and ZSM files with the second; Veranda Radio
+  plays MIDI files with the first too. They keep their
   notices and LICENSE files in `apps/midiplay/vendor`, with the commits
   they were taken from.
 

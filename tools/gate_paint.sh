@@ -135,7 +135,7 @@ make -s -C apps/paint test SDK="$SDK" OUT="$TOP/$I" TESTFLAGS=-DPAINT_INK >"$I/b
 	|| { cat "$I/build.log"; fail "the ink session's test build"; }
 run "$I/Paint.cvt" "$I/run" 60
 [ -f "$I/run/dump.bin" ] || { tail -5 "$I/run/console.txt"; fail "the ink session did not finish"; }
-for name in inkmenu inkdlg; do
+for name in inkmenu inkdlg replace notsaved quitask; do
 	frame=$(sed -n "s|^/\* shot $name \([0-9]*\) \*/|\1|p" tests/ink_script.h)
 	T=$I/shot-$name
 	mkdir -p "$T"

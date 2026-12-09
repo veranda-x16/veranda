@@ -10,7 +10,10 @@
 # gate reads as its own folder and empties). Exits 1 if one fails twice.
 set -e
 cd "$(dirname "$0")/../.."
-DEFAULT="spec boot gfx1 input disk sdk help view shell boxes"
+# (web: the build and the tokenizer on the PC there; its session needs the modem's emulator: V343;
+# maps: the builds and geo.c's steps there, its sessions the modem's emulator: V449)
+# (radio: the build there; its sessions need veranda-zimodem and the emulator's vchip branch: V438)
+DEFAULT="spec boot start gfx1 input disk sdk help view shell progs boxes keys picdec pictures web maps saver shutdown console radio robot pdf pixel asm iconconv"
 LIST=${*:-${CI_GATES:-$DEFAULT}}
 L=${CI_LOGS:-build/ci-gates}
 unset OUT GATE_OUT

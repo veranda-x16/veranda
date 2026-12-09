@@ -70,6 +70,49 @@ void step_write(void)
     dspare[dw_r][dw_s] = dw_v ? dw_sp : 0;
 }
 
+/* (V664) the Drums view's range of steps (dw_r to dw_s, every row; dw_v
+   the bar's steps): d_arg 1 copied, 2 cleared, 3 cut, 4 the copy put at
+   dw_r, row by row (a row's own length kept). The copy in the presets
+   bank (CLIP_DR: 16 rows of 16 velocities, then their repeats and flams) */
+#define CLIP_DR 0x1800
+static unsigned char clip_w, clip_r;
+void drow_range(void)
+{
+    unsigned char k = d_arg, r, s, p = dw_r, e = dw_s, n = dw_v, v[32];
+    if (k == 4) {
+        for (r = 0; r < clip_r && r < ndrows; ++r) {
+            pre_peek(v, CLIP_DR + 16 * r, clip_w);
+            pre_peek(v + 16, CLIP_DR + 256 + 16 * r, clip_w);
+            for (s = 0; s < clip_w && p + s < n; ++s)
+                if (!drows[r].steps || p + s < drows[r].steps) {
+                    dw_r = r;
+                    dw_s = p + s;
+                    dw_v = v[s];
+                    dw_sp = v[16 + s];
+                    step_write();
+                }
+        }
+        return;
+    }
+    if (k & 1) {
+        for (r = 0; r < ndrows; ++r) {
+            pre_poke(&st[r][p], CLIP_DR + 16 * r, e - p + 1);
+            pre_poke(&dspare[r][p], CLIP_DR + 256 + 16 * r, e - p + 1);
+        }
+        clip_w = e - p + 1;
+        clip_r = ndrows;
+    }
+    if (k & 2)
+        for (r = 0; r < ndrows; ++r)
+            for (s = p; s <= e; ++s)
+                if (st[r][s]) {
+                    dw_r = r;
+                    dw_s = s;
+                    dw_v = 0;
+                    step_write();
+                }
+}
+
 /* the bar's steps (a row of its own length: its cycle from the song's
    start) */
 void bar_load(void)

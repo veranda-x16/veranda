@@ -94,7 +94,7 @@ static void chunk_end(void)
     out(&c, 2);
 }
 
-static unsigned int inst_len(unsigned char t) { return INST_HEAD + (trk[t].kind == 1 ? KIT_LEN : trk[t].kind ? 0 : 26); }
+static unsigned int inst_len(unsigned char t) { return INST_HEAD + (trk[t].kind == 1 ? KIT_LEN : trk[t].kind == K_PSG ? 6 : trk[t].kind ? 0 : 26); }
 
 void write_song(void)
 {
@@ -124,7 +124,7 @@ void write_song(void)
     total += 10 + plen;
     total += 10;
     fn = 0;
-    out("VCS\x1A\x01\x03\x10\x00", 8);     /* (1.3, V229) */
+    out("VCS\x1A\x01\x04\x10\x00", 8);     /* (1.4, V660: the PSG's sounds) */
     out(&total, 4);
     out("\0\0\0\0", 4);
     /* SONG */
@@ -183,12 +183,12 @@ void write_song(void)
     put8(NT);
     for (t = 0; t < NT; ++t) {
         put8(t);
-        put8(trk[t].kind);              /* backend: 0 FM, 1 FM drum kit, 2 a sample slot (V243: no data) */
+        put8(trk[t].kind);              /* backend: 0 FM, 1 FM drum kit, 2 a sample slot (V243: no data), 3 the PSG (V660) */
         if (trk[t].kind == 2)
             strcpy(gm, "Sample");
-        else if (trk[t].kind)
+        else if (trk[t].kind == 1)
             strcpy(gm, "GM drum kit");
-        else if (trk[t].custom)
+        else if (trk[t].custom || trk[t].kind == K_PSG)
             strcpy(gm, trk[t].pname);
         else {
             gm_prog = trk[t].prog;
@@ -197,10 +197,15 @@ void write_song(void)
         }
         for (k = 0; k < 16; ++k)
             put8(k < strlen(gm) ? gm[k] : 0);
-        put8(trk[t].kind || trk[t].custom == 2 ? 0xFF : trk[t].prog);
+        put8(trk[t].kind == K_PSG ? trk[t].prog : trk[t].kind || trk[t].custom == 2 ? 0xFF : trk[t].prog);
         if (trk[t].kind == 2)
             put16(0);
-        else if (trk[t].kind) {
+        else if (trk[t].kind == K_PSG) {  /* (its preset's base: wave, width, attack, decay, sustain, release) */
+            unsigned char d[6];
+            put16(6);
+            pre_peek(d, PSG_BASE(t), 6);
+            outc(d, 6);
+        } else if (trk[t].kind) {
             put16(KIT_LEN);
             for (i = 0; i < KIT_LEN; i += 28) {
                 unsigned char d[28];

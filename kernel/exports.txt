@@ -39,9 +39,10 @@ X k_FreezeProcess k_UnfreezeProcess +ProcNext
 X k_InitTextPrompt k_PromptOn k_PromptOff ProcSave ProcRestore
 X k_ExportRect ProcOut ProcIn
 S k_DSdiv k_Dabs k_Dnegate
-C -ToBasic -CanvCtl -CanvOff -CanvCover   # (V165: bank C, no resident stubs: bank S's GoC)
+C -CanvCtl -CanvOff -CanvCover   # (V165: bank C, no resident stubs: bank S's GoC)
+W -ToBasic                       # (V350: from bank C, for the screen saver's room; bank S's FarGo)
 F k_FOpen k_FRead k_FWrite k_FSeek k_FClose k_DirOpen k_DirNext k_ChDir k_MkDir k_FDelete k_FRename
-F k_FindFile k_GetFHdrInfo k_LdFile k_SaveFile k_DeleteFile k_RenameFile k_FindFTypes k_CalcBlksFree k_OpenDisk k_SetDevice k_GetPtrCurDkNm
+F k_FindFile k_GetFHdrInfo k_LdFile k_SaveFile k_DeleteFile k_RenameFile k_FindFTypes k_OpenDisk k_GetPtrCurDkNm
 F k_OpenRecordFile k_CloseRecordFile k_UpdateRecordFile k_NextRecord k_PreviousRecord k_PointRecord k_DeleteRecord k_InsertRecord k_AppendRecord k_ReadRecord k_WriteRecord k_RecordInfo
 F k_GetFile k_LdApplic k_LoadOverlay
 F k_FSize
@@ -68,5 +69,10 @@ G2 -HiLook                       # (V141: no resident stub; bank G calls it thro
 C -FbLine                        # (V188: from bank T, for room)
 C -DlgFit -DlgY -DlgX -DlgStr          # (V240: bank U's DoDlgBox, its GoC)
 C k_TextWrap                     # (V240: the API's)
+C k_CalcBlksFree k_SetDevice     # (V619: from bank F, for room; here, not last: no hole in bank C's stubs)
 C -Short                         # (V260: from bank F, for room)
+C -SavIrq                        # (V350: the screen saver; irq.s maps bank C itself)
 S -Hooks                         # (V261: from banks F and W, through FarGo)
+S ShutLow                        # (V382: ToBASIC's TOBASIC_OFF, _RESET, _HINT)
+T FxCheck                        # (V620: from bank S, for room)
+G SplTo                          # (V620: the start screen's bar)

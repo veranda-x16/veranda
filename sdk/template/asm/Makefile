@@ -6,7 +6,7 @@ SDK   ?= ../..
 NAME  := $(shell sed -n 's/^name *= *//p' app.hdr)
 SRC   := main.s
 
-all: app.cvt
+all: cvt
 
 main.o: $(SRC)
 	ca65 --cpu 65C02 -I $(SDK)/include -o main.o $(SRC)
@@ -14,17 +14,18 @@ main.o: $(SRC)
 app.bin: main.o
 	ld65 -C $(SDK)/cfg/app.cfg -m app.map -o app.bin main.o
 
-app.cvt: app.bin app.hdr icon.pbm
+# (V786: only "$(NAME).cvt", no second copy; packed again at each make: a
+# name with spaces cannot be a make target)
+cvt: app.bin app.hdr icon.pbm
 	python3 -I -B $(SDK)/tools/vpack.py --load 0x0801 -o "$(NAME).cvt" app.hdr app.bin
-	cp "$(NAME).cvt" app.cvt
 
-run: app.cvt
+run: cvt
 	$(SDK)/tools/vrun "$(NAME).cvt"
 
-test: app.cvt
+test: cvt
 	$(SDK)/tools/vrun --test "TEMPLATE ASM RUNNING" "$(NAME).cvt"
 
 clean:
-	rm -f *.o app.bin app.map app.cvt "$(NAME).cvt"
+	rm -f *.o app.bin app.map "$(NAME).cvt"
 
-.PHONY: all run test clean
+.PHONY: all cvt run test clean

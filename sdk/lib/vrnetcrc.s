@@ -29,3 +29,25 @@ _net_crc8:
 	bne @l
 @r:	ldx #0
 	rts
+
+; (V677) vrresend.s's one entry, through a vector (a call through a C
+; function pointer costs cc65 some 30 bytes a place):
+;   unsigned char __fastcall__ net__rshook(signed char ev)
+; jumps to net__rs: vrresend.s's handler once net_resend_on has set it,
+; else 0 (nothing taken: the socket fails, the packet is kept, no ATL)
+
+.export _net__rshook, _net__rs
+
+.segment "DATA"
+
+_net__rs:
+	.word rs_none
+
+.segment "CODE"
+
+_net__rshook:
+	jmp (_net__rs)
+rs_none:
+	lda #0
+	tax
+	rts

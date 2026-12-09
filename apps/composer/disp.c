@@ -61,6 +61,10 @@ void disp_pos(void)
         return;
     pos_shown = k;
     s[0] = '0';
+    if (bar >= 100) {                   /* (V331: bars 100-128 too) */
+        bar -= 100;
+        s[0] = '1';
+    }
     s[1] = '0' + bar / 10;
     s[2] = '0' + bar % 10;
     s[3] = ':';

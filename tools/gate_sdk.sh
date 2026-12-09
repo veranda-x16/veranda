@@ -13,6 +13,15 @@
 # 5. they run: the kernel's loader starts each CVT (as AUTOSTART.cvt) and it
 #    logs its line; a C test of the callbacks (as TEST.PRG)
 #    (tests/sdk_irq.c: a C function in the interrupt, one as appMain)
+# 6. (V720-V725) the C template (a window, menus, Open and Save, its icons):
+#    vpack.py --check finds nothing wrong in it; a copy of the SDK builds it
+#    with a plain "make" (VSDK found), a copy elsewhere with VSDK=; its
+#    files (tests/template_test.c linked in): three dots saved through
+#    vr_commit and opened again; tools/newapp.py (in the SDK) makes and
+#    builds a new program with its name, class and author; --check finds
+#    a cut short file, a colour icon at the wrong offset and an API level
+#    too new, and no error in any other CVT this gate built (V268's cut
+#    short one aside)
 set -e
 cd "$(dirname "$0")/.."
 OUT=build/gate/sdk
@@ -35,11 +44,11 @@ ok "the SDK installs ($OUT/sdk)"
 # field value from vpack --list
 field() { $PY "$SDK/tools/vpack.py" --list "$1" | sed -n "s/^$2 *//p"; }
 
-check_cvt() {           # cvt class
+check_cvt() {           # cvt class api
 	[ "$(field "$1" 'geos type')" = 6 ] || fail "$1: not an APPLICATION"
 	[ "$(field "$1" class)" = "$2" ] || fail "$1: class $(field "$1" class)"
 	[ "$(field "$1" load)" = '$0801' ] && [ "$(field "$1" start)" = '$0801' ] || fail "$1: load or start"
-	[ "$(field "$1" veranda)" = True ] && [ "$(field "$1" api)" = 1 ] || fail "$1: no VRND or API level 1"
+	[ "$(field "$1" veranda)" = True ] && [ "$(field "$1" api)" = "$3" ] || fail "$1: no VRND or API level $3"
 	[ "$(field "$1" mode)" = 640x480 ] || fail "$1: mode"
 	end=$(field "$1" end)
 	[ $((16#${end#\$})) -le $((16#8800)) ] || fail "$1: ends at $end"
@@ -61,8 +70,13 @@ for t in c asm; do
 	cp -r "$SDK/template/$t" "$W"
 	make -s -C "$W" SDK="$SDK" >"$W/build.log" 2>&1 || { cat "$W/build.log"; fail "template $t does not build"; }
 	grep -q -e "build/gen" -e "/inc " "$W/build.log" && fail "template $t used the source tree"
-	check_cvt "$W/app.cvt" "$([ $t = c ] && echo 'HelloC      V1.0' || echo 'HelloAsm    V1.0')"
-	ok "template $t: builds against the installed SDK; its CVT is a Veranda application (\$0801, API 1)"
+	V="$W/$([ $t = c ] && echo 'Hello C' || echo 'Hello Asm').cvt"
+	[ -f "$V" ] || fail "template $t: no \"$(basename "$V")\""
+	[ -e "$W/app.cvt" ] && fail "template $t: a second copy, app.cvt (V786)"
+	cp "$V" "$W/hello.cvt"              # (the steps below: a name without spaces)
+	check_cvt "$W/hello.cvt" "$([ $t = c ] && echo 'HelloC      V1.0' || echo 'HelloAsm    V1.0')" "$([ $t = c ] && echo 10 || echo 1)"
+	$PY "$SDK/tools/vpack.py" --check "$W/hello.cvt" > "$W/check.txt" || { cat "$W/check.txt"; fail "template $t: vpack.py --check finds an error"; }
+	ok "template $t: builds against the installed SDK; one program file, its name from app.hdr (no app.cvt: V786); a Veranda application (\$0801; API 10 for C, 1 for assembly)"
 done
 
 M=$OUT/c/app.map
@@ -85,8 +99,8 @@ run_cvt() {
 		-warp -sound none -echo > console.txt 2>&1) || true
 	grep -q "$2" "$d/console.txt" || { tail -3 "$d/console.txt"; fail "$1 did not log \"$2\" (loaded as AUTOSTART.cvt)"; }
 }
-run_cvt "$OUT/c/app.cvt" "TEMPLATE C RUNNING"
-run_cvt "$OUT/asm/app.cvt" "TEMPLATE ASM RUNNING"
+run_cvt "$OUT/c/hello.cvt" "TEMPLATE C RUNNING"
+run_cvt "$OUT/asm/hello.cvt" "TEMPLATE ASM RUNNING"
 ok "both templates load and start through the kernel's loader (AUTOSTART.cvt) and log their line"
 
 T=$OUT/irq
@@ -166,4 +180,70 @@ ok "C: a menu action opens a dialog box; the script types A, B, Backspace, C int
 $PY tools/check_ovlvars.py --sdk "$SDK" --out "$(pwd)/$OUT/ovlvars" > "$OUT/ovlvars.txt" 2>&1 \
 	|| { grep -v '^ok' "$OUT/ovlvars.txt"; fail "an overlay uses another's variables (tools/check_ovlvars.py)"; }
 ok "tools/check_ovlvars.py: $(grep -c '^ok' "$OUT/ovlvars.txt") programs with banked overlays, none uses another overlay's variables or keeps a pointer to its constants"
+# (V720-V725) the C template: everything the --check looks at, no warning;
+# built from a copy of the SDK alone (make with no VSDK) and from elsewhere (VSDK=)
+grep -q "good: no errors, no warnings" "$OUT/c/check.txt" || { cat "$OUT/c/check.txt"; fail "the C template: vpack.py --check warns"; }
+for k in "colour icon (32 x 32)" "small icon (16 x 16)" "class \"HelloC\", version 1.0" "API level 10" "tile: "; do
+	grep -q "ok  *$k" "$OUT/c/check.txt" || { cat "$OUT/c/check.txt"; fail "the C template: no \"$k\""; }
+done
+cp -r "$SDK" "$OUT/sdkcopy"
+make -s -C "$OUT/sdkcopy/template/c" > "$OUT/sdkcopy.log" 2>&1 || { cat "$OUT/sdkcopy.log"; fail "make in a copy of the SDK's template/c (no VSDK)"; }
+[ -s "$OUT/sdkcopy/template/c/Hello C.cvt" ] || fail "make in the SDK's template/c: no \"Hello C.cvt\""
+mkdir -p "$OUT/elsewhere"
+cp "$SDK"/template/c/* "$OUT/elsewhere/"
+make -s -C "$OUT/elsewhere" VSDK="$SDK" > "$OUT/elsewhere.log" 2>&1 || { cat "$OUT/elsewhere.log"; fail "make VSDK=<the SDK> in a copy of template/c"; }
+cmp -s "$OUT/elsewhere/app.bin" "$OUT/c/app.bin" || fail "the template built elsewhere is not the same program"
+ok "the C template: vpack --check finds no error or warning (colour and small icons, tile, class, API 10); built in a copy of the SDK with a plain make, and elsewhere with make VSDK="
+# its files, through its own save_to and open_from (the Open and Save dialog itself not played)
+F=$OUT/cfiles
+mkdir -p "$F"
+cp "$SDK"/template/c/* "$F/"
+make -s -C "$F" VSDK="$SDK" CFLAGS="-Dmain=app_main" EXTRA="$(pwd)/tests/template_test.c" > "$F/build.log" 2>&1 \
+	|| { cat "$F/build.log"; fail "the C template with tests/template_test.c does not build"; }
+run_cvt "$F/Hello C.cvt" "TEMPLATE FILES OK"
+grep -q "TEMPLATE C RUNNING" "$F/runcvt/console.txt" || fail "the template's test build did not start as the template"
+$PY - "$F/runcvt" <<'EOF' || fail "the C template's saved file"
+import os, struct, sys
+d = sys.argv[1]
+f = open(os.path.join(d, 'Test dots.dot'), 'rb').read()
+assert f[:5] == b'DOT1\x03' and len(f) == 17, f
+assert struct.unpack('<6H', f[5:]) == (180, 300, 260, 340, 340, 300), f[5:]
+for t in ('~APP.TMP', '~BAK.TMP'):
+    assert not os.path.exists(os.path.join(d, t)), t + ' left'
+EOF
+ok "the C template's files: three dots saved (\"DOT1\", 3, their x and y: 17 bytes) through its temporary file and vr_commit, none left behind; opened again, the three back and nothing unsaved"
+# newapp.py from the installed SDK
+N=$OUT/newapp
+(cd "$OUT" && $PY "$SDK/tools/newapp.py" "Gate Sketch" newapp --author "Gate author" --description "Made by gate sdk." > newapp.log 2>&1) \
+	|| { cat "$OUT/newapp.log"; fail "newapp.py"; }
+[ -s "$N/Gate Sketch.cvt" ] || { cat "$OUT/newapp.log"; fail "newapp.py did not build \"Gate Sketch.cvt\""; }
+[ "$(field "$N/Gate Sketch.cvt" class)" = 'GateSketch  V1.0' ] && [ "$(field "$N/Gate Sketch.cvt" author)" = 'Gate author' ] \
+	&& [ "$(field "$N/Gate Sketch.cvt" description)" = 'Made by gate sdk.' ] || fail "newapp.py: the name, class, author or description"
+grep -q '#define APP_NAME "Gate Sketch"' "$N/main.c" && grep -q "GATESKETCH RUNNING" "$N/main.c" "$N/Makefile" \
+	|| fail "newapp.py: main.c's name or log line"
+grep -q "^VSDK ?= $SDK\$" "$N/Makefile" || fail "newapp.py: the Makefile does not name the SDK"
+(cd "$OUT" && $PY "$SDK/tools/newapp.py" "Gate Sketch" newapp --no-build > /dev/null 2>&1) && fail "newapp.py wrote into a folder that is not empty"
+run_cvt "$N/Gate Sketch.cvt" "GATESKETCH RUNNING"
+ok "newapp.py (in the SDK): \"Gate Sketch\" made from template/c (class GateSketch, its author, description, log line, the SDK in its Makefile), built, checked and started; a folder not empty refused"
+# --check: what it must find
+B=$OUT/badcvt
+mkdir -p "$B"
+$PY - "$OUT/c/hello.cvt" "$B" <<'EOF'
+import sys
+d = open(sys.argv[1], 'rb').read()
+open(sys.argv[2] + '/short.cvt', 'wb').write(d[:-100])
+b = bytearray(d)
+b[227] ^= 1                             # the I3 offset one off
+open(sys.argv[2] + '/i3.cvt', 'wb').write(bytes(b))
+b = bytearray(d)
+b[254 + 141 - 2] = 99                   # an API level above any
+open(sys.argv[2] + '/api.cvt', 'wb').write(bytes(b))
+EOF
+for c in "short:colour icon" "i3:offset (I3)" "api:API level 99"; do
+	$PY "$SDK/tools/vpack.py" --check "$B/${c%%:*}.cvt" > "$B/${c%%:*}.txt" && fail "vpack.py --check passed a bad file (${c%%:*})"
+	grep -q "error.*${c#*:}" "$B/${c%%:*}.txt" || { cat "$B/${c%%:*}.txt"; fail "vpack.py --check: no error about \"${c#*:}\""; }
+done
+find "$OUT" -name '*.cvt' -not -path "$B/*" -not -path "$OUT/ovlc/short/*" -print0 | xargs -0 $PY "$SDK/tools/vpack.py" --check --quiet > "$OUT/checkall.txt" \
+	|| { grep -B3 "error" "$OUT/checkall.txt"; fail "vpack.py --check finds an error in a CVT this gate built"; }
+ok "vpack.py --check: errors for a file cut short, a colour icon's offset one off, an API level too new; none in the $(grep -c 'cvt:$' "$OUT/checkall.txt") CVT files this gate built"
 echo "GATE sdk: PASS"

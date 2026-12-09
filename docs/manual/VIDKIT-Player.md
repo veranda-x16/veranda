@@ -8,7 +8,7 @@ by Anthony W. Henry, written in Prog8. MIT licence.
 
 ![VIDKIT Player](img/vidkit-player.png)
 
-It needs the X16 ROM R48 or later. It is in `/VERANDA/APPS` as
+It needs the X16 ROM R48 or later. It is in `/VERANDA/APPS/Music and Video` as
 `VIDKIT Player.cvt`.
 
 ## Start it
@@ -16,7 +16,7 @@ It needs the X16 ROM R48 or later. It is in `/VERANDA/APPS` as
 - Double-click a `.SPV`, `.WAV` or `.ZCM` file: VIDKIT Player opens
   with that file's folder as the playlist. Choose the file there and
   press Return (or double-click it).
-- Or double-click **VIDKIT Player** in `/VERANDA/APPS` and go to your
+- Or double-click **VIDKIT Player** in `/VERANDA/APPS/Music and Video` and go to your
   files in its playlist.
 
 ## The window
@@ -58,7 +58,7 @@ In the playlist:
 | Right | play the next file |
 | Left | play the previous file |
 | Backspace | up a folder |
-| Alt+Q | quit |
+| Ctrl+Q, Alt+Q | quit |
 
 While a file plays:
 
@@ -82,8 +82,9 @@ the close box.
   played).
 - Next and Previous wrap at the ends of the list.
 - While a run of files plays (Play next, Repeat, Play all), the screen
-  does not blank, even with no key pressed. The screen blanking you set
-  in [Preferences](Preferences.md) comes back when the run ends.
+  does not blank, and the screen saver does not start, even with no key
+  pressed. The screen saver you set in [Preferences](Preferences.md)
+  comes back when the run ends.
 
 ## Bookmarks
 

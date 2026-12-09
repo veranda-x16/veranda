@@ -90,6 +90,16 @@ way by itself; when you **Quit**, Veranda Write comes back.
 - Any file the list does not name. A file that is no longer in the list
   is **not** deleted.
 
+## The optional programs
+
+The games, the music and video players, Veranda Composer, Veranda Chat,
+Claude, Ask, Gemini and Gopher, and VeraBASIC are **optional**: a
+release's main package leaves them out, and [Veranda Shop](Shop.md)
+installs and removes them. Veranda Update brings the ones **this card
+has** up to date with everything else; it never adds one the card does
+not have, and never deletes one. A card from before the Shop, with every
+program on it, keeps them all. The Shop uses the source set here.
+
 ## Source...
 
 Choose where updates come from:

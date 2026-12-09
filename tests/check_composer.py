@@ -128,6 +128,8 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vcs  # noqa: E402
+import smf  # noqa: E402
+import struct
 
 
 def ok(m):
@@ -141,12 +143,31 @@ def swing_ticks(pc):
     return (pc - 50) * 12 // 25
 
 
-def predict(s, frames, once=False, forget=None):
+PSG_FT = [22473, 23810, 25226, 26726, 28315, 29998, 31782, 33672, 35674, 37796, 40043, 42424]
+PSG_RT = [1, 2, 3, 4, 5, 6, 8, 10, 13, 16, 20, 26, 34, 48, 80, 255]
+
+
+def psg_steps(k):
+    """(V660) apps/composer/psg.inc's psg_make: a PSG track's base (its 6
+    bytes) and Tone's knobs as the engine's register 3, attack, decay,
+    sustain and release steps"""
+    b = k['psg']
+    c = lambda v: max(0, min(15, v))
+    w = b[1] + 4 * k['bright']
+    w = 1 if w < 0 else 63 if w >= 64 else w or 1
+    return ((k['vib'] & 3) << 6 | w, PSG_RT[c(b[2] + k['attack'])], PSG_RT[c(b[3])], (b[4] & 15) * 17,
+            PSG_RT[c(b[5] - k['release'])])
+
+
+def predict(s, frames, once=False, forget=None, psg=None, rec=False, psg_n=14):
     """apps/composer/eng.s's events for song s played from its start:
     [(frame, kind, channel, note[, att])], frame 0 the first tick; kind 1 on
     (with the carriers' attenuation added), 2 off. (V222, V223) the swing,
     the kit's rows (their volumes, mutes, solos), Tone's octave and flat
-    velocity, the master volume, the loop's start"""
+    velocity, the master volume, the loop's start. (V660) a PSG track's
+    notes: kind 4 on (voice, note, its attenuation), 5 released; psg (a
+    dict) gets 'writes' [(frame, register 0-63, value)] and 'regs' {frame:
+    each voice's register 2}; rec: the ZSM export's (a stop cuts the voices)"""
     step = (s.bpm * 112750) >> 6
     ln = s.length()
     end = (s.lend or ln) if s.loop else ln           # (V226) the cycle's end
@@ -154,6 +175,11 @@ def predict(s, frames, once=False, forget=None):
     solo = any(k['solo'] for k in s.tracks)
     on = [not k['mute'] and (not solo or k['solo']) for k in s.tracks]
     mask = [0xC0 if k['kind'] == 1 else 0x3F if drums else 0xFF for k in s.tracks]
+    pv = [dict(ph=0, note=None, age=0, lvl=0, vol=0, att=0, off=0, t=0) for _ in range(16)]
+    preg = [0] * 16
+    pst = [psg_steps(k) if k['kind'] == 3 else None for k in s.tracks]
+    pw = []
+    pregs = {}
     sw = swing_ticks(s.swing)
     dsolo = any(r[3] for r in s.drows)
     datt, dch = {}, {}
@@ -175,6 +201,73 @@ def predict(s, frames, once=False, forget=None):
     def keyoff(c):
         ev.append((f[0], 2, c, vn[c]))
         vn[c] = None
+
+    def pwrite(v, r, val):
+        pw.append((f[0], v * 4 + r, val))
+        if r == 2:
+            preg[v] = val
+
+    def prel(v):
+        pv[v]['ph'] = 4
+        ev.append((f[0], 5, v, pv[v]['note']))
+
+    def psg_on(t, tick, dur, pitch, vel):
+        k = s.tracks[t]
+        if k['flat']:
+            vel = 100
+        q = pitch + 12 * k['octave']
+        if 0 <= q <= 127:
+            pitch = q
+        a = VELATT[vel >> 3] + (15 - k['vol']) * 2 + s.master * 4
+        att = min(63, a + (a >> 1))
+        free = [v for v in range(psg_n) if not pv[v]['ph']]
+        v = min(free or range(psg_n), key=lambda v: (pv[v]['age'], v))
+        o = tick + dur
+        ser[0] = (ser[0] + 1) & 0xFFFF
+        pv[v].update(ph=1, note=pitch, lvl=0, vol=0xFF, att=att, off=o if o <= 0xFFFF else 0xFFFF, t=t, age=ser[0])
+        fr = PSG_FT[pitch % 12] >> (10 - pitch // 12)
+        pwrite(v, 0, fr & 0xFF)
+        pwrite(v, 1, fr >> 8)
+        pwrite(v, 3, pst[t][0])
+        pwrite(v, 2, [0x40, 0xC0, 0x80][k['pan']])
+        ev.append((f[0], 4, v, pitch, att))
+
+    def psg_all():
+        for v in range(psg_n):
+            p = pv[v]
+            if not p['ph']:
+                continue
+            if rec:
+                p.update(ph=0, note=None, vol=0xFF)
+                pwrite(v, 2, 0)
+            elif p['ph'] < 4:
+                prel(v)
+
+    def psg_env():
+        for v in range(psg_n):
+            p = pv[v]
+            if not p['ph']:
+                continue
+            st = pst[p['t']]
+            if p['ph'] == 1:
+                p['lvl'] = min(255, p['lvl'] + st[1])
+                if p['lvl'] == 255:
+                    p['ph'] = 2
+            elif p['ph'] == 2:
+                x = p['lvl'] - st[2]
+                if x < 0 or x < st[3]:
+                    p['lvl'], p['ph'] = st[3], 3
+                else:
+                    p['lvl'] = x
+            elif p['ph'] == 4:
+                p['lvl'] = max(0, p['lvl'] - st[4])
+                if not p['lvl']:
+                    p['ph'], p['note'] = 0, None
+            vol = max(0, (p['lvl'] >> 2) - p['att']) | [0x40, 0xC0, 0x80][s.tracks[p['t']]['pan']]
+            if vol != p['vol']:
+                p['vol'] = vol
+                pwrite(v, 2, vol)
+        pregs[f[0]] = list(preg)
 
     def oldest(m, free):
         best, bv = None, 0x10000
@@ -247,6 +340,9 @@ def predict(s, frames, once=False, forget=None):
         for c in range(7, -1, -1):
             if vn[c] is not None and off[c] <= now:
                 keyoff(c)
+        for v in range(psg_n):
+            if 1 <= pv[v]['ph'] <= 3 and pv[v]['off'] <= now:
+                prel(v)
         for y in range(7, -1, -1):
             if q[y] is not None and q[y][0] <= now:
                 tk, t, pitch, vel = q[y]
@@ -258,21 +354,22 @@ def predict(s, frames, once=False, forget=None):
             ns = s.tracks[t]['notes']
             while cur[t] < len(ns) and eff(ns[cur[t]][0]) <= now:
                 n = ns[cur[t]]
-                noteon(t, eff(n[0]), n[1], n[2], n[3], n[5] & 7)
+                if s.tracks[t]['kind'] == 3:
+                    psg_on(t, eff(n[0]), n[1], n[2], n[3])
+                else:
+                    noteon(t, eff(n[0]), n[1], n[2], n[3], n[5] & 7)
                 cur[t] += 1
 
-    emit(0)
-    for f[0] in range(1, frames):
-        if not state['run']:
-            break
+    def frame():
         if f[0] == forget:                           # (V233) the ZSM's loop point: the patches loaded again
             pid[:] = [None] * 8
         state['pos'] += step
         now = state['pos'] >> 16
         if now < end:
             emit(now)
-            continue
+            return
         emit(end - 1)
+        psg_all()                                    # (AllOff: the PSG's first)
         for c in range(7, -1, -1):
             if vn[c] is not None:
                 keyoff(c)
@@ -281,12 +378,22 @@ def predict(s, frames, once=False, forget=None):
         state['pos'] -= (end - s.lstart) << 16
         if not s.loop or once:
             state['run'] = False
-            continue
+            return
         if s.lstart:
             for t in range(8):
                 ns = s.tracks[t]['notes']
                 cur[t] = next((i for i, n in enumerate(ns) if n[0] > s.lstart - 1), len(ns))
         emit(state['pos'] >> 16)
+
+    emit(0)
+    psg_env()                                        # (V660: every frame after its notes)
+    for f[0] in range(1, frames):
+        if not state['run']:
+            break
+        frame()
+        psg_env()
+    if psg is not None:
+        psg['writes'], psg['regs'] = pw, pregs
     return ev
 
 
@@ -306,7 +413,7 @@ def events(ls, start_idx):
                 continue
             if f0 is None:
                 continue
-            out.append(((fr - f0) & 0xFFFF, k, c, n) + ((int(w[6], 16),) if k == 1 and len(w) > 6 else ()))
+            out.append(((fr - f0) & 0xFFFF, k, c, n) + ((int(w[6], 16),) if k in (1, 4) and len(w) > 6 else ()))
     return out
 
 
@@ -344,6 +451,380 @@ def engine(ls, R):
        'channels stolen; V222, V223: velocities 8-127 at their levels, a kit with a loud kick, a quiet snare and a '
        'muted hat row, 75 %% swing, an octave up with a flat velocity, the master down, a loop from bar 2), every '
        'key-on\'s attenuation as the model\'s; each stop leaves every channel keyed off' % ', '.join(res))
+
+
+def psg(con, R):
+    """(V660) PSG.VCS played: every event (the FM's and the PSG's) at the
+    frame, on the channel or voice, the model predicts, every PSG voice's
+    volume register at each frame logged as the model's; after the stop
+    the voices free and silent; saved again the same bytes; its ZSM's PSG
+    writes the model's (the export's: a stop cuts); an older .VCS (1.2)
+    opened"""
+    ls = lines(con)
+    s = vcs.read(open(os.path.join(R, 'DOCUMENTS', 'PSG.VCS'), 'rb').read())
+    pn = num(ls, 'CO PSG N ')
+    got = events(ls, ls.index('CO ENGINE START'))
+    stop = max(e[0] for e in got)
+    m = {}
+    exp = [e for e in predict(s, stop + 1, psg=m, psg_n=pn) if e[0] < stop]
+    g = [e for e in got if e[0] < stop]
+    if exp != g:
+        for a, b in zip(exp, g):
+            if a != b:
+                fail('psg: expected %s, logged %s (frame, kind, channel or voice, note[, attenuation])' % (a, b))
+        fail('psg: %d events expected, %d logged' % (len(exp), len(g)))
+    kinds = [sum(1 for e in g if e[1] == k) for k in (1, 2, 4, 5)]
+    if not kinds[2] or not kinds[3]:
+        fail('psg: no PSG notes (%s)' % kinds)
+    seen, bad, n = set(), [], 0
+    for l in ls:
+        if l.startswith('CO PSGV '):
+            w = l.split()
+            fr = int(w[2], 16)
+            if fr in seen or not 0 < fr < stop:
+                continue
+            seen.add(fr)
+            regs = [int(x, 16) for x in w[3:19]]
+            n += 1
+            if regs != m['regs'][fr]:
+                bad.append((fr, regs, m['regs'][fr]))
+    if bad or n < 100:
+        fail('psg: the PSG\'s volume registers at frame %s: %s, the model %s (%d frames read)' %
+             (bad[0] + (n,) if bad else (None, None, None, n)))
+    if num(ls, 'CO PSG ON ') != 0:
+        fail('psg: %d PSG voices still sounding after the stop' % num(ls, 'CO PSG ON '))
+    last = [l for l in ls if l.startswith('CO PSGV ')][-1].split()[3:19]
+    if any(int(x, 16) & 0x3F for x in last):
+        fail('psg: a PSG voice not silent after the stop: %s' % last)
+    a = open(os.path.join(R, 'DOCUMENTS', 'PSG.VCS'), 'rb').read()
+    b = open(os.path.join(R, 'DOCUMENTS', 'PSG2.VCS'), 'rb').read()
+    if a != b or a[4:6] != b'\x01\x04':
+        fail('psg: PSG.VCS saved again is not the same bytes (version %s)' % b[4:6].hex())
+    z = zsm_read(open(os.path.join(R, 'DOCUMENTS', 'PSG.ZSM'), 'rb').read())
+    mz = {}
+    predict(s, 100000, once=True, psg=mz, rec=True, psg_n=pn)
+    want = [w for w in mz['writes']]
+    if z['psg'] != want:
+        for a, b in zip(z['psg'], want):
+            if a != b:
+                fail('psg: the ZSM\'s PSG write %s, the model %s (tick, register, value)' % (a, b))
+        fail('psg: the ZSM has %d PSG writes, the model %d' % (len(z['psg']), len(want)))
+    mask = 0
+    for t, r, v in want:
+        mask |= 1 << (r >> 2)
+    if z['psgmask'] != mask or num(ls, 'CO ZSM PSG ') != len(want):
+        fail('psg: the ZSM\'s PSG mask %04X (want %04X), %d writes' % (z['psgmask'], mask, num(ls, 'CO ZSM PSG ')))
+    st2 = [i for i, l in enumerate(ls) if l == 'CO ENGINE START'][1]     # (16 voices: the system sounds off)
+    g16 = events(ls, st2)
+    stop16 = max(e[0] for e in g16)
+    e16 = [e for e in predict(s, stop16 + 1, psg_n=16) if e[0] < stop16]
+    if [e for e in g16 if e[0] < stop16] != e16 or not any(e[1] == 4 and e[2] >= 14 for e in e16):
+        fail('psg: with 16 voices the events not the model\'s, or voices 14 and 15 not used')
+    w1 = open(os.path.join(R, 'DOCUMENTS', 'W1.VCS'), 'rb').read()
+    if 'CO OPENED W1.VCS' not in ls or w1[5] >= 4 or num(ls, 'CO W1 NOTES ') != sum(
+            len(k['notes']) for k in vcs.read(w1).tracks):
+        fail('psg: the older W1.VCS (1.%d) not opened whole' % w1[5])
+    ok('psg (V660): PSG.VCS (FM kick and bass, three PSG tracks) for %d frames, %d PSG voices: %d FM key-ons, %d '
+       'key-offs, %d PSG notes, %d released, each at the frame and on the voice the model predicts, the volume '
+       'registers of %d frames as the model\'s; after the stop every voice free and silent; saved again the same '
+       'bytes (1.4); its ZSM: %d PSG writes as the model\'s, voices %04X; W1.VCS (1.%d) opened; with 16 voices (the '
+       'system sounds off) %d events as the model\'s, voices 14 and 15 used'
+       % (stop, pn, kinds[0], kinds[1], kinds[2], kinds[3], n, len(want), mask, w1[5], len(e16)))
+
+
+PSG_GM = [80, 80, 38, 89, 81, 10, 119, 118]       # (V662) mid.c's psg_gm
+DEF_NAMES = ['Drums', 'Bass', 'Keys', 'Lead', 'Pad', 'Strings', 'Arp', 'Bells']
+DEF_PROG = [0, 38, 4, 80, 89, 48, 81, 14]
+
+
+def midi_export_want(s):
+    """(V662) mid.c's export of song s: [(name, channel, program, volume,
+    pan, sorted note events)]: ('on', tick, note, velocity), ('off', tick, note)"""
+    sw = swing_ticks(s.swing) if s.swing > 50 else 0
+    out = []
+    for t, k in enumerate(s.tracks):
+        ev = []
+        for n in k['notes']:
+            tick = n[0] + sw if sw and n[0] % 48 == 24 else n[0]
+            p = n[2]
+            if k['kind'] not in (1, 2):
+                q = (p + 12 * k['octave']) & 0xFF
+                p = p if q & 0x80 else q
+            ev.append(('on', tick, p, 100 if k['flat'] else n[3] or 1))
+            ev.append(('off', min(tick + n[1], 0xFFFF), p))
+        prog = PSG_GM[k['prog'] & 7] if k['kind'] == 3 else 0 if k['kind'] else k['prog'] & 127
+        out.append((k['name'], 9 if k['kind'] == 1 else t, prog, k['vol'] * 127 // 15,
+                    [0, 64, 127][k['pan']], sorted(ev)))
+    return out
+
+
+def midi_import_model(b):
+    """(V663) mid.c's import of MIDI file b: dict(bpm, beats, bars, tracks
+    [dict(kind, name, prog, vol, pan, notes [(tick, dur, pitch, vel)])],
+    kit [notes], dropped [6], ntr)"""
+    fmt, ntrk, div = struct.unpack('>HHH', b[8:14])
+    r = dict(bpm=120, beats=4, dropped=[0] * 6)
+    tr = [dict(kind=1 if t == 0 else 0, name=DEF_NAMES[t], prog=DEF_PROG[t], vol=12, pan=1, notes=[])
+          for t in range(8)]
+    cmap, cprog, cvol, cpan = [None] * 16, [0] * 16, [12] * 16, [1] * 16
+    pset, tset, sset = set(), False, False
+    lim = [128 * 4 * 96]
+    ops, kit, st = [], set(), dict(maxend=0, ntr=0)
+
+    def grid(t):
+        t = (t * 96 + div // 2) // div
+        return min((t + 6) // 12 * 12, 0xFFF0)
+
+    def note_end(o, e):
+        t, p, v, s = o
+        if s >= lim[0]:
+            r['dropped'][1] += 1
+            return
+        e = min(e, lim[0])
+        dur = max(12, e - s)
+        if tr[t]['kind'] == 1:
+            if not 27 <= p <= 87:
+                r['dropped'][3] += 1
+                return
+            dur = 12
+            kit.add(p)
+        if any(n[0] == s and n[2] == p for n in tr[t]['notes']):
+            r['dropped'][5] += 1
+            return
+        if len(tr[t]['notes']) >= 1000:
+            r['dropped'][2] += 1
+            return
+        tr[t]['notes'].append((s, dur, p, v))
+        st['maxend'] = max(st['maxend'], s + dur)
+
+    def close(t, p, e):
+        k = 0
+        while k < len(ops):
+            if ops[k][0] == t and (ops[k][1] == p or p is None):
+                note_end(ops[k], e)
+                ops[k] = ops[-1]
+                ops.pop()
+                if p is not None:
+                    return
+                continue
+            k += 1
+
+    def chan(c):
+        if cmap[c] is not None:
+            return cmap[c]
+        if st['ntr'] == 8:
+            cmap[c] = 0xFE
+            return 0xFE
+        t = st['ntr']
+        st['ntr'] += 1
+        tr[t].update(kind=1 if c == 9 else 0, prog=cprog[c], vol=cvol[c], pan=cpan[c],
+                     name=cname[0] or ('Drums' if c == 9 else 'Channel %d' % (c + 1)))
+        cmap[c] = t
+        return t
+
+    p = 14
+    for n in range(ntrk):
+        ln = struct.unpack('>I', b[p + 4:p + 8])[0]
+        q, end = p + 8, p + 8 + ln
+        p = end
+        if b[q - 8:q - 4] != b'MTrk':
+            continue
+        at, stt, cname = 0, 0, ['']
+        while q < end:
+            d, q = smf.vlq(b, q)
+            at += d
+            c = b[q]
+            q += 1
+            if c == 0xFF:
+                ty = b[q]
+                l, q = smf.vlq(b, q + 1)
+                data = b[q:q + l]
+                q += l
+                if ty == 0x51 and l == 3 and not tset:
+                    us = int.from_bytes(data, 'big')
+                    r['bpm'] = max(40, min(250, 60000000 // us if us else 120))
+                    tset = True
+                elif ty == 0x58 and l == 4 and not sset:
+                    r['beats'] = 3 if data[0] == 3 else 4
+                    sset = True
+                    lim[0] = 128 * r['beats'] * 96
+                elif ty == 3 and l and fmt == 1:
+                    cname[0] = data[:12].decode('latin-1')
+                continue
+            if c in (0xF0, 0xF7):
+                l, q = smf.vlq(b, q)
+                q += l
+                continue
+            if c & 0x80:
+                stt = c
+                d1 = b[q]
+                q += 1
+            else:
+                d1 = c
+            ty, ch = stt & 0xF0, stt & 15
+            d2 = 0
+            if ty not in (0xC0, 0xD0):
+                d2 = b[q]
+                q += 1
+            if ty == 0xC0:
+                if ch not in pset:
+                    pset.add(ch)
+                    cprog[ch] = d1 & 127
+                    if cmap[ch] is not None and cmap[ch] < 8:
+                        tr[cmap[ch]]['prog'] = d1 & 127
+            elif ty == 0xB0 and d1 in (7, 10):
+                if d1 == 7:
+                    cvol[ch] = d2 * 15 // 127
+                else:
+                    cpan[ch] = 0 if d2 < 43 else 2 if d2 > 85 else 1
+                if cmap[ch] is not None and cmap[ch] < 8:
+                    tr[cmap[ch]].update(vol=cvol[ch], pan=cpan[ch])
+            elif ty in (0x80, 0x90):
+                t = cmap[ch]
+                if ty == 0x90 and d2:
+                    t = chan(ch)
+                if t is None or t >= 8:
+                    if ty == 0x90 and d2:
+                        r['dropped'][0] += 1
+                    continue
+                e = grid(at)
+                close(t, d1, e)
+                if ty == 0x90 and d2:
+                    if len(ops) == 32:
+                        r['dropped'][4] += 1
+                        continue
+                    ops.append((t, d1 & 127, d2, e))
+        for t in range(8):
+            close(t, None, grid(at))
+    for t in range(st['ntr'], 8):
+        tr[t]['kind'] = 0
+    ln = r['beats'] * 96
+    bars = min(128, (st['maxend'] + ln - 1) // ln if st['maxend'] else 1)
+    for k in tr:
+        k['notes'] = sorted((s, min(d, bars * ln - s), pp, v) for s, d, pp, v in k['notes'] if s < bars * ln)
+    r.update(tracks=tr, bars=bars, kit=sorted(kit)[:16], ntr=st['ntr'])
+    return r
+
+
+def midi(con, R):
+    """(V662, V663) File > Export MIDI and File > Import MIDI: PSG.MID read
+    by tests/smf.py against PSG.VCS; PSG.MID imported again (RT.VCS) and
+    IMP.MID imported (IMP.VCS) against the import's model; what was left
+    out counted"""
+    ls = lines(con)
+    d = lambda n: open(os.path.join(R, 'DOCUMENTS', n), 'rb').read()
+    s = vcs.read(d('PSG.VCS'))
+    try:
+        m = smf.read(d('PSG.MID'))
+    except smf.SmfError as e:
+        fail('midi: PSG.MID: %s' % e)
+    if m['fmt'] != 1 or m['div'] != 96 or len(m['tracks']) != 9:
+        fail('midi: PSG.MID type %d, %d a quarter, %d tracks' % (m['fmt'], m['div'], len(m['tracks'])))
+    c = m['tracks'][0]
+    metas = dict((e[2], e[3]) for e in c if e[1] == 'meta')
+    if metas.get(3) != s.title.encode() or metas.get(0x58) != bytes([s.beats, 2, 24, 8]) or \
+            int.from_bytes(metas.get(0x51, b''), 'big') != 60000000 // s.bpm:
+        fail('midi: PSG.MID\'s first track %s' % metas)
+    want = midi_export_want(s)
+    for i, (name, ch, prog, vol, pan, ev) in enumerate(want):
+        evs = m['tracks'][i + 1]
+        got = sorted([('on', e[0], e[3], e[4]) for e in evs if e[1] == 'on'] +
+                     [('off', e[0], e[3]) for e in evs if e[1] == 'off'])
+        nm = [e[3] for e in evs if e[1] == 'meta' and e[2] == 3]
+        pr = [e[3] for e in evs if e[1] == 'prog']
+        cc = dict((e[3], e[4]) for e in evs if e[1] == 'cc')
+        chs = set(e[2] for e in evs if e[1] in ('on', 'off', 'prog', 'cc'))
+        if nm != [name.encode()] or pr != [prog] or cc != {7: vol, 10: pan} or chs != {ch} or got != ev:
+            fail('midi: PSG.MID track %d (%s): name %s program %s controls %s channels %s, %d note events '
+                 '(want %s, %d, %s %d %d, %d)' % (i + 1, name, nm, pr, cc, chs, len(got), ch, prog, vol, pan, len(ev)))
+    imps = [l for l in ls if l.startswith('CO MIDI IMPORT ')]
+    drops = [int(l.split()[-1]) for l in ls if l.startswith('CO MIDI DROP ')]
+    res = []
+    for k, (src, dst) in enumerate((('PSG.MID', 'RT.VCS'), ('IMP.MID', 'IMP.VCS'))):
+        mo = midi_import_model(d(src))
+        g = vcs.read(d(dst))
+        if (g.bpm, g.beats, g.bars) != (mo['bpm'], mo['beats'], mo['bars']):
+            fail('midi: %s imported: %d BPM %d/4 %d bars, the model %d %d %d' % (src, g.bpm, g.beats, g.bars,
+                                                                               mo['bpm'], mo['beats'], mo['bars']))
+        for t in range(8):
+            a, w = g.tracks[t], mo['tracks'][t]
+            ga = (a['kind'], a['name'], a['prog'] if a['kind'] != 1 else 0, a['vol'], a['pan'],
+                  [n[:4] for n in a['notes']])          # (a kit's program is not in the file)
+            wa = (w['kind'], w['name'], w['prog'] if w['kind'] != 1 else 0, w['vol'], w['pan'], w['notes'])
+            if ga != wa:
+                fail('midi: %s imported, track %d: %s, the model %s' % (src, t + 1, ga[:5] + (ga[5][:6],),
+                                                                       wa[:5] + (wa[5][:6],)))
+        if mo['kit'] and [r[0] for r in g.drows] != mo['kit']:
+            fail('midi: %s imported: the kit\'s rows %s, the model %s' % (src, [r[0] for r in g.drows], mo['kit']))
+        if drops[6 * k:6 * k + 6] != mo['dropped']:
+            fail('midi: %s imported: left out %s, the model %s' % (src, drops[6 * k:6 * k + 6], mo['dropped']))
+        res.append('%s: %s' % (src, imps[k][len('CO MIDI IMPORT '):]))
+    # the round trip: PSG.VCS's notes (all on the grid) the same ticks, pitches and velocities
+    rt = vcs.read(d('RT.VCS'))
+    for t in range(5):
+        if [n[0:1] + n[2:4] for n in rt.tracks[t]['notes']] != [n[0:1] + n[2:4] for n in s.tracks[t]['notes']]:
+            fail('midi: PSG.VCS exported and imported: track %d\'s notes not the same' % (t + 1))
+    left = [l[len('CO MIDI LEFT '):] for l in ls if l.startswith('CO MIDI LEFT ')]
+    ok('midi (V662, V663): PSG.VCS exported as MIDI (type 1, 9 tracks: each one\'s name, channel, program, volume, '
+       'pan and notes as the song\'s, read by tests/smf.py) and imported again (its notes the same); imported as the '
+       'model says: %s; IMP.MID: "%s"' % ('; '.join(res), left[1]))
+
+
+def edit_s(con, R):
+    """(V664, V665) a range of drum steps copied, pasted, widened with Shift
+    and cleared; a region moved to another track of its kind, then refused
+    on the drums' track"""
+    ls = lines(con)
+    rd = lambda n: vcs.read(open(os.path.join(R, 'DOCUMENTS', n), 'rb').read())
+    s0, s2, s3, s4 = rd('EDIT.VCS'), rd('EDIT2.VCS'), rd('EDIT3.VCS'), rd('EDIT4.VCS')
+    n0 = [n[:4] + n[5:6] for n in s0.tracks[0]['notes']]
+    # steps 1-8 of bar 1 (ticks 0-191) at bar 2's step 5 (tick 480), then bar 2's steps 11-12 cleared
+    want = sorted(n0 + [(480 + n[0], 24, n[2], n[3], n[4]) for n in n0 if n[0] < 192 and not 624 <= 480 + n[0] < 672],
+                  key=lambda n: (n[0], n[2]))
+    got = [n[:4] + n[5:6] for n in s2.tracks[0]['notes']]
+    if got != want:
+        fail('edit: the drums after copy, paste and delete %s, want %s' % ([n for n in got if n[0] >= 384],
+                                                                         [n for n in want if n[0] >= 384]))
+    if ls.count('CO DRUM RANGE') != 4:
+        fail('edit: %d presses on the beats\' strip logged, want 4' % ls.count('CO DRUM RANGE'))
+    b0 = [n[:4] for n in s0.tracks[1]['notes']]
+    if s3.tracks[1]['notes'] or sorted(n[:4] for n in s3.tracks[2]['notes']) != sorted(
+            b0 + [n[:4] for n in s0.tracks[2]['notes']]) or s3.regions[1][:3] != (2, 0, 384):
+        fail('edit: Bass\'s region to Keys\' lane: Bass %s, Keys %s, the region %s' % (
+            s3.tracks[1]['notes'], s3.tracks[2]['notes'], s3.regions[1]))
+    if 'CO REGION REFUSED' not in ls or vcs.write(s4) != vcs.write(s3):
+        fail('edit: a melodic region dragged to the drums\' lane not refused')
+    ok('edit (V664, V665): Drums: steps 1-8 taken by a drag on the beats\' strip, copied, put at bar 2\'s step 5 '
+       '(their velocities, repeats and flams), steps 11-12 taken with Shift and cleared: the notes as expected; '
+       'Tracks: Bass\'s region dragged to Keys\' lane (its 4 notes moved, the region on track 3), Keys\' region '
+       'dragged to the drums\' lane refused (a beep, the song unchanged)')
+
+
+def rec2(con, R, qa, qb):
+    """(V668, V669) S typed on Tracks with Tone shown, takes on two tracks
+    in turn: no solo or mute set, both tracks heard; Q clicked three times:
+    the toolbar the same pixels as drawn whole again"""
+    from PIL import Image
+    ls = lines(con)
+    so = [int(l.split()[-1]) for l in ls if l.startswith('CO REC2 SOLO ')]
+    mu = [int(l.split()[-1]) for l in ls if l.startswith('CO REC2 MUTE ')]
+    if so != [0, 0] or mu != [0, 0]:
+        fail('rec2: solo %s, mute %s after S and two takes (want none)' % (so, mu))
+    s = vcs.read(open(os.path.join(R, 'DOCUMENTS', 'REC2.VCS'), 'rb').read())
+    if any(k['solo'] or k['mute'] for k in s.tracks) or [n[2] for n in s.tracks[2]['notes']] != [60] or \
+            [n[2] for n in s.tracks[4]['notes']] != [69]:
+        fail('rec2: REC2.VCS: Keys %s, Pad %s, solo or mute %s' % (s.tracks[2]['notes'], s.tracks[4]['notes'],
+                                                                 [(k['solo'], k['mute']) for k in s.tracks]))
+    ons = set(e[3] for e in events(ls, ls.index('CO ENGINE START')) if e[1] == 1)
+    if not {60, 69} <= ons:
+        fail('rec2: played from the start, key-ons of %s (want Keys\' 60 and Pad\'s 69)' % sorted(ons))
+    a, b = Image.open(qa).convert('RGB'), Image.open(qb).convert('RGB')
+    if num(ls, 'CO REC2 Q ') != 0 or a.crop((0, 16, 640, 48)).tobytes() != b.crop((0, 16, 640, 48)).tobytes():
+        fail('rec2: after three clicks on Q (quantize %d, want off) the toolbar not as drawn whole' %
+             num(ls, 'CO REC2 Q '))
+    ok('rec2 (V668, V669): S on Tracks with Tone shown played Try it\'s D (no solo); takes on Keys and Pad in turn: '
+       'no solo or mute set, in the file too, both heard when played; Q clicked three times by the pointer (off): '
+       'the toolbar the same pixels as drawn whole again')
 
 
 def editplay(ls):
@@ -466,10 +947,15 @@ def files(ls, R):
     e1 = vcs.read(open(os.path.join(d, 'ENG1.VCS'), 'rb').read())
     if vcs.write(e1) != a:
         fail('files: ENG1.VCS opened and saved is not the same bytes')
-    if not os.path.exists(os.path.join(d, 'A.VCS.bak')):
-        fail('files: no A.VCS.bak after A.VCS was saved over')
-    if os.path.exists(os.path.join(d, 'A.VCS.tmp')):
-        fail('files: A.VCS.tmp left')
+    # (V640) saved through vr_commit: the file before renamed ~BAK.TMP and
+    # deleted after (no A.VCS.bak kept: its name in the rename command cut
+    # long names); the longest name the box takes saved, opened, saved again
+    left = [f for f in ('A.VCS.bak', 'A.VCS.tmp', '~VCS.TMP', '~BAK.TMP') if os.path.exists(os.path.join(d, f))]
+    if left:
+        fail('files: left: %s' % ', '.join(left))
+    lf = os.path.join(d, 'A song saved under the longest name that the Save box takes.vcs')
+    if not os.path.exists(lf) or open(lf, 'rb').read() != a or open(os.path.join(d, 'D.VCS'), 'rb').read() != a:
+        fail('files: A.VCS saved under a 63-character name, opened and saved as D.VCS: not the same bytes')
     for name, chunk in (('CRC.VCS', 'PATT'), ('V2.VCS', '')):
         if not any(l.startswith('CO REFUSED ') and l[11:].strip() == chunk or
                    l == 'CO REFUSED' for l in ls[[i for i, x in enumerate(ls) if x.startswith('CO REFUSED')][0]:]):
@@ -494,9 +980,9 @@ def zsm_read(b):
         fail('ZSM: not a ZSM v1 file (%r)' % b[:3])
     loop = b[3] | b[4] << 8 | b[5] << 16
     po = b[6] | b[7] << 8 | b[8] << 16
-    if b[9] != 0xFF or b[10] or b[11] or (b[12] | b[13] << 8) != 60:
-        fail('ZSM: the header %s (want the FM channels all, no PSG, 60 ticks a second)' % b[9:14].hex())
-    z = dict(loop=None, fm=[], pcm=[], table={}, data=b'')
+    if b[9] != 0xFF or (b[12] | b[13] << 8) != 60:
+        fail('ZSM: the header %s (want the FM channels all, 60 ticks a second)' % b[9:14].hex())
+    z = dict(loop=None, fm=[], pcm=[], table={}, data=b'', psg=[], psgmask=b[10] | b[11] << 8)
     i, t = 16, 0
     while True:
         if i == loop:
@@ -519,8 +1005,9 @@ def zsm_read(b):
             for k in range(c & 0x3F):
                 z['fm'].append((t, b[i + 1 + 2 * k], b[i + 2 + 2 * k]))
             i += 1 + 2 * (c & 0x3F)
-        else:
-            fail('ZSM: a PSG write (%02X) at %d: the export has none' % (c, i))
+        else:                           # (V660) a PSG register
+            z['psg'].append((t, c, b[i + 1]))
+            i += 2
     z['ticks'] = t
     if loop and z['loop'] is None:
         fail('ZSM: the loop offset %d is not at a command' % loop)
@@ -996,7 +1483,7 @@ def main_session(con, R):
     ls = lines(con)
     if num(ls, 'CO BSS NONZERO ') != 0:
         fail('(V244) the test overlay\'s BSS not cleared at the start: %d of 64 bytes not 0' % num(ls, 'CO BSS NONZERO '))
-    ok('(V244) every overlay\'s BSS cleared at the start (64 bytes of the test\'s second overlay all 0)')
+    ok('(V244) every overlay\'s BSS cleared at the start (64 bytes of the test\'s first overlay all 0)')
     engine(ls, R)
     zsm_check(ls, R)
     editplay(ls)
@@ -1087,6 +1574,48 @@ def big_digits(bits, text):
     return got == want
 
 
+def long_view(R):
+    """(V330) LONG.VCS (72 bars: a card a bar, regions and notes over bars
+    41-72) on Tracks while it plays, against LONGE.VCS (the same tracks, no
+    notes) stopped: every header (cards 0-17 of a lane's 4 rows; the note
+    lights left out) the same pixels; the notes drawn inside their regions
+    at x 512-623; no pixel row of the lanes all ink"""
+    import ftp_shot
+    lb, _, _ = ftp_shot.load(os.path.join(R, 'LONG.RAW'))
+    eb, _, _ = ftp_shot.load(os.path.join(R, 'LONGE.RAW'))
+    bad = []
+    for t in range(8):
+        y0 = (8 + 4 * t) * 8
+        for y in range(y0, y0 + 32):
+            for c in range(18):
+                if c in (14, 15, 16, 17) and y0 + 21 <= y <= y0 + 27:
+                    continue                    # (the note lights: they change while it plays)
+                if lb[y * 80 + c] != eb[y * 80 + c]:
+                    bad.append((t, y - y0, c))
+    if bad:
+        fail('(V330) a 72-bar song on Tracks while it plays: %d header bytes differ from the same tracks with no '
+             'notes (track, row, card: %s): something drawn over the headers' % (len(bad), bad[:6]))
+    for y in range(64, 320):
+        if all(b == 0xFF for b in lb[y * 80:y * 80 + 80]):
+            fail('(V330) a 72-bar song on Tracks: pixel row %d all ink (a line run on across the lanes)' % y)
+    empty = []
+    for t in range(8):
+        y0 = (8 + 4 * t) * 8
+        for r in range(4):                      # the regions' cards: bars 41-48 ... 65-72, the last two past x 512
+            c0 = 18 + 40 + 8 * r
+            cs = range(c0 + 1, min(c0 + 7, 77))
+            if not any(lb[y * 80 + c] for y in range(y0 + 14, y0 + 30) for c in cs):
+                empty.append((t, r))
+    vis = [(t, r) for t in range(8) for r in range(4) if 18 + 40 + 8 * r + 1 < 78]
+    if [e for e in empty if e in vis]:
+        fail('(V330) a 72-bar song on Tracks: regions drawn with no notes in them (track, region): %s' % empty)
+    bb, _, _ = ftp_shot.load(os.path.join(R, 'BAR100.RAW'))
+    if not big_digits(bb, '100:2'):
+        fail('(V331) the display\'s position at bar 100, beat 2 is not "100:2" in the big digits (bar100.png)')
+    return ('long.png (V330): a 72-bar song on Tracks while it plays: the headers the same pixels as with no notes, '
+            'the notes at x 512-623 in their regions, no line run across the lanes; (V331) bar 100 shown "100:2"')
+
+
 def screens(R):
     import ftp_shot
     out = []
@@ -1131,6 +1660,7 @@ def screens(R):
         fail('drums: the rungs (snare step 5, 13; kick 1) %s, expected (8, 4, 6) for 120, 63, 100' % (rg,))
     out.append('drums.png: the kick\'s steps 1, 5, 9, 13 lit in its colour; the rungs show the velocity: 8 for 120, '
                '6 for 100, 4 for 63')
+    out.append(long_view(R))
     d = ftp_shot.load(os.path.join(R, 'DARKROLL.RAW'))
     if sum(d[2][1]) <= sum(d[2][0]):
         fail('dark: the ink is not lighter than the paper')
@@ -1370,6 +1900,14 @@ if __name__ == '__main__':
         undo(sys.argv[2], sys.argv[3])
     elif k == 'sel':
         sel(sys.argv[2], sys.argv[3])
+    elif k == 'psg':
+        psg(sys.argv[2], sys.argv[3])
+    elif k == 'rec2':
+        rec2(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
+    elif k == 'edit':
+        edit_s(sys.argv[2], sys.argv[3])
+    elif k == 'midi':
+        midi(sys.argv[2], sys.argv[3])
     elif k == 'perf':
         perf(sys.argv[2])
     elif k == 'quit':

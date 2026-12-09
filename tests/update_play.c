@@ -15,7 +15,7 @@
      aside:KB        Alt+Tab (TaskCtl TASK_ASIDE) when a file has KB
                      kilobytes (the test desktop brings it back)
      prog:KB         the screen to PROG.RAW once KB kilobytes have come
-     mk:NAME         (V289) a file of the user's, /VERANDA/APPS/NAME, made
+     mk:NAME         (V289) a file of the user's, /VERANDA/APPS/Internet/NAME, made
                      (as between Check and Update)
      cut:Kn          (V280) the power cut at the n-th step of kind K
                      (up.h's CUT): "UP CUT", then nothing more
@@ -151,7 +151,7 @@ void up_test_tick(void)
         t_aside_at = num(w + 6);
     else if (!memcmp(w, "mk:", 3)) {
         unsigned char h;
-        ChDir("/VERANDA/APPS");
+        ChDir("/VERANDA/APPS/Internet");     /* (V490: where the new file comes) */
         h = FOpen(w + 3, 'w');
         if (h >= 2 && h <= 4) {
             FWrite(h, "MINE", 4);

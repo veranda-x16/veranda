@@ -301,7 +301,14 @@ RecServe:
 	bne @nk
 	lda h_snd,y
 	sty rkey
-	jsr PcmOffPit
+	ldx _rec_t              ; (V660) a PSG track's released
+	ldy _tk_drum,x
+	cpy #3
+	bne @pc
+	jsr PsgOffPit
+	bra @pk
+@pc:	jsr PcmOffPit
+@pk:
 	ldy rkey
 	bra @nk
 @fm:	lda _v_note,x

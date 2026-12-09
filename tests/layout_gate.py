@@ -58,6 +58,27 @@ import basic_gate  # noqa: E402
 import edit_script  # noqa: E402
 
 SYSTEM = ('VERANDA.PRG', 'VERANDA.SYS', 'RBOOT', 'SHELL.cvt', 'AUTOBOOT.X16', 'Veranda Setup.cvt')
+# (V493) then the category folders: Veranda Setup's list (apps/setup/setup.c
+# cats), the programs it moves from APPS into their folders
+CATS = {}
+for _c, _ns in (('Office', 'Veranda Write,Veranda Edit,View,Veranda PDF,Veranda Calc,Calculator,Note Pad,Calendar,Dex,PhotoMgr,'
+                            'TextMgr,geoWrite'),
+                ('Internet', 'Veranda Web,Veranda FTP,Veranda Gopher,Veranda Gemini,Wikipedia,Veranda Chat,Term,'
+                              'Veranda Maps'),
+                ('AI', 'Veranda Claude,Veranda Ask'),
+                ('Graphics', 'Paint,Colour Paint,Veranda Pictures,FontEd'),
+                ('Music and Video', 'Veranda Composer,MOD Player,MIDI Player,SID Player,VIDKIT Player,Veranda Radio'),
+                ('Games', 'Lighthouse Pinball,Harbour Walls,Solitaire,geoChess'),
+                ('Programming', 'VeraBASIC,VeraBASIC Run,Veranda Console,Bird Watch'),
+                ('Tools', 'Disk Tools,Archive,About this X16,Veranda Shop')):
+    for _n in _ns.split(','):
+        CATS[(_n + '.cvt').lower()] = _c
+
+
+def in_apps(n):
+    """a program's place in APPS (V493: its category's folder, if Setup knows it)"""
+    c = CATS.get(n.lower())
+    return 'VERANDA/APPS/' + (c + '/' if c else '') + n
 PAGES = [b'The first page.', b'A second page.', b'A third page.']
 
 
@@ -121,6 +142,8 @@ def where(path, gtype):
     n = path.split('/', 1)[1]
     if '/' in n:                                        # in a folder
         top, rest = n.split('/', 1)
+        if top == 'APPS' and '/' not in rest:
+            return in_apps(rest)                        # (V493: into its category's folder)
         return 'VERANDA/.SYSTEM/TRASH/' + rest if top == 'TRASH' else path
     if n in SYSTEM:
         return path
@@ -129,7 +152,7 @@ def where(path, gtype):
     if n == 'Calculator.cvt':
         return 'VERANDA/.SYSTEM/OLD/' + n                # (APPS has it: the package's)
     if n.lower().endswith('.cvt') and gtype in (5, 6, 14):
-        return 'VERANDA/APPS/' + n
+        return in_apps(n)
     if n == 'NOTES.TXT':
         return 'DOCUMENTS/NOTES~2.TXT'                  # (taken in /DOCUMENTS)
     return 'DOCUMENTS/' + n
@@ -139,7 +162,7 @@ def check(before_json, after, console):
     before = json.load(open(before_json))
     types = before.pop('_types')
     got = inventory(after)
-    moved = 0
+    moved = twice = 0
     for p, h in sorted(before.items()):
         if not p.startswith('VERANDA/'):
             want = p
@@ -148,6 +171,7 @@ def check(before_json, after, console):
         if want not in got:
             fail('%s: not at %s after the migration' % (p, want))
         moved += want != p
+        twice += p.count('/') == 1 and want.count('/') == 3 and want.startswith('VERANDA/APPS/')   # (V493: to APPS, then its folder)
         if want.endswith('SHELL.DSK'):
             continue                                    # (the shell writes it again: the pin's folder)
         if got[want] != h:
@@ -167,8 +191,10 @@ def check(before_json, after, console):
     m = re.search(r'SETUP DONE: (\d+) moved, (\d+) left, (\d+) failed', con)
     if not m or int(m.group(3)):
         fail('the console has no "SETUP DONE: n moved, m left, 0 failed"')
-    if int(m.group(1)) != moved:
-        fail('Setup moved %s files, the inventory %d' % (m.group(1), moved))
+    if int(m.group(1)) != moved + twice:
+        fail('Setup moved %s files, the inventory %d (%d of them twice)' % (m.group(1), moved, twice))
+    if not os.path.exists(os.path.join(after, 'VERANDA', '.SYSTEM', 'FOLDERS.LOG')):
+        fail('no VERANDA/.SYSTEM/FOLDERS.LOG (V493: the category folders\' step)')
     i = con.find('SETUP DONE')
     if not re.search(r'SHELL READY 0 IN /DOCUMENTS', con[i:]):
         fail('the shell did not start in /DOCUMENTS after Setup')
@@ -188,7 +214,7 @@ def ls(card_dir, sub):
 
 
 def to_apps(p, card_dir):
-    """window 0 from /DOCUMENTS to /VERANDA/APPS; the listing of APPS"""
+    """window 0 from /DOCUMENTS to /VERANDA/APPS/Office (V493); its listing"""
     p.dbl(*S.cell(0))                                   # ".."
     p.wait(40)
     d, f = ls(card_dir, '')
@@ -200,6 +226,9 @@ def to_apps(p, card_dir):
     p.dbl(*S.cell(sysd.index('APPS')))
     p.wait(40)
     d, f = ls(card_dir, 'VERANDA/APPS')
+    p.dbl(*S.cell((['..'] + S.listing(d, f)).index('Office')))
+    p.wait(40)
+    d, f = ls(card_dir, 'VERANDA/APPS/Office')
     return ['..'] + S.listing(d, f)
 
 
@@ -270,10 +299,10 @@ def after(run, c, console):
     if run == 'look':
         has('SHELL STATUS 1 /VERANDA/.SYSTEM/TRASH: 2 files', 'SHELL DESK ACCESSORIES')
         n = int(re.search(r'SHELL DESK ACCESSORIES (\d+)', con).group(1))
-        if n < 5:
+        if n < 4:                       # (V491: those of Office; Preferences stays in APPS)
             fail('look: the desk accessories\' list has %d' % n)
         ok('the trash found in /VERANDA/.SYSTEM/TRASH (old.txt and the folder Sub, moved there); geos > desk '
-           'accessory lists %d accessories from /VERANDA/APPS' % n)
+           'accessory lists %d accessories from /VERANDA/APPS/Office' % n)
     elif run == 'note':
         has('CD:/VERANDA/APPS', 'NOTE RUNNING 1 3')
         ok('Note Pad started from /VERANDA/APPS found its Note File in /VERANDA/.SYSTEM: three pages')

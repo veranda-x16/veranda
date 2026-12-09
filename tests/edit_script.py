@@ -255,7 +255,9 @@ def dialog_session(s, files):
     console lines the dialog must log, in this order ('?': any count, '*':
     a count larger than the one before it: the root has more files than
     the filter's, TXT MD INI LOG, shows)."""
-    folder, name = 'A folder with a long name', 'Notes from the dialog.txt'
+    # (V640: the longest name the Open box lists, 62 characters (its entries
+    # hold 62): the rename command from ~VEDIT.TMP 75 bytes, cut at 70 before)
+    folder, name = 'A folder with a long name', 'Notes from the dialog - the longest name an Open box lists.txt'
     s.K(ord('n'), CTRL)                         # a new document
     s.T('Dialog test\r')
     m = Model(b'')

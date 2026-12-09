@@ -33,6 +33,13 @@
             its loop's second round) and stopped; quit
      vwav   (V233, gate composer, real time) SMP.ZSM (a sampled kick, nothing
             else) 5 s for the emulator's recording, stopped 5 s; quit
+     saverN (V350, gate saver; built with TESTFLAGS=-DMP_SAVER, which
+            leaves host and wav out for the room) MUSIC/More/DESERT.MID
+            (a note every beat) 15 s; PREFS_SAVER the screen saver N (1
+            pipes, 2 stars, 3 the clock), blankDelay 1 s: it starts by
+            itself over the song; 8 s later a Space (the key that wakes
+            it: it must not pause the song), blankDelay 0 again once it
+            is off; stopped, quit
      soak   (by hand, built with TESTFLAGS=-DMP_SOAK) MUSIC's first
             song, 20 s at most, then quit: the tick's cycles with a real
             song
@@ -230,6 +237,7 @@ static void dark(unsigned char on)
     t_gap_max = g0;
 }
 
+#ifndef MP_SAVER
 static void host(void)
 {
     unsigned char i;
@@ -399,6 +407,9 @@ static void host(void)
     }
 }
 
+#endif
+
+#ifndef MP_SAVER
 static void wavrun(void)
 {
     switch (step) {
@@ -453,6 +464,65 @@ static void wavrun(void)
         return;
     }
 }
+
+#endif
+
+#ifdef MP_SAVER
+/* (V350, gate saver) the screen saver over a song: see the top */
+static unsigned char pr[PREFS_SIZE];
+static void prefs(unsigned char delay)
+{
+    SysPrefs(PREFS_GET, pr);
+    pr[4] = delay;
+    pr[5] = 0;
+    pr[PREFS_SAVER] = (t_session[5] - '0') << 1;
+    SysPrefs(PREFS_SET, pr);
+}
+
+static void saverrun(void)
+{
+    switch (step) {
+    case 0:
+        if (!after(20))
+            return;
+        t_enter("MUSIC");
+        t_enter("More");
+        t_toggle_next();                /* (off: the one song) */
+        play("DESERT.MID");
+        prefs(1);
+        next(1);
+        return;
+    case 1:
+        if (!(screenSaver & 0x80))
+            return;
+        t_saynum("MP SAVER ON ", eng_frames);
+        next(2);
+        return;
+    case 2:
+        if (!after(480))
+            return;
+        t_saynum("MP SAVER KEY ", eng_frames);
+        __asm__("lda #32");             /* a Space, typed (the ROM's kbdbuf_put) */
+        __asm__("jsr $FEC3");
+        next(3);
+        return;
+    case 3:
+        if (screenSaver & 0x80)
+            return;
+        t_saynum("MP SAVER OFF ", eng_frames);
+        prefs(0);
+        next(4);
+        return;
+    case 4:
+        if (eng_frames < 900)
+            return;
+        t_saynum("MP SAVER END ", eng_frames);
+        t_stop();
+        t_quit();
+        return;
+    }
+}
+#endif
 
 #ifdef MP_SOAK                          /* (V233: by hand only, make test TESTFLAGS=-DMP_SOAK: the room went to vzsm) */
 /* soak: the folder MUSIC's first song, 20 s at most, then quit: the
@@ -572,8 +642,12 @@ void mp_test_tick(void)
         return;
     }
     drain();
+#ifdef MP_SAVER
+    saverrun();
+#else
     if (wav)
         wavrun();
     else
         host();
+#endif
 }

@@ -115,8 +115,7 @@ void undo_push(void)
     if (t >= NT || mdl_count(t) > NMAX)
         return;
     if (!nub) {                         /* (the banks: at the first edit) */
-        while (nub < UMAX && (b = BankAlloc(1)) != 0)
-            ub[nub++] = b;
+        nub = banks_take(ub, UMAX);     /* (V661: a free bank left, for Notes' copy) */
         if (nub < 2) {
             while (nub)
                 BankFree(ub[--nub]);

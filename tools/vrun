@@ -3,17 +3,14 @@
 #
 #   vrun [--test TEXT] [--seconds N] [--dump] <app.cvt | folder>
 #
-# An application: a fresh folder (in $TMPDIR) with the kernel and the file;
+# An application: a fresh folder (in $TMPDIR) with the kernel and the file,
+# also as AUTOSTART.cvt, which the kernel starts when it boots (V720);
 # a folder: the kernel copied into it. The kernel: $VERANDA_KERNEL (a folder
 # with VERANDA.PRG and VERANDA.SYS), else the SDK's bin/, else build/ of the
 # source tree.
 # --test: headless (no window, no sound, -warp), at most N seconds (default
 # 30); passes if the console shows TEXT (the program's LogText).
 # --dump: write dump.bin (VRAM) into the folder when the program stops.
-#
-# TODO(kernel): the application starts by itself once the kernel has an
-# auto-start file (docs/APPFORMAT.md); until then the kernel starts its
-# own first program.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 EMU=${EMU:-$HOME/Projects/x16-emulator/build/x16emu}
@@ -27,7 +24,7 @@ while [ $# -gt 1 ]; do
 		*) break ;;
 	esac
 done
-[ $# -eq 1 ] || { sed -n '2,15p' "$0" >&2; exit 2; }
+[ $# -eq 1 ] || { sed -n '2,13p' "$0" >&2; exit 2; }
 
 for k in "$VERANDA_KERNEL" "$HERE/../bin" "$HERE/../build"; do
 	if [ -n "$k" ] && [ -f "$k/VERANDA.PRG" ] && [ -f "$k/VERANDA.SYS" ]; then KERNEL=$k; break; fi
@@ -39,6 +36,7 @@ if [ -d "$1" ]; then
 else
 	DIR=$(mktemp -d "${TMPDIR:-/tmp}/vrun.XXXXXX")
 	cp "$1" "$DIR/"
+	cp "$1" "$DIR/AUTOSTART.cvt"
 fi
 cp "$KERNEL/VERANDA.PRG" "$KERNEL/VERANDA.SYS" "$DIR/"
 

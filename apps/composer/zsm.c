@@ -9,6 +9,10 @@
  *               the cycle's end, the loop point at its start); each
  *               frame's writes as YM commands, then a delay of a tick; a
  *               tick rate of 60
+ *   the PSG     (V660) a PSG track's writes (the engine logs them with
+ *               ft_colb + 512 set: a register 0-63) as ZSM's PSG commands;
+ *               the header's PSG mask the voices written; a stop cuts the
+ *               voices silent (no release tail left over the loop)
  *   the samples the slots played, each one an instrument of the PCM table
  *               (8-bit mono, its trimmed part; Loop mode looped), after
  *               the music; a hit as PCM commands: the volume (from the
@@ -38,6 +42,7 @@ static unsigned int delay, hits, cuts, lost;
 static unsigned int hit_end;            /* the frame the sample sounding ends */
 static unsigned char used[NSLOT + 1];
 static unsigned int pstop, poff;       /* (V246) a Note or Loop sample's stop tick; the hit's off tick */
+static unsigned int pmask, psgw;        /* (V660) the PSG voices written; the PSG writes */
 
 static void flush(void)
 {
@@ -123,6 +128,14 @@ static void writes(unsigned int f)
         ++lost;
     for (i = 0; i < rec_n; i = k) {
         r = ft_colb[i];
+        if (ft_colb[512 + i]) {          /* (V660) a PSG register: its command, the value */
+            put8(r & 0x3F);
+            put8(ft_colb[256 + i]);
+            pmask |= 1 << (r >> 2);
+            ++psgw;
+            k = i + 1;
+            continue;
+        }
         if (r >= 2 && r <= 7) {         /* a sample's hit: its slot, note, velocity, off tick; 7 a stop (V246) */
             if (r == 2)
                 s = ft_colb[256 + i];
@@ -149,7 +162,7 @@ static void writes(unsigned int f)
         }
         for (k = i, n = 0; k < rec_n && n < 63; ++k, ++n) {
             r = ft_colb[k];
-            if (r >= 2 && r <= 7)
+            if ((r >= 2 && r <= 7) || ft_colb[512 + k])
                 break;
         }
         put8(0x40 + n);
@@ -236,7 +249,7 @@ void zsm_write(void)
     SetPointer(PTR_BUSY);
     ferr = fn = 0;
     pos = 0;
-    delay = hits = cuts = lost = 0;
+    delay = hits = cuts = lost = pmask = psgw = 0;
     hit_end = 0;
     pstop = 0xFFFF;
     memset(used, 0, sizeof used);
@@ -280,7 +293,7 @@ void zsm_write(void)
     }
     flush();
     /* the header: "zm", version 1, the loop point, the PCM table, the FM
-       channels (all), no PSG, 60 ticks a second */
+       channels (all), the PSG voices written (V660), 60 ticks a second */
     memset(h, 0, 16);
     h[0] = 'z';
     h[1] = 'm';
@@ -288,6 +301,7 @@ void zsm_write(void)
     memcpy(h + 3, &loop, 3);
     memcpy(h + 6, &pcmoff, 3);
     h[9] = 0xFF;
+    memcpy(h + 10, &pmask, 2);
     h[12] = 60;
     if (FSeek(fh, 0, 0) || FWrite(fh, h, 16))
         ferr = 1;
@@ -305,11 +319,9 @@ void zsm_write(void)
     strcpy(ui_num(sb + strlen(sb), cuts), lost ? " cut; frames lost" : " cut short");
     co_status(sb);
 #ifdef CO_TEST
-    t_saynum("CO ZSM FRAMES ", f);
     t_saynum("CO ZSM HITS ", hits);
     t_saynum("CO ZSM CUTS ", cuts);
     t_saynum("CO ZSM LOST ", lost);
-    t_saynum("CO ZSM LOOP ", loop);
-    t_saynum("CO ZSM BYTES ", pos);
+    t_saynum("CO ZSM PSG ", psgw);
 #endif
 }

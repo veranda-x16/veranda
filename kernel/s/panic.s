@@ -13,7 +13,7 @@
 
 .export CrashInit
 .import ClearVars, k_BankCopy, kBankBase, SysLoad, SysInit, StateReset, InstallIrq, uiTimer, uiWake, AudioReset, Hooks, Silence
-.import kBlanked, kCrashPC, kCrashBank, kCrashWhy, kAppName, k_Beep, LogStr, LogNL, IsEmu
+.import kBlanked, kSaver, GoC, E_SavIrq, kCrashPC, kCrashBank, kCrashWhy, kAppName, k_Beep, LogStr, LogNL, IsEmu
 .global S_k_DoDlgBox, S_k_EnterDeskTop
 
 BOX     = $0801                 ; the dialog box's table
@@ -27,7 +27,8 @@ BOX_H   = 96
 CrashInit:
 	LoadW r0, $A000         ; the last two kernel banks (T, W) from their
 	LoadW r1, $A000         ; copy: the resident core copied the others
-	LoadW r2, 2 * $2000     ; (V62, V83)
+	LoadW r2, $2000 + W_KEEP - $A000        ; (V62, V83; V612: not bank W's
+				; end, the tasks' records: TC_CRASH)
 	lda kBankBase
 	clc
 	adc #KCOPY_BANKS - 2
@@ -39,13 +40,22 @@ CrashInit:
 	jsr AudioReset          ; (V52: the PCM stopped, the FIFO emptied; Crash
 				; left only VSYNC in IEN)
 	jsr Silence             ; (V267) the PSG's and the YM2151's notes
-	lda graphMode           ; the mode (as the crash left it, if it is one)
+	lda kSaver              ; (V350) the screen saver: its display, palette,
+	beq @sv0                ; pictures and sprites back first, all its steps
+	ora #$20                ; (bank C has no pristine copy: its state is as
+	sta kSaver              ; it was)
+@sv:	ldy #<E_SavIrq
+	jsr GoC
+	lda kSaver
+	bne @sv
+@sv0:	lda graphMode           ; the mode (as the crash left it, if it is one)
 	cmp #3
 	bcc @m
 	lda #MODE_640x480
 @m:	pha
 	jsr ClearVars           ; the system variables but the shell's path
-	FARCALL BanksInit
+	lda #TC_CRASH           ; (V612) the programs aside stay (their records
+	FARCALL k_TaskCtl       ; were not copied back), then BanksInit
 	jsr Hooks               ; (V261: not the crashed program's; InstallIrq
 	jsr InstallIrq          ; keeps the ROM's)
 	LoadW blankDelay, 600
@@ -62,7 +72,8 @@ CrashInit:
 	and #%00000011
 	tsb VERA_DC_VIDEO
 @nb0:	stz kBlanked
-@nb:	jsr StateReset
+@nb:	stz kSaver              ; (V350: the screen saver gone with it; SysInit
+	stz screenSaver         ; put the layers, the scale and sprites 8-127 back)	jsr StateReset
 	stz uiTimer
 	stz uiWake
 	cli

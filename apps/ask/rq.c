@@ -8,8 +8,17 @@
      AI.REQ     "AIREQ 1", "action <rewrite | shorten | grammar |
                 translate-en | translate-pl | summarise | ask>",
                 "question <text>" (ask), "back <its name>"
-     START.REQ  "/VERANDA/APPS/Veranda Ask" (the desktop starts it, V198)
-   and puts itself aside. Veranda Ask starts in request mode: AI.REQ and
+     START.REQ  "<its folder>/Veranda Ask" (the desktop starts it, V198;
+                V490: /VERANDA/APPS/AI, or a request naming /VERANDA/APPS,
+                which the desktop looks for by its name)
+   and puts itself aside. (V600) The action "custom" carries its own
+   task: AI.IN is the whole message, sent as it is (12,288 bytes at
+   most), AI.SYS (optional, 16,384 bytes at most: V671, in two RAM banks
+   of its own, sent as two parts) the system prompt, "title <text>" names
+   it, "answer code" makes AI.OUT the first fenced code block of the
+   answer, "auto" (V672) sends at once and uses a whole answer without the
+   user's clicks (VeraBASIC's AI help: Fix, Write, Explain; its retries).
+   Veranda Ask starts in request mode: AI.REQ and
    AI.IN are read and deleted, the conversation shows a note (what is
    asked, how many characters, the service and the model, that nothing
    goes before Send) and the message that would be sent; the toolbar has
@@ -42,36 +51,32 @@
 #pragma rodata-name ("OVL11RO")
 #pragma bss-name ("OVL11BSS")
 
-#define NACT 7
+#define NACT 8
 #define A_ASK 6
+#define A_CUSTOM 7                      /* (V600) the asker's own message and system prompt */
 #define FN dtext                        /* (a file's name: main RAM, the parser's, idle) */
 #define QMAX 200
 
 static const char *const a_word[NACT] = { "rewrite", "shorten", "grammar", "translate-en", "translate-pl",
-    "summarise", "ask" };
+    "summarise", "ask", "custom" };
 static const char *const a_name[NACT] = { "Rewrite", "Shorten", "Fix grammar and spelling",
-    "Translate into English", "Translate into Polish", "Summarise", "Ask about this text" };
-static const char *const a_task[NACT] = {
-    "Task: rewrite the text so that it reads clearly and naturally. Keep its meaning, its tone and about its length.",
-    "Task: shorten the text to about half its length. Keep its main points and its tone.",
-    "Task: correct the grammar, spelling and punctuation of the text. Change nothing else: keep its wording and style.",
-    "Task: translate the text into English.",
-    "Task: translate the text into Polish, with the Polish letters.",
-    "Task: summarise the text in a few sentences, in the text's language.",
-    "Task: answer the question below about the text, in the language of the question."
-};
+    "Translate into English", "Translate into Polish", "Summarise", "Ask about this text", "Help" };
+/* (V676) the tasks, a_task: rqsys.c, in overlay 10 (bLog), copied out with bk_get */
 
-/* the system prompt of a request (auth.c's chat sends it: rq_sn bytes) */
-const char rq_sys[] =
-    "You are a writing assistant inside Veranda Write, a word processor on a Commander X16. "
-    "The user's message has a task and a text between a line <<<TEXT and a line TEXT>>>. "
-    "Return only the result: no introduction, no comment, no quotation marks around it, "
-    "not the markers, no Markdown (no headings, no * or ** for emphasis, no tables, no code blocks). "
-    "Keep the text's paragraphs: one line break between two paragraphs. "
-    "Keep the text's language unless the task is to translate it. "
-    "Use plain characters only (letters, also Polish ones, digits, punctuation); no emoji.";
+/* (V671) the system prompts, rq_sys and rq_gen: rqsys.c, in overlay 10's bank (bLog) for this one's room */
+
+
 
 static unsigned char act, ph, nbtn;     /* the action; the phase (P_*); the toolbar's buttons */
+static char ttl[41];                    /* (V600) a custom request's title */
+static unsigned char acode;             /* (V600) "answer code": AI.OUT the first fenced block */
+static unsigned int tmax;               /* text_in's bytes at most */
+static unsigned char tb;                /* (V671) text_in into these RAM banks (AI.SYS), 0: the open message */
+static unsigned char rinput;            /* (V676) "input": the user types the message's end in the field */
+static const char *aname(void)
+{
+    return act == A_CUSTOM ? ttl : a_name[act];
+}
 static unsigned char nre;               /* (V201) the modem started again at a Send */
 static unsigned int um, tlen;           /* the request's message in the store; the text's bytes */
 static char back[18];                   /* the program to bring back (its name) */
@@ -134,6 +139,7 @@ static void finish(void)
     if (rh)
         FClose(rh);
     rh = 0;
+    del("AI.SYS");                      /* (V600: never left on the card) */
     vr_cdback();
     turn_stop();
     net_stop();
@@ -243,10 +249,18 @@ static unsigned char text_in(unsigned char h)
                 continue;
             line[n++] = c;
         }
-        tlen += n;
-        if (tlen > 8192)
+        if (tlen + n > tmax)
             return 0;
-        st_append(line, n);
+        if (tb) {                       /* (V671: AI.SYS into its banks) */
+            i = 0x2000 - (tlen & 0x1FFF);
+            if (i > n)
+                i = n;
+            bk_put(tb + (tlen >> 13), tlen & 0x1FFF, line, i);
+            if (n > i)
+                bk_put(tb + (tlen >> 13) + 1, 0, line + i, n - i);
+        } else
+            st_append(line, n);
+        tlen += n;
         if (k < 128)
             return 1;
     }
@@ -256,13 +270,15 @@ static unsigned char text_in(unsigned char h)
    is one: its note and its message in the store, msg the status bar's */
 void rq_start(void)
 {
-    unsigned char h, i, v = 0;
+    unsigned char h, hs, i, v = 0;
     unsigned int n;
     char *p, *e, *q = 0;
     rqm = rqa = rh = ph = nbtn = nre = 0;
     act = 0xFF;
-    back[0] = 0;
-    rq_sn = sizeof rq_sys - 1;
+    back[0] = ttl[0] = acode = tb = rq_auto = rqgo = rq_pb = rinput = 0;
+    rq_sb = bLog;
+    rq_sa = (unsigned int)rq_sys - 0xA000;  /* ovl-ok: its address only (overlay 10's, bLog: auth.c sends it from there) */
+    rq_sn = rq_sysn;
     h = fo("AI.REQ", 'r');
     if (!h) {
         vr_cdback();
@@ -290,6 +306,23 @@ void rq_start(void)
             q = p + 9;
         else if (!memcmp(p, "back ", 5) && strlen(p + 5) < sizeof back)
             strcpy(back, p + 5);
+        else if (!memcmp(p, "title ", 6))   /* (V600: a custom request's) */
+            strncpy(ttl, p + 6, sizeof ttl - 1);
+        else if (!strcmp(p, "answer code"))
+            acode = 1;
+        else if (!strcmp(p, "auto"))    /* (V672) */
+            rq_auto = 1;
+        else if (!strcmp(p, "input"))   /* (V676) the message's end typed here */
+            rinput = 1;
+        else if (!strcmp(p, "input optional"))
+            rinput = 2;                 /* (V680) or nothing typed */
+    }
+    if (act == A_CUSTOM) {
+        if (!ttl[0])
+            strcpy(ttl, a_name[A_CUSTOM]);
+        ttl[sizeof ttl - 1] = 0;
+        rq_sa = (unsigned int)rq_gen - 0xA000;  /* ovl-ok: its address only (bLog's) */
+        rq_sn = rq_genn;
     }
 #ifdef CLAUDE_TEST
     strcpy(line, "CL RQ REQUEST ");
@@ -322,17 +355,54 @@ void rq_start(void)
         return;
     strcpy(line, back[0] ? back : "A program");
     strcat(line, " asks: ");
-    strcat(line, a_name[act]);
+    strcat(line, aname());
     strcat(line, ". The message below goes to OpenAI (");
     service();
     strcat(line, ") only when you click Send. ");
     st_append(line, strlen(line));
     app("Cancel or Esc goes back with no change. Nothing of it is kept in Chats.");
     st_close();
-    /* the message sent: the task, the question, the text between its markers */
+    /* (V671) a custom request's AI.SYS: into two RAM banks of its own (not
+       the conversation's 24 KB); a note says how long it is. (V676) Sent
+       at the start of the user's message itself (auth.c: rq_pb, rq_pn,
+       rq_p2, then the message from the conversation), not as the
+       instructions: the ChatGPT plan's endpoint does not give a request's
+       own instructions to the model; the instructions are rq_gen */
+    if (act == A_CUSTOM && (hs = fo("AI.SYS", 'r')) != 0) {
+        tb = BankAlloc(2);
+        tmax = 16384;
+        i = tb ? text_in(hs) : 2;
+        FClose(hs);
+        del("AI.SYS");
+        if (i != 1) {
+            if (h)
+                FClose(h);
+            del("AI.IN");
+            st_clear();
+            if (i)
+                fail("memory", "Not enough memory for the request's instructions", "(2 RAM banks): quit a program put aside.");
+            fail("too-long", "The text is too long for Veranda Ask:", "(its instructions: 16,384 at most).");
+        }
+        rq_pb = tb;
+        rq_pn = tlen > 0x2000 ? 0x2000 : tlen;
+        rq_p2 = tlen - rq_pn;
+        st_open(K_NOTE);
+        strcpy(line, "With it go its own instructions, ");
+        cnum(line + strlen(line), tlen);
+        strcat(line, " characters (what the program is about).");
+        st_append(line, strlen(line));
+        st_close();
+        tb = 0;
+    }
+    tmax = act == A_CUSTOM ? 12288 : 8192;
+    /* the message sent: the task, the question, the text between its markers
+       (V600: custom, AI.IN as it is) */
     st_open(K_USER);
-    um = st_cur;
-    app(a_task[act]);
+    rq_um = um = st_cur;
+    bk_get(bLog, (unsigned int)&a_task[act] - 0xA000, &p, 2);  /* ovl-ok: read from its bank (bLog) */
+    bk_get(bLog, (unsigned int)p - 0xA000, line, 199);         /* ovl-ok: the same */
+    line[199] = 0;
+    st_append(line, strlen(line));
     if (act == A_ASK) {
         app("\nQuestion: ");
         for (p = q; *p; ++p)            /* (the question's control characters dropped) */
@@ -341,26 +411,31 @@ void rq_start(void)
         strcpy(line, q);
         st_append(line, strlen(line));
     }
-    app("\n\n<<<TEXT\n");
+    if (act != A_CUSTOM)
+        app("\n\n<<<TEXT\n");
+    tlen = 0;
     i = h ? text_in(h) : 1;
     if (h)
         FClose(h);
     del("AI.IN");
     if (!i) {
         st_clear();
-        fail("too-long", "The text is too long for Veranda Ask:", "8,192 characters at most. Choose less.");
+        fail("too-long", "The text is too long for Veranda Ask:", act == A_CUSTOM ? "12,288 characters at most."
+                                                                                  : "8,192 characters at most. Choose less.");
     }
     if (!tlen) {
         st_clear();
         fail("no-text", "There is no text to send.", "Choose some text first.");
     }
-    app("\nTEXT>>>");
+    if (act != A_CUSTOM)
+        app("\nTEXT>>>");
     st_close();
     vr_cdback();
-    strcpy(msg, a_name[act]);
+    strcpy(msg, aname());
     strcat(msg, ": ");
     p = cnum(msg + strlen(msg), tlen);
-    strcpy(p, " characters. Send, or Cancel (Esc).");
+    strcpy(p, rinput == 2 ? " characters. Type what to change (or nothing), then Send."
+              : rinput ? " characters. Type what the program should do, then Send." : " characters. Send, or Cancel (Esc).");
 #ifdef CLAUDE_TEST
     strcpy(line, "CL RQ SHOWN ");
     unum(line + strlen(line), tlen);
@@ -404,6 +479,8 @@ void rq_bar(void)
 #endif
     }
     rqm = ph == P_READY ? 2 : 1;
+    if (rq_auto && tstate == T_IDLE)    /* (V672) Send at once; a whole answer used */
+        rqgo = ph == P_ASK ? RA_SEND : ph == P_READY ? RA_USE : 0;
     nbtn = 0;
     if (ph == P_READY) {
         btn(1, 10, "Use this", RA_USE);
@@ -415,7 +492,7 @@ void rq_bar(void)
         btn(10, 8, "Cancel", RA_CANCEL);
         x = 19;
     }
-    strcpy(line, a_name[act]);
+    strcpy(line, aname());
     strcat(line, " - ");                /* (the service: in the note) */
     strcat(line, C.srv ? C.mslug : C.mname);
     put(x, TOOLY + 4, line, 79 - x, 0);
@@ -448,12 +525,47 @@ void rq_key(void)
     else if (m & 2) {
         if (k == 17)
             rqa = RA_CANCEL;            /* (Ctrl+Q: Quit, which is Cancel) */
+        else if (k == 22 && rinput)
+            rqa = RA_PASS;              /* (V676: Ctrl+V into the field) */
     } else if (tstate != T_IDLE)
         ;
+    else if (rinput && (k != 13 || (m & 1)))
+        rqa = RA_PASS;                  /* (V676: typing into the field; Shift+Return a new line) */
     else if (k == 13)
         rqa = ba[0];                    /* (Return: the first button) */
     else if ((k | 32) == 't' && ph == P_READY)
         rqa = RA_SEND;
+}
+
+/* (V676, auth.c's chat through ovq) a custom request's one message, onto
+   parts[nparts ...]: {"role":"user","content":"AI.SYS (its two banks), a
+   blank line, the message (the conversation's, in parts that do not cross
+   its banks)"} (the literals: tok.c's rq_lit, main RAM) */
+static void __fastcall__ pt(unsigned char b, unsigned char fl, unsigned int a, unsigned int n)
+{
+    struct part *q = &parts[nparts++];
+    q->bank = b;
+    q->fl = fl;
+    q->a = a;
+    q->n = n;
+}
+
+void rq_msg(void)
+{
+    unsigned int a, n, k;
+    pt(0, P_RAW, (unsigned int)rq_lit, PZ);
+    pt(rq_pb, P_JSON, 0, rq_pn);
+    if (rq_p2)
+        pt(rq_pb + 1, P_JSON, 0, rq_p2);
+    pt(0, P_RAW, (unsigned int)rq_lit + RQL_NL, PZ);
+    st_msg(rq_um);
+    for (a = rq_um + 3, n = st_n; n; a += k, n -= k) {
+        k = 0x2000 - (a & 0x1FFF);
+        if (k > n)
+            k = n;
+        pt(sbank + (a >> 13), P_JSON, a & 0x1FFF, k);
+    }
+    pt(0, P_RAW, (unsigned int)rq_lit + RQL_END, PZ);
 }
 
 /*---------------------------------------------------------------- what is done */
@@ -467,6 +579,22 @@ static unsigned char __fastcall__ at(unsigned int a)
     return rbuf[0];
 }
 
+/* (V600) at s a line that starts with ``` ? */
+static unsigned char __fastcall__ fenced(unsigned int s, unsigned int e)
+{
+    return s + 3 <= e && at(s) == '`' && at(s + 1) == '`' && at(s + 2) == '`';
+}
+
+/* (V600) the next line's start after s (e at most) */
+static unsigned int __fastcall__ nextl(unsigned int s, unsigned int e)
+{
+    while (s < e && at(s) != '\n')
+        ++s;
+    return s < e ? s + 1 : e;
+}
+
+static unsigned char fence;             /* (V600) out_write found a fenced block (answer code) */
+
 static unsigned int out_write(unsigned char h)
 {
     unsigned int a, e, k, i, n = 0;
@@ -474,7 +602,19 @@ static unsigned int out_write(unsigned char h)
     st_msg(t_rmsg);
     a = t_rmsg + 3;
     e = a + st_n;
-    if (st_n >= 8) {
+    fence = 0;
+    if (acode) {                        /* (V600) the first fenced block's lines, when there is one */
+        for (k = a; k < e && !fenced(k, e); k = nextl(k, e))
+            ;
+        if (k < e) {
+            fence = 1;
+            a = k = nextl(k, e);
+            while (k < e && !fenced(k, e))
+                k = nextl(k, e);
+            e = k;
+        }
+    }
+    if (st_n >= 8 && !fence) {
         st_copy(a, (char *)rbuf, 8);
         if (!memcmp(rbuf, "<<<TEXT\n", 8))
             a += 8;
@@ -482,8 +622,8 @@ static unsigned int out_write(unsigned char h)
         if (!memcmp(rbuf + 1, "TEXT>>>", 7))
             e -= 7;
     }
-    for (;;) {                          /* (blank lines and spaces at both ends) */
-        while (a < e && ((c = at(a)) == '\n' || c == ' '))
+    for (;;) {                          /* (blank lines and spaces at both ends; a block's indentation kept) */
+        while (a < e && ((c = at(a)) == '\n' || (c == ' ' && !fence)))
             ++a;
         if (a < e && ((c = at(e - 1)) == '\n' || c == ' '))
             --e;
@@ -532,7 +672,24 @@ void rq_do(void)
         if (h != NET_READY) {
             strcpy(msg, "Looking for the modem: Send again in a moment.");
             c_ui = 1;
+            if (rq_auto)
+                rqgo = RA_SEND;         /* (V672: again at the next pass) */
             return;
+        }
+        if (rinput) {                   /* (V676) the field's text: the message's end */
+            if (!in_len && rinput == 1) {
+                strcpy(msg, "Type what the program should do, then Send.");
+                c_ui = 1;
+                return;
+            }
+            if (in_len) {               /* (V680: "input optional": nothing typed, nothing added) */
+                st_cur = um;            /* (the message is the last: it grows) */
+                app("\n");
+                st_append(inbuf, in_len);
+                st_close();
+            }
+            in_len = in_cur = rinput = 0;
+            inbuf[0] = 0;
         }
         st_kind(um, K_USER);            /* (left out by a turn that failed) */
         a = st_msg(um);
@@ -560,6 +717,8 @@ void rq_do(void)
             rl("model", g_slug);
             unum(msg, n);
             rl("bytes", msg);
+            if (acode)
+                rl("code", fence ? "1" : "0");
         }
         finish();
     }

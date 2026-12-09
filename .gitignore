@@ -13,3 +13,7 @@ apps/*/*.bin
 apps/*/*.bin.*
 apps/*/*.cvt
 shell/icons3?.bin
+# (V720) the SDK templates built in place
+sdk/template/*/*.bin
+sdk/template/*/*.cvt
+sdk/template/c/alerticon.c

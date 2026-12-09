@@ -22,6 +22,7 @@ for index.
 import io
 import os
 import random
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -115,6 +116,76 @@ def idct(c):
     return out
 
 
+def fold(scale):
+    """(V321) the coefficients of a block decoded at 1/2 (scale 4: 4 x 4
+    samples) or 1/4 (2: 2 x 2): the frequencies below 4 alone, in the top
+    left 4 x 4 (libjpeg's way of a reduced IDCT: the higher ones' aliases
+    left out, a low-pass); with AAN's scales every frequency's weight in the
+    4-point transform is G(u) / 2 sqrt 2, so it is the 8-point one's 2 x 2
+    means but for those; at 1/4 the frequency 2 is dropped too (the 2-point
+    transform does not use it). natural index -> (index, 1) or None"""
+    out = []
+    for i in range(64):
+        u, v = i & 7, i >> 3
+        ok = u < 4 and v < 4 and not (scale == 2 and (u == 2 or v == 2))
+        out.append((i, 1) if ok else None)
+    return out
+
+
+FOLD = {4: fold(4), 2: fold(2)}
+
+
+def idct4p(a):
+    """(V321) the 4-point pass: a0-a3 (the folded frequencies) -> 4 samples"""
+    t = mul(a[2], 181)
+    e0, e1 = w16(a[0] + t), w16(a[0] - t)
+    o0 = w16(mul(a[1], 237) + mul(a[3], 98))         # (each product alone: jpegcore.s's tables)
+    o1 = w16(mul(a[1], 98) - mul(a[3], 237))
+    return [w16(e0 + o0), w16(e1 + o1), w16(e1 - o1), w16(e0 - o0)]
+
+
+def desc4(v):
+    """(V321) a reduced transform's sample: its DC was biased by 4112 (16, the
+    rounding, and 128 * 32): v >> 5, 0-255"""
+    return 0 if v < 0 else 255 if v >= 8192 else v >> 5
+
+
+def idct4(c):
+    """(V321) a block at 1/2: the folded 4 x 4 (at natural indices v * 8 + u)
+    -> 16 samples, columns then rows (the DC biased: desc4)"""
+    c = list(c)
+    c[0] = w16(c[0] + 4112)
+    ws = [0] * 32
+    for u in range(4):
+        o = idct4p([c[v * 8 + u] for v in range(4)])
+        for v in range(4):
+            ws[v * 8 + u] = o[v]
+    out = []
+    for v in range(4):
+        out += [desc4(x) for x in idct4p(ws[v * 8:v * 8 + 4])]
+    return out
+
+
+def idct2p(a0, a1, a3):
+    """(V321) the 2-point pass of the folded frequencies 0, 1, 3"""
+    h = mul2(a1, 167, a3, -69)
+    return [w16(a0 + h), w16(a0 - h)]
+
+
+def idct2(c):
+    """(V321) a block at 1/4: 4 samples (2 x 2; the DC biased: desc4)"""
+    c = list(c)
+    c[0] = w16(c[0] + 4112)
+    ws = [0] * 16
+    for u in (0, 1, 3):
+        o = idct2p(c[u], c[8 + u], c[24 + u])
+        ws[u], ws[8 + u] = o
+    out = []
+    for v in range(2):
+        out += [desc4(x) for x in idct2p(ws[v * 8], ws[v * 8 + 1], ws[v * 8 + 3])]
+    return out
+
+
 def tables():
     rcr = [(91881 * (i - 128) + 32768) >> 16 for i in range(256)]
     bcb = [(116130 * (i - 128) + 32768) >> 16 for i in range(256)]
@@ -195,11 +266,14 @@ def extend(v, s):
     return v - (1 << s) + 1 if s and v < (1 << (s - 1)) else v
 
 
-def parse(data):
+def parse(data, prog=False):
+    """the header; prog (V453, JPG_PROG: Veranda Pictures): a progressive
+    picture's first scan (all the DC, interleaved, Ah 0) taken, j['prog']
+    and j['al'] its Al"""
     if data[:2] != b'\xff\xd8':
         raise Bad(2)
     p = 2
-    j = {'qt': {}, 'dc': {}, 'ac': {}, 'dri': 0}
+    j = {'qt': {}, 'dc': {}, 'ac': {}, 'dri': 0, 'prog': False}
     while True:
         while p < len(data) and data[p] != 0xFF:
             p += 1
@@ -242,7 +316,13 @@ def parse(data):
                 j['ac' if tc else 'dc'][th] = huff(counts, syms)
         elif m == 0xDD:
             j['dri'] = (seg[0] << 8) | seg[1]
-        elif m in (0xC0, 0xC1):
+        elif m == 0xE1 and len(seg) >= 20:
+            o = exif(seg)
+            if o:
+                j['orient'] = o
+            j.update(exif_info(seg))
+        elif m in (0xC0, 0xC1) or (prog and m == 0xC2):
+            j['prog'] = m == 0xC2
             if seg[0] != 8:
                 raise Bad(E_BIG)
             j['h'] = (seg[1] << 8) | seg[2]
@@ -256,11 +336,99 @@ def parse(data):
                 raise Bad(E_DATA)
             ns = seg[0]
             j['scan'] = [(seg[1 + 2 * k], seg[2 + 2 * k] >> 4, seg[2 + 2 * k] & 15) for k in range(ns)]
+            if j['prog'] and ns == len(j['comps']):
+                ss, se, a = seg[1 + 2 * ns], seg[2 + 2 * ns], seg[3 + 2 * ns]
+                if ss or se or a >> 4:
+                    raise Bad(E_PROG)
+                j['al'] = a & 15
             j['data'] = p
             return j
 
 
-def check(j):
+def exif(seg):
+    """(V322) an APP1 segment's EXIF orientation (IFD0's tag 0x0112, a SHORT,
+    1-8), as jpghdr.c reads it; None when it has none"""
+    if seg[:6] != b'Exif\0\0' or seg[6:8] not in (b'II', b'MM'):
+        return None
+    mm = seg[6:8] == b'MM'
+
+    def u16(i):
+        return (seg[i] << 8 | seg[i + 1]) if mm else (seg[i] | seg[i + 1] << 8)
+    if u16(8) != 42:
+        return None
+    hi, lo = (u16(10), u16(12)) if mm else (u16(12), u16(10))
+    off = lo
+    if hi or off < 8 or off - 8 > len(seg) - 14:
+        return None
+    p = 6 + off
+    if len(seg) - p < 2:
+        return None
+    k = u16(p)
+    p += 2
+    while k and len(seg) - p >= 12:
+        tag, typ, v = u16(p), u16(p + 2), u16(p + 8)
+        if tag == 0x0112 and typ == 3 and 1 <= v <= 8:
+            return v
+        p += 12
+        k -= 1
+    return None
+
+
+def exif_info(seg):
+    """(V452, JPG_INFO) IFD0's Make, Model and DateTime (ASCII) as jpghdr.c
+    reads them: up to 23 characters, a value of 4 bytes or fewer in its
+    entry, else at its offset when that is past the entries (read as the
+    segment streams); {'make': ...} for those found"""
+    out = {}
+    if seg[:6] != b'Exif\0\0' or seg[6:8] not in (b'II', b'MM'):
+        return out
+    mm = seg[6:8] == b'MM'
+
+    def u16(i):
+        return (seg[i] << 8 | seg[i + 1]) if mm else (seg[i] | seg[i + 1] << 8)
+    if u16(8) != 42:
+        return out
+    hi, lo = (u16(10), u16(12)) if mm else (u16(12), u16(10))
+    off = lo
+    if hi or off < 8 or off - 8 > len(seg) - 14:
+        return out
+    p = 6 + off
+    if len(seg) - p < 2:
+        return out
+    k = u16(p)
+    p += 2
+    at = off + 2
+    names = {0x010F: 'make', 0x0110: 'model', 0x0132: 'date'}
+    pend = {}
+    while k and len(seg) - p >= 12:
+        tag, typ, c1, c2, v, v2 = u16(p), u16(p + 2), u16(p + 4), u16(p + 6), u16(p + 8), u16(p + 10)
+        cnt = 0xFFFF if (c1 if mm else c2) else (c2 if mm else c1)
+        if tag in names and typ == 2 and cnt and cnt != 0xFFFF:
+            if cnt <= 4:
+                out[names[tag]] = seg[p + 8:p + 8 + cnt].split(b'\0')[0].decode('latin-1')
+            else:
+                o = (v2 if not v else 0) if mm else (v if not v2 else 0)
+                pend[names[tag]] = (o, cnt)
+        p += 12
+        at += 12
+        k -= 1
+    order = ['make', 'model', 'date']
+    while True:
+        c = [n for n in order if n in pend and pend[n][0] >= at]
+        if not c:
+            break
+        n = min(c, key=lambda n: (pend[n][0], order.index(n)))
+        o, cnt = pend.pop(n)
+        q = 6 + at + (o - at)                   # (the bytes skipped while there are any)
+        q = min(q, len(seg))
+        at = q - 6
+        got = seg[q:q + cnt]
+        at += len(got)
+        out[n] = got[:23].split(b'\0')[0].decode('latin-1')
+    return out
+
+
+def check(j, maxw=MAXW):
     w, h, comps = j['w'], j['h'], j['comps']
     if not w or not h:
         raise Bad(E_DATA)
@@ -271,7 +439,7 @@ def check(j):
             raise Bad(E_BIG)
     elif len(comps) != 1:
         raise Bad(E_BIG)
-    if w > MAXW * 8:
+    if w > maxw * 8:
         raise Bad(E_BIG)
 
 
@@ -283,19 +451,39 @@ def scale_for(w, h):
     return k
 
 
-def decode(data):
+def scale_to(w, h, ow, oh):
+    """(V321, JPG_SCALED: Veranda Pictures) the largest reduction (1, 2, 4 or
+    8) whose decoded size is still at least the size shown"""
+    k = 8
+    while k > 1 and ((w + k - 1) // k < ow or (h + k - 1) // k < oh):
+        k //= 2
+    return k
+
+
+def decode(data, k=None, planes=None, prog=False):
     """(mode, pw, ph, rows of (r, g, b)): pw, ph the decoded size (1/8 of it
-    when the picture is shown at 1/8 or less)"""
-    j = parse(data)
-    check(j)
+    when the picture is shown at 1/8 or less; k: 1 or 8, given, else as
+    Veranda Gemini shows it; V321: 2 and 4 too, the reduced transforms);
+    planes: the work area's room for an MCU row (Gemini's when None);
+    prog (V453): a progressive picture's first scan, its DC alone, at 1/8"""
+    if planes is None:
+        planes = PLANES
+    maxw = planes // 24
+    j = parse(data, prog)
+    if j['prog']:
+        k = 8
+    check(j, maxw)
     w, h, comps = j['w'], j['h'], j['comps']
-    k = scale_for(w, h)
+    if k is None:
+        k = scale_for(w, h)
+    elif (w + k - 1) // k > maxw:
+        raise Bad(E_BIG)
     bs = 8 // k                         # a block's samples across
     hmax = max(c[1] for c in comps) if len(comps) == 3 else 1
     vmax = max(c[2] for c in comps) if len(comps) == 3 else 1
     mw, mh = 8 * hmax, 8 * vmax
     mx, my = (w + mw - 1) // mw, (h + mh - 1) // mh
-    if mx * hmax * bs * vmax * bs + (mx * bs * 2 * bs if len(comps) == 3 else 0) > PLANES:
+    if mx * hmax * bs * vmax * bs + (mx * bs * 2 * bs if len(comps) == 3 else 0) > planes:
         raise Bad(E_BIG)
     qs = {}
     for t, q in j['qt'].items():
@@ -303,6 +491,7 @@ def decode(data):
         for i in range(64):
             qs[t][i] = ((q[i] * AAN[ZZ[i]] + 2048) >> 12) & 0xFFFF
     planes = []
+    fz = FOLD.get(bs)
     for ci, c in enumerate(comps):
         hc, vc = (c[1], c[2]) if len(comps) == 3 else (1, 1)
         planes.append([[0] * (mx * hc * bs) for _ in range(my * vc * bs)])
@@ -319,7 +508,7 @@ def decode(data):
             for ci, c in enumerate(comps):
                 hc, vc = (c[1], c[2]) if len(comps) == 3 else (1, 1)
                 td, ta = order[c[0]]
-                if c[3] not in qs or td not in j['dc'] or ta not in j['ac']:
+                if c[3] not in qs or td not in j['dc'] or (ta not in j['ac'] and not j['prog']):
                     raise Bad(E_DATA)
                 q = qs[c[3]]
                 for by in range(vc):
@@ -329,8 +518,8 @@ def decode(data):
                             raise Bad(E_DATA)
                         pred[ci] = w16(pred[ci] + extend(bits.get(s), s))
                         coef = [0] * 64
-                        coef[0] = w16(pred[ci] * q[0])
-                        kk = 1
+                        coef[0] = w16(w16(pred[ci] << j.get('al', 0)) * q[0])
+                        kk = 64 if j['prog'] else 1
                         while kk < 64:
                             rs = decsym(bits, j['ac'][ta])
                             r, s = rs >> 4, rs & 15
@@ -345,11 +534,18 @@ def decode(data):
                             v = extend(bits.get(s), s)
                             if bs == 8:
                                 coef[ZZ[kk]] = w16(v * q[kk])
+                            elif fz and fz[ZZ[kk]]:
+                                i, sg = fz[ZZ[kk]]
+                                coef[i] = w16(coef[i] + sg * w16(v * q[kk]))
                             kk += 1
-                        if kk > 64:
+                        if kk > 64 and not j['prog']:
                             raise Bad(E_DATA)
                         if bs == 8:
                             out = idct(coef)
+                        elif bs == 4:
+                            out = idct4(coef)
+                        elif bs == 2:
+                            out = idct2(coef)
                         else:
                             out = [desc(coef[0])]
                         py, px = (y * vc + by) * bs, (x * hc + bx) * bs
@@ -469,6 +665,27 @@ def make(kind):
         scene(400, 250, 7).resize((3200, 2000), Image.BILINEAR).save(b, 'JPEG', quality=60, subsampling=2)
     elif kind == 'progressive':
         scene(200, 120, 8).save(b, 'JPEG', quality=85, progressive=True)
+    elif kind == 'progbig':         # (V453) a phone photograph's size, progressive: its DC is 320 x 240
+        scene(320, 240, 14).resize((2560, 1920), Image.BILINEAR).save(b, 'JPEG', quality=50, progressive=True)
+    elif kind == 'proggray':
+        scene(300, 200, 15).convert('L').save(b, 'JPEG', quality=80, progressive=True)
+    elif kind == 'photo1024':       # (V321) a web photograph's size: 1024 x 768, grain, decoded at 1/2
+        from PIL import ImageFilter
+        r = random.Random(12)
+        im = scene(1024, 768, 12)
+        n = Image.frombytes('L', im.size, bytes(r.randrange(256) for _ in range(1024 * 768)))
+        im = Image.blend(im, Image.merge('RGB', (n, n, n)).filter(ImageFilter.GaussianBlur(0.6)), 0.25)
+        im.save(b, 'JPEG', quality=85, subsampling=2)
+    elif kind.startswith('exif'):   # (V322) exif<orientation><II|MM>: an APP1 before the frame
+        o, mm = int(kind[4]), kind[5:] == 'MM'
+        scene(60, 40, 13).save(b, 'JPEG', quality=80)
+        d = b.getvalue()
+        e = '>' if mm else '<'
+        tiff = (b'MM' if mm else b'II') + struct.pack(e + 'HI', 42, 8) + struct.pack(e + 'H', 2)
+        tiff += struct.pack(e + 'HHI', 0x010F, 2, 4) + b'X16\0'          # (Make, before the orientation)
+        tiff += struct.pack(e + 'HHIH', 0x0112, 3, 1, o) + b'\0\0' + struct.pack(e + 'I', 0)
+        app1 = b'Exif\0\0' + tiff
+        return d[:2] + b'\xff\xe1' + struct.pack('>H', len(app1) + 2) + app1 + d[2:]
     elif kind == 'corrupt':
         scene(200, 120, 9).save(b, 'JPEG', quality=85)
         d = bytearray(b.getvalue())

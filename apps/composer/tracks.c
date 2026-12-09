@@ -29,7 +29,9 @@
 static unsigned int ph_x = 0xFFFF;
 static unsigned char lights[NT];        /* the note lights shown */
 static unsigned char vdrag = 0xFF;      /* the track whose volume is dragged */
-static unsigned char rdrag;             /* reg.c has the drag */
+static unsigned char rdrag;             /* reg.c has the drag (V695: 2 once past DSLOP) */
+static unsigned char px0, py0;          /* (V695) the press (low bytes): a click moves nothing, only a drag */
+#define DSLOP   4
 
 static void clear(unsigned int l, unsigned int t, unsigned int r, unsigned int b)
 {
@@ -52,7 +54,7 @@ void trk_sound(void)
     unsigned char t = t_sound;
     if (trk[t].kind == 1)
         strcpy(gm, "FM drum kit");
-    else if (trk[t].custom == 2)
+    else if (trk[t].custom == 2 || trk[t].kind == K_PSG)   /* (V660: a PSG sound's name its preset's) */
         strcpy(gm, trk[t].pname);
     else {
         gm_prog = trk[t].prog;
@@ -277,6 +279,8 @@ void tracks_press(void)
     }
     if (cy >= 6 && cy < 8 && cx >= T0) {        /* the cycle band, the ruler: reg.c */
         rdrag = 1;
+        px0 = (unsigned char)x;
+        py0 = (unsigned char)y;
         REG(reg_press);
         info();
         return;
@@ -317,6 +321,8 @@ void tracks_press(void)
         if (t != cur_t)
             select_track(t);
         rdrag = 1;
+        px0 = (unsigned char)x;
+        py0 = (unsigned char)y;
         REG(reg_press);
         return;
     }
@@ -334,8 +340,15 @@ void tracks_press(void)
 
 void tracks_drag(void)
 {
-    if (rdrag)
+    if (rdrag) {
+        if (rdrag == 1) {               /* (V695) not before the pointer has gone DSLOP from the press */
+            if ((unsigned char)((unsigned char)ev_x - px0 + DSLOP) <= 2 * DSLOP
+                && (unsigned char)((unsigned char)ev_y - py0 + DSLOP) <= 2 * DSLOP)
+                return;
+            rdrag = 2;
+        }
         REG(reg_drag);
+    }
     else if (vdrag != 0xFF)
         vol_at(vdrag);
     else if (tone_on && ev_y >= (INFO + 2) * 8) {
@@ -391,11 +404,8 @@ void tracks_tick(void)
 {
     int xp = x_of(e_now);
     unsigned int x = xp < T0 * 8 || xp >= (T0 + TW) * 8 ? 0xFFFE : (unsigned int)xp;
-    unsigned char t, c, n[NT];
-    memset(n, 0, NT);
-    for (c = 0; c < 8; ++c)
-        if (v_note[c] != 0xFF && n[v_trk[c] & 7] < 4)
-            ++n[v_trk[c] & 7];
+    unsigned char t, n[NT];
+    eng_lights(n);                      /* (V660: the FM channels and the PSG voices) */
     for (t = 0; t < NT; ++t)
         if (n[t] != lights[t])
             light(t, n[t]);

@@ -598,7 +598,7 @@ struct menu6 { unsigned char top, bottom; unsigned int left, right; unsigned cha
    server's, an upload from the card's) */
 #define IH 14
 static struct menu2 mftp = { 14, 14 + 2 * IH, 0, 0, VERTICAL | 2, {
-    { "About Veranda FTP", MENU_ACTION, m_about }, { "\x1f" "Quit", MENU_ACTION, m_quit } } };
+    { "About Veranda FTP", MENU_ACTION, m_about }, { "\x1f" "Quit\tCtrl Q", MENU_ACTION, m_quit } } };
 static struct menu3 mconn = { 14, 14 + 3 * IH, 0, 0, VERTICAL | 3, {
     { "Sites...", MENU_ACTION, m_sites }, { "\x1f" "Connect", MENU_ACTION, m_connect },
     { "Disconnect", MENU_ACTION, m_disconnect } } };
@@ -781,6 +781,9 @@ static void press(void)
 static void key(void)
 {
     unsigned char k = keyData;
+    if ((keyDataMods & (2 | KEYM_ARROW)) == 2)
+        return;                         /* (V520) Ctrl + a letter: not the F keys and arrows that share its
+                                           code (Ctrl O was F8, Delete); Ctrl Q is the menu's (the kernel's) */
     if (page) {
         ov2(sites_key);
         after_sites();

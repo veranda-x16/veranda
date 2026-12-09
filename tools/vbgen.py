@@ -1142,6 +1142,136 @@ MANUAL_HLP = [('getting-started.md', 'Getting started'), ('language.md', 'The la
               ('appendix-maths.md', 'The ROM maths')]
 
 
+# ---- (DECISIONS V670) AI help's system prompt: VeraBASIC for a model -------
+# vbasic/gen/AISYS.TXT, sent by the editor's Ask menu (apps/vbasic/ide/ai.c)
+# as Veranda Ask's AI.SYS. The user's choice: the Commodore BASIC V2 core in
+# one line (a model knows it); every other keyword (VeraBASIC's own: the
+# structured statements, events, the application, windows, graphics, menus,
+# dialogs, files, sound, the mouse and keys, time) with its exact syntax,
+# its arguments' types and its value (the table's ARGS) and the first
+# sentence of its help; the X16 ROM's statements it has not, with what to
+# use instead (each checked here against the table); the rules a model
+# gets wrong; two real example programs. Plain ASCII, LF; 16,384 bytes at
+# most (Veranda Ask's AI.SYS: two RAM banks, V671).
+AISYS_MAX = 16384
+AISYS_EXAMPLES = ('docs/vbasic/examples/tiles.bas', 'tests/vbasic/ui/bird3.bas')   # (Tiles; Bird Watch, tutorial step 3)
+# the V2 words that VeraBASIC has as V2 has them (one line); the other V2
+# words it extends (IF, ON, RETURN, INPUT #, PRINT #, GET, OPEN ...) are
+# listed with the rest
+AISYS_V2 = ('END FOR NEXT DATA DIM READ LET GOTO GOSUB REM STOP CONT POKE PRINT INPUT RESTORE TO THEN NOT STEP '
+            'AND OR SGN INT ABS SQR RND LOG EXP COS SIN TAN ATN PEEK LEN STR$ VAL ASC CHR$ LEFT$ RIGHT$ MID$ TAB '
+            'SPC TI TI$').split()
+# the X16 ROM's (and other BASICs') words a model reaches for: what to use
+# instead ('' none); vbgen checks that none is a VeraBASIC keyword
+AISYS_NOT = [
+    ('COLOR', 'INK $RGB, PAPER col, row, w, h, colour'), ('LOCATE', 'CARDS col, row, s$ or TEXT x, y, s$'),
+    ('CHAR', 'TEXT, CARDS'), ('RECT', 'BOX, FRAME'), ('PSET', 'PLOT'), ('VPOKE', ''), ('VPEEK', ''),
+    ('BANK', 'OPTION MEMORY'), ('DOS', 'OPEN, KILL, MKDIR, CHDIR, DIR$'), ('FMNOTE', 'SOUND, PLAY, VOICE, BEEP'),
+    ('FMINST', ''), ('FMVOL', ''), ('FMPLAY', 'PLAY'), ('FMCHORD', ''), ('FMDRUM', ''), ('FMFREQ', 'VOICE'),
+    ('FMINIT', ''), ('FMPAN', ''), ('FMPOKE', ''), ('FMVIB', ''), ('PSGNOTE', 'VOICE, PLAY'), ('PSGVOL', 'VOICE'),
+    ('PSGWAV', 'VOICE'), ('PSGPLAY', 'PLAY'), ('PSGCHORD', ''), ('PSGFREQ', 'VOICE'), ('PSGINIT', ''), ('PSGPAN', ''),
+    ('MOVSPR', 'SPRITE n AT x, y'), ('SPRMEM', 'SPRITE n, picture$'), ('TATTR', ''), ('TDATA', ''),
+    ('JOY', 'KEYCODE, INKEY$, MOUSEB'), ('BLOAD', 'OPEN, GET #'), ('BSAVE', 'OPEN, PUT #'), ('BVLOAD', ''),
+    ('VLOAD', ''), ('BVERIFY', ''), ('BINPUT', 'GET #h, s$, count'), ('LINPUT', 'LINE INPUT'), ('HEX$', ''),
+    ('BIN$', ''), ('RPT$', ''), ('STRPTR', ''), ('I2CPEEK', ''), ('I2CPOKE', ''), ('KEYMAP', ''), ('MON', ''),
+    ('OLD', ''), ('RESET', ''), ('REBOOT', ''), ('POWEROFF', ''), ('BOOT', ''), ('EDIT', ''), ('HELP', ''),
+    ('REN', ''), ('EXEC', ''), ('MX', 'MOUSEX'), ('MY', 'MOUSEY'), ('MB', 'MOUSEB'), ('LOAD', ''), ('SAVE', ''),
+    ('VERIFY', ''), ('LIST', ''), ('NEW', ''), ('RUN', ''), ('CMD', ''), ('USR', ''), ('POS', ''),
+    ('DEF', 'FUNCTION'), ('FN', 'FUNCTION'), ('ST', 'EOF(h), ERR'), ('USING', 'STR$, LEFT$, RIGHT$'),
+    ('SWAP', ''), ('RANDOMIZE', 'nothing: RND(1)'), ('INSTR', 'MID$ in a loop'), ('UCASE$', ''), ('LCASE$', ''),
+    ('STRING$', ''), ('SPACE$', 'SPC('), ('LTRIM$', ''), ('RTRIM$', ''), ('TRIM$', ''), ('INPUT$', 'GET'),
+    ('ERASE', ''), ('FIX', 'INT'), ('CINT', 'INT'), ('PI', '3.14159265'), ('MIN', ''), ('MAX', ''),
+    ('DECLARE', ''), ('WRITE', 'PRINT #h'), ('ENDIF', 'END IF'),
+]
+# X16 ROM BASIC words that VeraBASIC has with another meaning
+AISYS_OTHER = ['SCREEN', 'LINE', 'FRAME', 'MOUSE', 'POINTER', 'TILE', 'SPRITE', 'SLEEP', 'CLS', 'MENU',
+               'TIMER', 'KEY', 'PLAY', 'SOUND', 'CLEAR', 'WAIT', 'STATUS', 'NAME', 'SYS']
+AISYS_TYPES = {'n': 'number', 'i': 'integer', 's': 'string', 'x': 'any', 'v': 'variable', 'a': 'array',
+               'h': '#handle', 'c': 'colour', 'l': 'line or label', 'p': 'SUB name'}
+
+
+def ai_sentence(help_lines):
+    t = ' '.join(h for h in help_lines if h)
+    m = re.match(r'(.+?[.:;])(\s|$)', t)
+    t = m.group(1) if m else t
+    return t[:110]
+
+
+def gen_aisys(groups, entries):
+    kws = [e for e in entries if e.what == 'kw']
+    names = {e.name for e in kws}
+    words = set()
+    for e in kws:
+        words.update(e.name.split())
+    for v in AISYS_V2:
+        if v not in names:
+            err('AISYS_V2: %s is not a VeraBASIC keyword' % v)
+    L = []
+    w = L.append
+    w('You help with programs in VeraBASIC: Commodore/Commander X16 BASIC V2\'s core, plus structured '
+      'programming and Veranda\'s extensions. Programs run in a Veranda window on a Commander X16 (65C02, '
+      '640x480): PRINT and INPUT in a console window, or the program\'s own windows, menus and dialog boxes.')
+    w('V2 AS YOU KNOW IT: ' + ' '.join(AISYS_V2) + ' (and + - * / ^ = <> < > <= >=).')
+    nots = []
+    for word, say in AISYS_NOT:
+        if word in words:
+            err('AISYS_NOT: %s is a VeraBASIC keyword' % word)
+        nots.append(word + (' (use ' + say + ')' if say else ''))
+    w('NOT IN VERABASIC (the X16 ROM\'s extra statements and other BASICs\'): ' + ', '.join(nots) + '.')
+    for o in AISYS_OTHER:
+        if o not in words:
+            err('AISYS_OTHER: %s is not a VeraBASIC keyword' % o)
+    w('ANOTHER MEANING HERE (only as below): ' + ', '.join(AISYS_OTHER) + '. No PETSCII codes, no screen memory; '
+      'PEEK and POKE below $A000 only; files by long names (OPEN #1, "Notes.txt", "r"), no device numbers.')
+    w('RULES. Statements separated by ":". Line numbers optional; "Name:" at a line\'s start is a label (GOTO '
+      'Name). Names: a letter, then letters, digits, "_", up to 32, all significant, any case; suffix % integer '
+      '(-32768..32767), $ string (255 characters at most), none a float (an integer after OPTION INTEGER). A '
+      'keyword with its suffix is reserved: NEVER a name (TASK$, NAME, KEY$, TEXT, TITLE, STATUS, POINT, ITEM, '
+      'LABEL, FIELD, BOX, LINE, TIME$ are keywords; LEFT is a name, LEFT$ is not). Blanks between words '
+      '(FOR i = 1 TO 9). Strings Latin-1, "" a quote. True -1. An array without DIM has indices 0-10. SUBs and '
+      'FUNCTIONs after the main lines (END, or WAIT EVENTS); a SUB is called by name and arguments, or CALL; '
+      'event handlers are SUBs with no arguments.')
+    w('')
+    w('THE REST OF THE LANGUAGE: syntax ([ ] optional, | one of); for functions (arguments)->value; types n '
+      'number, i integer, s string, x any, v variable, a array, h #handle, c colour, l line/label, p SUB name.')
+    for g in groups:
+        items = [e for e in kws if e.group == g.name and e.kind in ('stmt', 'func') and e.syntax
+                 and e.name not in AISYS_V2]
+        ops = [e.name for e in kws if e.group == g.name and e.kind == 'op' and e.name not in AISYS_V2]
+        if not items and not ops:
+            continue
+        w('# ' + g.title)
+        for e in items:
+            sx = '   or   '.join(e.syntax)
+            sig = (' ' + e.args) if e.kind == 'func' and e.args not in ('-', '*') else ''
+            w(sx + sig + ': ' + ai_sentence(e.help))
+        if ops:
+            w('operators: ' + ' '.join(ops))
+    consts = [e.name for e in entries if e.what == 'const']
+    for e in entries:
+        if e.what == 'apiconst':
+            consts += [m[0] for m in e.members]
+    w('# Constants (names; never assign them): ' + ' '.join(consts))
+    body = '\n'.join(L)                # (every keyword in it: those not yet named, listed)
+    miss = sorted(x for x in names if not re.search(r'(?<![A-Z0-9_$%])' + re.escape(x) + r'(?![A-Z0-9_$%])', body))
+    if miss:
+        w('# Also reserved: ' + ' '.join(miss))
+    w('')
+    w('EXAMPLES (real VeraBASIC programs):')
+    for ex in AISYS_EXAMPLES:
+        src = open(os.path.join(ROOT, ex), encoding='latin-1').read()
+        body = [l for l in src.split('\n') if not l.startswith("'")]
+        w('```basic')
+        w('\n'.join(body).strip('\n'))
+        w('```')
+    text = '\n'.join(L) + '\n'
+    if len(text.encode('latin-1')) > AISYS_MAX:
+        err('vbasic/gen/AISYS.TXT is %d bytes: %d at most (Veranda Ask\'s AI.SYS)' % (len(text), AISYS_MAX))
+    if any(ord(c) > 126 for c in text):
+        err('vbasic/gen/AISYS.TXT: not plain ASCII')
+    return text
+
+
 def gen_manual_hlp():
     mdir = os.path.join(ROOT, 'docs', 'vbasic', 'manual')
     L = ['= Manual', 'The VeraBASIC manual, chapter by chapter:', '']
@@ -1270,6 +1400,7 @@ def main(argv):
         'docs/vbasic/manual/tokens.md': gen_tokens_md(kws),
         'docs/vbasic/manual/refcard.md': gen_refcard(groups, entries),
         'vbasic/gen/idekw.h': gen_idekw(kws, consts),
+        'vbasic/gen/AISYS.TXT': gen_aisys(groups, entries),
         'vbasic/gen/HELP/ERRORS.HLP': gen_errors_hlp(),
         'docs/vbasic/manual/appendix-errors.md': gen_errors_md(),
         'vbasic/gen/HELP/MANUAL.HLP': gen_manual_hlp(),

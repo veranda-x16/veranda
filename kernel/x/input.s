@@ -635,8 +635,8 @@ IsoToGeos:
 	bcc @same
 	lda #0
 @same:	rts
-@2:	cpx #7                  ; the four arrows: keyDataMods bit 4 (KEY_LEFT
-	bcs @3                  ; is BACKSPACE's code)
+@2:	cpx #8                  ; the four arrows (and V520's Ctrl + Down):
+	bcs @3                  ; keyDataMods bit 4 (KEY_LEFT is BACKSPACE's code)
 	cpx #3
 	bcc @3
 	lda #KEYM_ARROW
@@ -645,12 +645,12 @@ IsoToGeos:
 	rts
 
 CtrlIso:
-	.byte $0D, $14, $19, $11, $91, $1D, $9D, $13, $93, $09, $1B, $03, $94
+	.byte $0D, $14, $19, $11, $91, $1D, $9D, $8E, $13, $93, $09, $1B, $03, $94
 	.byte $85, $86, $87, $88, $89, $8A, $8B, $8C
 	.byte $82, $02, $04, $84, $10, $15, $16, $17
 CtrlEnd:
 CtrlGeos:
-	.byte CR, BACKSPACE, KEY_DELETE, KEY_DOWN, KEY_UP, KEY_RIGHT, KEY_LEFT
+	.byte CR, BACKSPACE, KEY_DELETE, KEY_DOWN, KEY_UP, KEY_RIGHT, KEY_LEFT, KEY_DOWN
 	.byte KEY_HOME, KEY_CLEAR, KEY_TAB, KEY_ESC, KEY_STOP, KEY_INSERT
 	.byte KEY_F1, KEY_F3, KEY_F5, KEY_F7, KEY_F2, KEY_F4, KEY_F6, KEY_F8
 	.byte KEY_PGUP, KEY_PGDN, KEY_END, KEY_END, KEY_F9, KEY_F10, KEY_F11, KEY_F12

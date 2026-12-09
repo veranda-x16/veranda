@@ -10,7 +10,10 @@ colour 2; the options menu opened over the colours (shot "inkmenu"),
 options/about's dialog box over them (shot "inkdlg"); then colour 2
 (red) becomes the ink (options/ink colour), the picture is saved as
 "Inked", file/new (black ink again), file/open (the dialog: 'i' selects
-Inked, Return), file/export (Inked.bmp, 4 bpp). DECISIONS V33.
+Inked, Return); (V641, V642, V645) file/save as onto Inked: asked (Replace?), Y; the
+save fails (the test build: as if the card were full), Return; a pencil
+dot, file/quit: asked (Save the changes?), Esc; file/export
+(Inked.bmp, 4 bpp). DECISIONS V33.
 """
 import os
 import sys
@@ -45,7 +48,34 @@ def main():
     f = ps.menu(f + 1200, 'file', 0, 'file: new (black ink again)')
     f = ps.menu(f + 60, 'file', 1, 'file: open: the dialog')
     f = ps.choose(f, 'i', 'Inked (the folder\'s other .cvt file: AUTOSTART)')
-    f = ps.menu(f + 900, 'file', 4, 'file: export (the name: Inked, the document\'s)')
+    f += 900
+    # (V641, V645) save as onto Inked, the file there: the question
+    # (Replace?), Y; the test build fails this save (its second) at band 5
+    # as if the card were full: the message, Return; Inked.cvt as it was
+    f = ps.menu(f, 'file', 3, 'file: save as: Inked, a file there')
+    ps.K(f + ps.DLG, '\r', 'save')
+    ps.shots.append(('replace', f + ps.DLG + 100))
+    ps.K(f + ps.DLG + 110, 'y', 'Y: replace it')
+    ps.shots.append(('notsaved', f + ps.DLG + 900))
+    ps.K(f + ps.DLG + 910, '\r', 'Return: OK (not saved)')
+    f += ps.DLG + 1000
+    # (V642) changed (a pencil dot), Quit: the question; Esc is Cancel,
+    # Paint stays (no Edit menu here: its area is left on the front screen,
+    # which the export, from the back screen, would not have)
+    f = ps.click(f, *ps.TOOL['pencil'], c='tool: pencil')
+    f = ps.click(f + 10, 500, 400, 'a dot')
+    f = ps.menu(f + 60, 'file', 6, 'file: quit: Save the changes?')
+    ps.shots.append(('quitask', f + 60))
+    ps.K(f + 70, chr(27), 'Esc: Cancel')
+    f += 200
+    # file/open: asked again (the dot), N: Inked opened again, drawn whole
+    # (a menu's place, closed just before a box opens, stays on the front
+    # screen until the picture is drawn again); then the export
+    f = ps.menu(f, 'file', 1, 'file: open: Save the changes?')
+    ps.K(f + 60, 'n', 'N: No')
+    f = ps.choose(f + 60, 'i', 'Inked')
+    f += 900
+    f = ps.menu(f, 'file', 4, 'file: export (the name: Inked, the document\'s)')
     ps.K(f + 2, '\r', 'export: Inked.bmp')
     f += 1500
     ps.L.append('END(%d)' % f)

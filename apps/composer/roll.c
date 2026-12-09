@@ -733,6 +733,8 @@ void roll_tick(void)
 {
     unsigned int now = e_now, x;
     if (now < vx || now >= vx + GW * z()) {
+        if (mouseData & 0x80)           /* (V696) the page follows the playhead (not while the button is down; */
+            time_to(now - now % bar_ticks());   /* its grid_again leaves ph_x 0xFFFF: drawn at the next tick) */
         if (ph_x != 0xFFFF) {
             ph_hide();
             ph_x = 0xFFFF;

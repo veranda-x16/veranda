@@ -25,6 +25,11 @@
 #    free space (FSInfo) against the image
 # 5. modem (-uart 9FE0 modem): the UART found at $9FE0, Ask the modem:
 #    the firmware's line from ATI; the modem's log: only AT and ATI sent
+# 6. (V712) the emulator's serial MIDI card (-midicard; SF2: a SoundFont,
+#    default FluidR3_GM's) at $9F60 beside the modem: midife, the modem at
+#    $9FE0: still the modem, the MIDI card a serial card, sent nothing;
+#    midi, the modem at $9F80: $9F60 the first found, Ask the modem asks
+#    it, then $9F80, saved (MODEM.CFG); Choose modem: automatic, $9F60
 # Screenshots: $OUT/about.png, aside.png, modem.png, sd.png.
 set -e
 cd "$(dirname "$0")/.."
@@ -61,10 +66,10 @@ def end(d):
     return max(int(g, 16) for g in re.findall(r'^(?:CODE|RODATA|DATA|BSS)\s+[0-9A-F]{6}\s+([0-9A-F]{6})', m, re.M))
 r, t = end(sys.argv[1]), end(sys.argv[2])
 cvt = len(open(sys.argv[1] + '/About.cvt', 'rb').read())
-print('ok    the sizes: About.cvt %d bytes; main RAM $0801-$%04X (%d bytes; the C stack 2 KB below $8800: %d free; '
+print('ok    the sizes: About.cvt %d bytes; main RAM $0801-$%04X (%d bytes; the C stack 1 KB below $8800: %d free; '
       'the test build to $%04X); no overlays; RAM banks: none, one (the UART\'s ring) while the modem is asked'
-      % (cvt, r, r - 0x801, 0x8000 - r - 1, t))
-if t >= 0x8000:
+      % (cvt, r, r - 0x801, 0x8400 - r - 1, t))
+if t >= 0x8400:
     sys.exit('FAIL  out of room')
 EOF
 for t in desk helper; do
@@ -129,5 +134,22 @@ run "$R" modem 512 -uartclock 14.7456 -uart 9FE0 "modem:baud=57600,log=$R/modem.
 $PY tests/check_about.py modem "$R/console.txt" "$ROM" 512 "$R/modem.log" || fail "modem"
 $PY tests/ftp_shot.py "$R/MODEM.RAW" "$OUT/modem.png" || fail "modem.png"
 
-echo "screenshots: $OUT/about.png aside.png modem.png sd.png"
+SF2=${SF2:-/usr/share/soundfonts/FluidR3_GM.sf2}
+if [ -f "$SF2" ]; then
+	echo "== a serial MIDI card at \$9F60 and the modem at \$9FE0"
+	R=$OUT/midife
+	mkdir -p "$R"
+	run "$R" midife 512 -uartclock 14.7456 -uart 9FE0 "modem:baud=57600,log=$R/modem.log" -midicard 9F60 -sf2 "$SF2"
+	$PY tests/check_about.py midife "$R/console.txt" "$ROM" 512 "$R/modem.log" || fail "midife"
+	echo "== a serial MIDI card at \$9F60 and the modem at \$9F80: Ask the modem, Choose modem"
+	R=$OUT/midi
+	mkdir -p "$R"
+	run "$R" midi 512 -uartclock 14.7456 -uart 9F80 "modem:baud=57600,log=$R/modem.log" -midicard 9F60 -sf2 "$SF2"
+	$PY tests/check_about.py midi "$R/console.txt" "$ROM" 512 "$R" || fail "midi"
+	$PY tests/ftp_shot.py "$R/MODEM.RAW" "$OUT/midi.png" || fail "midi.png"
+else
+	echo "skip  midife, midi: no SoundFont (SF2=$SF2) for the emulator's -midicard"
+fi
+
+echo "screenshots: $OUT/about.png aside.png modem.png sd.png midi.png"
 echo "GATE about: PASS"

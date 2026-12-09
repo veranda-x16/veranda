@@ -2,7 +2,7 @@
    the clock from the network (MIT licence, see LICENSE).
 
    The serial driver (the SDK's vrser.h, V98) has two back-ends behind
-   one ring: the 16C550 (programmed by vrserc.c, read and written by the
+   one ring: the 16C550 (programmed by vrserc.s, read and written by the
    interrupt, vrser.s) and the script (bytes from a file in RAM banks,
    for gates without a port).
 
@@ -17,7 +17,7 @@
 /*---------------------------------------------------------------
   the serial port
  ---------------------------------------------------------------*/
-/* the driver is the SDK's (vrser.h: vrser.s, vrserc.c; DECISIONS V98,
+/* the driver is the SDK's (vrser.h: vrser.s, vrserc.s; DECISIONS V98,
    moved there from here and ser.s unchanged); Term's settings pick the
    port, the rate and the back-end */
 unsigned int ser_divisor(void)

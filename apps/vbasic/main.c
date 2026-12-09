@@ -208,6 +208,9 @@ static const char vbclass[] = "VeraBASIC";
 /* the X16 ROM's 8 x 8 ISO font (ROM bank 6), as Veranda Edit takes it */
 static const unsigned char sig0[8] = { 0xC3, 0x99, 0x91, 0x91, 0x91, 0x9F, 0xC1, 0xFF };
 static const unsigned char sigA[8] = { 0x18, 0x3C, 0x24, 0x66, 0x7E, 0x66, 0x66, 0x00 };
+#ifdef VB_CON
+static const unsigned char sigL10[8] = { 0x18, 0x3C, 0x24, 0x66, 0x7E, 0x66, 0x0C, 0x06 };
+#endif
 
 void vb_fontload(void)              /* (overlay 8 too: a C overlay ran in the font's place) */
 {
@@ -224,6 +227,15 @@ void vb_fontload(void)              /* (overlay 8 too: a C overlay ran in the fo
         }
     if (!ok)
         memcpy(vb_font, (void *)0xC800, 2048);
+#ifdef VB_CON
+    /* (Veranda Console, V406) $A0-$FF: the ROM's ISO-8859-16 set, found by
+       its A ogonek (DECISIONS V143) */
+    for (a = 0xC008; a; a += 8)
+        if (*(unsigned char *)a == 0x18 && !memcmp((void *)a, sigL10, 8)) {
+            memcpy(vb_font + 0xA0 * 8, (void *)(a - 8), 96 * 8);
+            break;
+        }
+#endif
     *(unsigned char *)1 = keep;
     asm("cli");
 }
@@ -244,7 +256,16 @@ struct menu3 { unsigned char top, bottom; unsigned int left, right; unsigned cha
 static void m_about(void);
 static void m_quit(void);
 static void m_stop(void);
-#ifdef VB_IDE
+#ifdef VB_CON
+/* (Veranda Console, DECISIONS V401: while a line or a program runs, the
+   bar is "Console", "Program") */
+static struct menu1 mrun = { 16, 16 + 1 * 16, 0, 180, VERTICAL | 1, {
+    { "About Veranda Console", MENU_ACTION, m_about } } };
+static struct menu1 mprog = { 16, 16 + 1 * 16, 0, 160, VERTICAL | 1, {
+    { "Stop\tCtrl C", MENU_ACTION, m_stop } } };
+static struct menu2 mbar = { 0, 15, 0, 200, HORIZONTAL | UN_CONSTRAINED | 2, {
+    { "Console", SUB_MENU, &mrun }, { "Program", SUB_MENU, &mprog } } };
+#elif defined(VB_IDE)
 /* (the editor: while its program runs, the bar is "VeraBASIC", "Run") */
 static struct menu1 mrun = { 16, 16 + 1 * 16, 0, 160, VERTICAL | 1, {
     { "About VeraBASIC", MENU_ACTION, m_about } } };
@@ -287,10 +308,14 @@ static void message(const char *a, const char *b)
 static void m_about(void)
 {
     GotoFirstMenu();
+#ifdef VB_CON
+    message("Veranda Console 1.0", "VeraBASIC and DOS commands (MIT licence).");
+#else
     if (appbank)
         message(docname, "Made with VeraBASIC.");
     else
         message("VeraBASIC Run 1.0", "Runs VeraBASIC programs (MIT licence).");
+#endif
 }
 
 static void start(const char *name);
@@ -405,6 +430,35 @@ static void free_program(void)
     pbase = sbank = mbank = 0;
 }
 
+#ifndef VB_IDE
+/* a compiled program's native code, record 4 (DECISIONS V760,
+   docs/vbasic/COMPILE.md): into banks of its own (vbnat.s); none, or not
+   loaded: the program is interpreted, as ever */
+extern unsigned char vn_sb, vn_ch, vb_ncb;
+extern unsigned int vn_so, vn_size, vn_r1;
+void vb_nload(void);
+static void nat_load(unsigned int size1)
+{
+    vn_r1 = size1;
+#ifdef VB_APP
+    if (appbank) {                      /* (after the four records: app_recs) */
+        vn_sb = cb;
+        vn_so = co;
+        vn_size = apphdr[14] | (apphdr[15] << 8);
+        vn_ch = 1;
+    } else
+#endif
+    {
+        if (srcmode || (vn_size = rec_read(4)) == 0xFFFF)
+            return;
+        vn_sb = raw;
+        vn_so = 0;
+        vn_ch = 0;
+    }
+    vb_nload();
+}
+#endif
+
 static unsigned char load(const char *name)
 {
     unsigned int nsym, nproc, size, i, off, p, pt, cell, s1, s2, s3;
@@ -504,13 +558,17 @@ made:
         }
         off += 9 + 3 * nslots;
     }
-    /* the BASIC stack and the DATA index (record 3): a bank each */
+    /* the BASIC stack and the DATA index (record 3): a bank each. (V733)
+       From the tokenizer (srcmode) record 1's run first, while the banks
+       the tokenizer gave back are together, and record 3's bank back
+       before the stack's: at 512 KB the editor has 10 or 11 banks for all
+       this, and a run of 2 or 3 found no place after the single banks */
+    pbase = 0;
+    if (srcmode && vt_size[1])
+        pbase = BankAlloc(npb = (vt_size[1] + 7935) / 7936);
     mbank = BankAlloc(1);
-    sbank = BankAlloc(1);
-    if (!mbank || !sbank) {
-        load_error = "Not enough memory (RAM banks).";
-        goto bad;
-    }
+    if (!mbank)
+        goto nomem;
     s3 = rec_read(3);
     if (s3 == 0xFFFF)
         s3 = 0;
@@ -518,14 +576,23 @@ made:
         goto bad;
     if (s3)
         BankCopy((void *)0xA000, (void *)0xA000, s3, raw, mbank);
+    if (srcmode && recb[3]) {
+        BankFree(recb[3]);
+        recb[3] = 0;
+    }
+    sbank = BankAlloc(1);
+    if (!sbank)
+        goto nomem;
     /* record 1: the lines, 7936 bytes a bank, with the next bank's first
        256 bytes after them (no line record crosses a bank) */
     size = rec_read(1);
     if (size == 0xFFFF || size == 0)
         goto bad;
     npb = (size + 7935) / 7936;
-    pbase = BankAlloc(npb);
+    if (!srcmode || !pbase)
+        pbase = BankAlloc(npb);
     if (!pbase) {
+nomem:
         load_error = "Not enough memory (RAM banks).";
         goto bad;
     }
@@ -544,6 +611,9 @@ made:
     vb_relbank = raw;
     vb_reln = s2 / 4;
     vb_rewrite();
+#ifndef VB_IDE
+    nat_load(size);
+#endif
     if (srcmode) {
 #ifdef VB_IDE
         /* (the editor keeps record 0, the names, for the debugger: it
@@ -727,6 +797,7 @@ static void ide_swap(void)
     }
 }
 
+#ifndef VB_CON
 /* the screen in the run ide_sb: 480 rows of 80 bytes, then 60 rows of
    80 cards' colours; main RAM's room for names the bounce buffer (no
    program is loaded while this runs) */
@@ -890,6 +961,9 @@ void ide_go(void)
         ide_endwait();
         return;
     }
+    kqh = kqt;                          /* (V686) a run starts with no keys: a key left
+                                           from before (the one that left "The program
+                                           has ended") is not its first INPUT's */
     vt_inmem = 1;
     vb_compile();
     if (vt_err) {
@@ -938,15 +1012,89 @@ void ide_go(void)
     }
 }
 
+#else
+/* ---- Veranda Console (DECISIONS V400-V402): the same change of places;
+   the console's front end (apps/console) is the editor's part. Its screen
+   is the runtime's console (cbank, the window of VeraBASIC Run): a line or
+   a program runs in it where the front end left the cursor, no screen is
+   saved, and the end goes straight back. The variables go through
+   vbcon.s: con_snap at the end (before the program is freed), con_rest
+   after the next program is loaded. ---- */
+void con_snap(void), con_rest(void), con_sync(void);
+static void ide_back(void)
+{
+    ide_req = !(vx_used | vx_hide);     /* (the front end: 1 the console's screen as it was) */
+    vx_used = vx_hide = 0;              /* (V684) the console shown again: con_flush draws
+                                           it (with vx_hide left 1 the front end's window
+                                           came back empty after a program of windows) */
+    asm("sei");
+    intTopVector = 0;
+    asm("cli");
+    keyVector = 0;
+    otherPressVec = 0;
+    ide_swap();
+    ((void (*)(void))ide_s0)();         /* the front end's part: jmp enter */
+}
+
+/* the text the front end left in vt_src, checked, loaded and run */
+void ide_go(void)
+{
+    ide_req = IR_NONE;
+    ide_swap();
+    asm("sei");
+    intTopVector = VR_FN(vx_irq);
+    asm("cli");
+    keyVector = VR_FN(ev_keyv);
+    otherPressVec = VR_FN(ev_press);
+    appMain = VR_FN(vb_slice);
+    ended = 1;
+    vt_inmem = 1;
+    vb_compile();
+    if (vt_err) {
+        ide_res = vt_err == 1 ? IA_ERR : IA_LOAD;
+        if (vt_err == 3)
+            strcpy(vt_msg, "Not enough memory (RAM banks).");
+        else if (vt_err != 1)
+            strcpy(vt_msg, "The program is too big (64 KB of text at most).");
+        vx_used = vx_hide = 0;
+        ide_back();
+        return;
+    }
+    srcmode = 1;
+    dispBufferOn = ST_WR_FORE | ST_WR_BACK;
+    clipOn = 0;
+    theme_menus();
+    DoMenu((void *)&mbar, 0);
+    vx_reset();
+    con_sync();
+    ended = 0;
+    if (load(docname)) {
+        con_rest();
+        status(docname, "Running (Ctrl+C stops it)");
+    } else {
+        strcpy(vt_msg, load_error);
+        ide_res = IA_LOAD;
+        vb_state = 2;
+        ended = 1;
+        ide_back();
+    }
+}
+#endif
+
 #ifdef IDE_TEST
 /* the test build (tools/gate_vb_ide.sh): the session IDE.PLY
-   (tests/vbasic/ide_script.py) into a bank, tests/edit_play.s plays it */
+   (tests/vbasic/ide_script.py) into a bank, tests/edit_play.s plays it
+   (Veranda Console's, tools/gate_console.sh: CON.PLY, tests/console_script.py) */
 extern unsigned char play_bank;
 void play_go(void);
 static void ide_test_start(void)
 {
     unsigned char h, b = BankAlloc(1);
+#ifdef VB_CON
+    h = FOpen("CON.PLY", 'r');
+#else
     h = FOpen("IDE.PLY", 'r');
+#endif
     if (h < 2 || !b) {
         LogText("IDE NO SCRIPT");
         return;
@@ -1143,6 +1291,11 @@ static void next_test(void)
     vb_slices = 0;
     start(name);
     banks_log("VB BANKS ");
+    if (vb_ncb) {                       /* (a compiled program: its code's banks, V760) */
+        out("VB BANKS NATIVE ");
+        outn(vb_ncb);
+        out("\n");
+    }
 }
 
 /* the RAM banks free (and there for programs), from the switcher's summary */
@@ -1246,7 +1399,22 @@ void vb_idle(void)
     static char line[80];
 #endif
     con_flush();
-#ifdef VB_IDE
+#ifdef VB_CON
+    /* (Veranda Console, V402) the end: its variables kept (vbcon.s), the
+       program freed, straight back to the front end */
+    edit_idle = 1;
+    if (vb_state != 2 || ended)
+        return;
+    ended = 1;
+    con_snap();
+    free_program();
+    if (vt_recb[0]) {
+        BankFree(vt_recb[0]);
+        vt_recb[0] = 0;
+    }
+    ide_res = vb_how == 1 ? (vb_errno == 1 ? IA_STOP : IA_RTERR) : IA_END;
+    ide_back();
+#elif defined(VB_IDE)
     edit_idle = 1;                      /* (the test's player) */
     if (vb_state == 3) {                /* the debugger stopped it (DECISIONS V97) */
         vb_dbg(D_BREAK);
@@ -1270,6 +1438,7 @@ void vb_idle(void)
     if (ended) {
         if (ide_wait && (kqh != kqt || ide_click)) {
             ide_wait = 0;
+            kqh = kqt;                  /* (V686) the key taken: it goes back */
             ide_back();
         }
         return;
@@ -1411,14 +1580,20 @@ static void init(unsigned char opts)
         ide_govec = VR_FN(ide_go);
         for (i = 0; i < 3; ++i)
             ide_es[i] = ovl(IDE_REC_LOW + i);
-        for (i = 0; i < IDE_NBANKS; ++i)
+        for (i = 0; i < IDE_NREC; ++i)     /* (V600: AI help's two, B_AI and B_AIT, loaded when used) */
+#ifdef VB_CON
+            ide_banks[i] = ovl(i ? IDE_REC_BANK + i - 1 : IDE_REC_MK);     /* (the console's banks: 5, 15 ...) */
+#else
             ide_banks[i] = ovl(i < 8 ? IDE_REC_BANK + i : i == 8 ? IDE_REC_DBG + 1 : IDE_REC_MK);
+#endif
         vx_dbg = ovl(IDE_REC_DBG);
         vb_dbg(D_INIT);                 /* (its variables cleared) */
         ide_ss = ide_s1 - ide_s0;
         vb_state = 2;
         ended = 1;
+#ifndef VB_CON
         strcpy(title, "VeraBASIC");
+#endif
 #ifdef IDE_TEST
         vb_test = 1;
         ide_test_start();

@@ -20,6 +20,7 @@ unsigned char cr_drum_colour_(unsigned char n), cr_drum_pic_(unsigned char n);
 /* (V221) track t's patch: its GM program's from the presets, Tone's
    offsets over it (Bright: the modulators' TL; Attack: AR; Release: RR;
    Vibrato: PMS) */
+typedef char trk_len_is_45[sizeof(struct track) == 45 ? 1 : -1];   /* (psg.inc's TRK_LEN) */
 static signed char clampi(int v, int lo, int hi) { return (signed char)(v < lo ? lo : v > hi ? hi : v); }
 
 void cr_patch_make(void)
@@ -28,6 +29,12 @@ void cr_patch_make(void)
     static const unsigned char carmask[8] = { 8, 8, 8, 8, 12, 14, 14, 15 };
     unsigned char *p = tk_patch[t], i, m;
     struct track *k = trk + t;
+    if (k->kind == K_PSG) {             /* (V660) the PSG's: its base, then psg.inc's psg_make */
+        pre_peek(p, PSG_BASE(t), 6);
+        far_bank = vel_bank;
+        far_call(psg_make);
+        return;
+    }
     pre_peek(p, k->custom ? CUSTOM_PATCH(t) : 26 * k->prog, 26);
     m = carmask[p[0] & 7];
     for (i = 0; i < 4; ++i) {
@@ -176,8 +183,8 @@ static unsigned int pend(void)
 
 void cr_pool_room(void)
 {
-    unsigned int e = pend();
-    cr_w = e >= 256 ? 0 : e == 0 ? 65535u : (256 - e) << 8;
+    unsigned int e = pend(), p = (unsigned int)pool_kb << 2;     /* (V701: its pages) */
+    cr_w = e >= p ? 0 : p - e == 256 ? 65535u : (p - e) << 8;
 }
 
 /* the engine's tables from the slots (their trims); the stream on while a

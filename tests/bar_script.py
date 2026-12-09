@@ -21,6 +21,9 @@ parked at 0, 0 first):
   volume     then the knob dragged from 63 to 20, Mute, a click outside
   paint      (AUTOSTART: Paint) the clock clicked, Esc; the sound, Esc
   paintclk   (AUTOSTART: Paint) the clock clicked: Preferences over Paint
+  theme      (V681; dark mode in the card's settings) the clock clicked,
+             Theme, the Mode row's > (light), Save, Close: the desktop
+             in the light theme again, windows and picture too
 Frames: 60 a second; "wait 57D n": the kernel's deskNote (DN_CLOCK 1,
 DN_VOLUME 2 while Preferences runs, 0 after).
 """
@@ -80,6 +83,18 @@ def main():
             out += end(120)
         else:
             out += end(420)
+    elif run == 'theme':
+        # Preferences at 80, 40 (480 x 400): the buttons' row y 416-431,
+        # Theme x 288-367, Save 376-455, Close 464-543; the theme page's
+        # Mode row (4) y 200-215, its > at x 264 + 16 + 128 = 408-423
+        out += home(t) + ['%d move 600 7' % (t + 40)] + click(t + 60)
+        out += ['wait 57D 01', '400 move 0 0']
+        out += home(420) + ['460 move 328 423'] + click(480)        # Theme
+        out += ['560 move 87 -216'] + click(580)                    # Mode: >
+        out += ['660 move -1 216'] + click(680)                     # Save
+        out += ['780 move 88 0'] + click(800)                       # Close
+        out += ['wait 57D 00']
+        out += end(300)
     elif run in ('popup', 'volume'):
         out += home(t) + ['%d move %d 7' % (t + 40, sx + 8)] + click(t + 60)
         out += ['wait 57D 02', '400 move 0 0']

@@ -61,7 +61,7 @@
 
 static unsigned char buf[BUFSZ];
 static unsigned int blen;               /* the page's bytes in buf */
-static unsigned char page, pages;
+static unsigned char page, pages, lerr;   /* (V703) lerr: the album could not be opened (its error) */
 static char line[96];
 static const struct vrwin win = { 0, 0, 80, 60, 4, 2, VW_CLOSE };
 static char st[32];                     /* the status bar's left: the page */
@@ -126,6 +126,7 @@ static unsigned char load(unsigned char p)
 {
     unsigned char e = album_open();
     blen = 0;
+    lerr = e;
     if (e) {
         pages = 0;
         return e;
@@ -181,8 +182,9 @@ static void status(void)
         number(page + 1, st + strlen(st));
         strcat(st, " of ");
         number(pages, st + strlen(st));
-    } else
-        strcpy(st, "The album is empty.");
+    } else                              /* (V703: not "empty" when it could not be opened) */
+        strcpy(st, !lerr ? "The album is empty." : lerr == NO_BANKS ? "No memory free for the album." :
+               "The album could not be read.");
     message(0);
 }
 
@@ -440,6 +442,14 @@ static void close_box(void)
 {
     say("CLOSED");
     ChDir(curDirName[0] == '/' ? (char *)curDirName : "/");
+#ifndef PHOTO
+    /* (V704) the layers off: the kernel gives the program its screen back
+       before its palette (RstrAppl: VRAM unpacked, then VeraBack), and in
+       that time the desktop showed in this palette (blue icons on lilac);
+       VeraBack turns them on again with the palette */
+    *(volatile unsigned char *)0x9F25 = 0;
+    *(volatile unsigned char *)0x9F29 &= 0x8F;
+#endif
     RstrAppl();
 }
 

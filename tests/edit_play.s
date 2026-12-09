@@ -50,7 +50,7 @@
 .import _edit_idle, _test_log
 
 GAP     = 6
-HUNG    = 12000                 ; frames (200 s)
+HUNG    = 36000                 ; frames (600 s; V677: was 200 s, which a long answer streamed through Veranda Ask, the editor aside, outlasts)
 SHFLAG  = $A80C                 ; the ROM's modifiers, RAM bank 0 (tools/gate.sh checks it)
 KBDBUF_PEEK = $FEBD
 

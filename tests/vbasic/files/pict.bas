@@ -13,9 +13,18 @@ DATA "...##########...", ".....######....."
 PRINT "ball"; LEN(ball$); ASC(ball$); ASC(MID$(ball$, 2))
 t$ = PICTURE$("Run tile.txt")
 PRINT "tile"; LEN(t$); ASC(t$); ASC(MID$(t$, 2))
+' (V731) a colour icon's rows: "K" the ink, a-o colours as a dither
+ic$ = PICTURE$(DATA)
+DATA 16, 4
+DATA "..KKKKKKKKKKKK..", ".KabcdefghijklK."
+DATA "KmnoaKbKcKdKeKfK", ".KKKKKKKKKKKKKK."
+PRINT "icon"; LEN(ic$); Sum(ic$)
+r$ = PICTURE$("Run icon.txt")
+PRINT "run icon"; LEN(r$); Sum(r$)
 WINDOW USE #1
 BITMAP 8, 8, ball$
 BITMAP 40, 8, t$
+BITMAP 160, 8, r$
 ICON 1, 96, 8, ball$, One
 ICON 2, 128, 8, t$, Two
 SPRITE 2, ball$
@@ -52,3 +61,11 @@ SUB Two
   END
 END SUB
 SUB Bye : END : END SUB
+FUNCTION Sum(p$)
+  LOCAL i, s
+  s = 0
+  FOR i = 1 TO LEN(p$)
+    s = (s + ASC(MID$(p$, i)) * (i MOD 7 + 1)) MOD 10007
+  NEXT
+  Sum = s
+END FUNCTION

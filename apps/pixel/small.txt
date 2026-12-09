@@ -1,0 +1,20 @@
+# Pixel Editor: its small icon (16 x 16, DECISIONS V715; drawn for 16
+# pixels, after icon.txt): '.' none, 'K' the ink, 'a'-'o' entries 1-15 of
+# the icons' palette row (tools/mkicons3.py PAL).
+icon Pixel Editor
+..............KK
+.KKKKKKKKKKKKKhK
+KbbbbbbbbbbbbKhK
+KbaabmmbmmbaKhK.
+KbaabmmbmmbaKiK.
+KbbbbbbbbbbbbKKc
+KbmmbggbmmbmmbKc
+KbmmbggbmmbmmbKc
+KbbbbbbbbbbbbbKc
+KbmmbmmbkkbmmbKc
+KbmmbmmbkkbmmbKc
+KbbbbbbbbbbbbbKc
+KbmmbaabaabmmbKc
+KbmmbaabaabmmbKc
+KbbbbbbbbbbbbbKc
+.KKKKKKKKKKKKKcc

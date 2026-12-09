@@ -286,9 +286,10 @@ ok('Esc while a reply comes: the connection hung up (the fake saw the close), th
    'comes: put aside, back, the reply whole')
 need(boxes[3] == 'The reply was cut by an error:|The model stopped with an error.', 'the failed box: %s' % boxes[3])
 need(any('(The reply was cut by an error: server_error' in x for x in msgs), 'the failed note')
-need(any('(The reply was interrupted' in x for x in msgs), 'the interrupted note')
+need(any('(The reply was cut: the server stopped before the end' in x for x in msgs),
+     'the interrupted note (V678: which side)')
 ok('response.failed: the part kept, a note with error.code, the box; a stream that ends without '
-   'response.completed: kept, a note "(The reply was interrupted ...)"')
+   'response.completed: kept, a note "(The reply was cut: the server stopped before the end ...)"')
 need(boxes[4] == 'The sign-in has ended: sign in again from your PC.|Settings, Continue with ChatGPT.', 'the signed out box: %s' % boxes[4])
 need(ref[1]['outcome'] == 'refresh_token_invalidated' and ins[2] == 'revoke please', 'the dead renewal: %s' % ref[1:])
 need(re.fullmatch(r'\d acc 0 ref 0 cid 27 hid 45 models 2 key 0 srv 0 model gpt-6.2-sol', slots[3]), 'signed out: %s' % slots[3])

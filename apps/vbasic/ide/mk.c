@@ -10,10 +10,16 @@
               parent class "VBRun V1.0", records 0-3
      MK_APP   a standalone application (FORMAT.md 7.3, as tools/vbapp.py
               writes it, byte for byte but the date): VeraBASIC Run's file
-              (/VERANDA/APPS, else the top folder) with the program after
+              (/VERANDA/APPS/Programming, V490; else /VERANDA/APPS, the
+              top folder) with the program after
               its 12 records, 8191 bytes a record behind an 80-byte header,
               and its info block and tile from the APP lines (read from
-              the text here as vbapp.py reads them)
+              the text here as vbapp.py reads them); (V730) TILE DATA's and
+              ICON DATA's rows, APP ICON's and ICON16's files and the
+              icons made of them are vbicon.s's (this bank has no room):
+              a RAM bank of its own while Make application works (icb),
+              its code copied there from overlays 9, 8 and 6 (_ic_load),
+              called through xcall
    The file goes where the Save dialog says (long names; an application
    starts in /VERANDA/APPS). The kernel reads names and buffers below
    $A000: they are in main RAM's scratch (ide.h: IDE_OUT, iobuf); this
@@ -26,14 +32,21 @@
 #include <vrpath.h>
 #include "ide.h"
 
+/* (V600: here, not in LOW) */
+static void sys_dir(void)
+{
+    vr_cd(VR_APPS);
+}
+
 #pragma bss-name (push, "B10BSS")
 static unsigned char hd[762];           /* blocks 0-2: the entry and tile, the info block, the record table */
 static char a_name[64], a_class[13], a_ver[7], a_auth[20], a_desc[96], a_docs[17];
-static unsigned char a_col, a_rows, a_stay, nd;
+static unsigned char a_col, a_stay, nd;
 static unsigned int a_line;             /* the line an APP line's error is in */
 static const char *a_err;
 static unsigned char hb[80];            /* the program's header (record 12) */
-static unsigned char tile[128];         /* TILE DATA's rows */
+static unsigned char a_ic;              /* (V730) vbicon.s IC_END: bit 0 an icon, bit 1 TILE DATA's rows */
+static unsigned char icb;               /* its bank while Make application works (0: none) */
 static unsigned char out, werr;
 static unsigned int clen;               /* the application: bytes in the record being written */
 static unsigned char li, ln;            /* lexbuf: the place, the line's length */
@@ -265,10 +278,10 @@ static void save_prog(void)
 /*---------------------------------------------------------------
   the APP lines (tools/vbapp.py app_lines, the same rules)
  ---------------------------------------------------------------*/
-static const char e_app[] = "APP: NAME \"...\", CLASS \"...\", TILE SKY ...";
-static const char e_tile[] = "TILE DATA: 32 rows of 32 \"#\" and \".\"";
-static const char e_docs[] = "APP DOCUMENTS: up to 4 of 1-4 letters";
-static const char e_name[] = "The name: 1-63 characters, no / : * ? = \"";
+/* (V730: the texts are vbicon.s's, IC_MSG, for this bank's room) */
+#define e_app  ((const char *)8)
+#define e_docs ((const char *)9)
+#define e_name ((const char *)10)
 
 static unsigned char is_alpha(unsigned char c)
 {
@@ -349,9 +362,23 @@ static unsigned char take(char *to, unsigned char most)
     return 1;
 }
 
+/* (V730) vbicon.s in its bank icb: request op (its arguments in r0, r1,
+   r2H; iobuf its main RAM); an error's message into a_err. r3H its answer */
+void _VBICON__(void);
+extern unsigned char vx_ovl9;
+static unsigned char ic(unsigned char op)
+{
+    r2L = op;
+    r4 = (unsigned int)iobuf;
+    xcall(icb, (void (*)(void))0xA000);
+    if (r3L)
+        a_err = (char *)iobuf + 64;
+    return r3H;
+}
+
 /* the APP words; the first five take a string, into these, this long */
-static const char *const words[9] = { "NAME", "CLASS", "VERSION", "AUTHOR", "DESCRIPTION",
-    "DOCUMENTS", "TILE", "STAY", "CLASSIC" };
+static const char *const words[11] = { "NAME", "CLASS", "VERSION", "AUTHOR", "DESCRIPTION",
+    "DOCUMENTS", "TILE", "STAY", "CLASSIC", "ICON", "ICON16" };
 static char *const field[5] = { a_name, a_class, a_ver, a_auth, a_desc };
 static const unsigned char most[5] = { 63, 12, 6, 19, 95 };
 
@@ -368,7 +395,7 @@ static void app_line(void)
 {
     unsigned char k, i, w;
     for (;;) {
-        if (item() != 'w' || (w = find(words, 9)) == 0xFF) {
+        if (item() != 'w' || (w = find(words, 11)) == 0xFF) {
             a_err = e_app;
             return;
         }
@@ -415,6 +442,16 @@ static void app_line(void)
             }
         } else if (w == 7)
             a_stay = 4;
+        else if (w > 8) {               /* ICON f$, ICON16 f$ (V730) */
+            if (item() != 's') {
+                a_err = e_app;
+                return;
+            }
+            r0 = (unsigned int)(lexbuf + str);
+            r1L = slen;
+            r2H = w - 9;
+            ic(2);
+        }
         k = item();
         if (!k)
             return;
@@ -423,29 +460,6 @@ static void app_line(void)
             return;
         }
     }
-}
-
-/* TILE DATA "row", "row" ...: into the tile's bitmap */
-static void tile_line(void)
-{
-    unsigned char k, i, *b;
-    do {
-        if (item() != 's' || slen != 32 || a_rows >= 32) {
-            a_err = e_tile;
-            return;
-        }
-        b = tile + 4 * a_rows++;
-        memset(b, 0, 4);
-        for (i = 0; i < 32; ++i) {
-            k = lexbuf[str + i];
-            if (k == '#')
-                b[i >> 3] |= 0x80 >> (i & 7);
-            else if (k != '.')
-                a_err = e_tile;
-        }
-    } while ((k = item()) == ',' && !a_err);
-    if (k)
-        a_err = e_tile;
 }
 
 /* the whole text's APP lines; 0 and a box on an error */
@@ -458,8 +472,15 @@ static unsigned char app_lines(void)
     a_class[0] = a_auth[0] = a_desc[0] = a_docs[0] = 0;
     strcpy(a_ver, "1.0");
     a_col = 0xFF;
-    a_rows = a_stay = nd = 0;
+    a_stay = nd = 0;
     a_err = 0;
+    if (!(icb = BankAlloc(1))) {
+        message("Not enough memory", "(1 RAM bank)");
+        return 0;
+    }
+    r3H = icb;                          /* (vbicon.s into it) */
+    xcall(vx_ovl9, _VBICON__);
+    ic(0);
     for (a_line = 1; ls < gb_len && !a_err; ++a_line) {
         gb_a = ls;
         gb_n = 256;
@@ -479,10 +500,14 @@ static unsigned char app_lines(void)
             continue;
         if (!strcmp(word, "APP"))
             app_line();
-        else if (!strcmp(word, "TILE")) {
-            if (item() == 'w' && !strcmp(word, "DATA"))
-                tile_line();
-            else
+        else if (!strcmp(word, "TILE") || !strcmp(word, "ICON")) {
+            r2H = word[1] == 'C';       /* TILE DATA, ICON DATA: overlay 9's (V730) */
+            if (item() == 'w' && !strcmp(word, "DATA")) {
+                r0 = (unsigned int)lexbuf;
+                r1L = li;
+                r1H = ln;
+                ic(1);
+            } else
                 a_err = 0;
         } else
             a_err = 0;
@@ -498,10 +523,16 @@ static unsigned char app_lines(void)
         for (k = 0; a_name[k]; ++k)
             if (strchr("/:*?=\"", a_name[k]))
                 a_err = e_name;
-        if (a_rows && a_rows != 32)
-            a_err = e_tile;
+        if (!a_err) {
+            doc_dir();                  /* (the icons' files: the program's folder) */
+            a_ic = ic(3);
+        }
     }
     if (a_err) {
+        if ((unsigned int)a_err < 16) {
+            r1L = (unsigned char)a_err;
+            ic(5);                      /* (its text) */
+        }
         strcpy(PATH, "Make application: ");
         if (a_line)
             tk_put_ul(tk_put_s(PATH + 18, "line "), a_line);
@@ -524,9 +555,12 @@ static void make_app(void)
     unsigned int got;
     if (!app_lines())
         return;
-    /* VeraBASIC Run's file: /VERANDA/APPS (else /VERANDA, the top folder) */
+    /* VeraBASIC Run's file: in its folder (V490: /VERANDA/APPS/Programming;
+       else /VERANDA/APPS), else the top folder */
+    strcpy(PATH, VR_APPSDIR "/Programming");     /* (main RAM: the kernel reads it) */
+    if (ChDir(PATH))
+        sys_dir();
     strcpy(PATH, runname);
-    sys_dir();
     rin = FOpen(PATH, 'r');
     if (rin < 2) {
         PATH[0] = '/';
@@ -537,7 +571,7 @@ static void make_app(void)
     }
     if (rin < 2) {
         doc_dir();
-        message("VeraBASIC Run is needed to make an application", "(in /VERANDA/APPS).");
+        message("VeraBASIC Run is needed to make an application", "(in /VERANDA/APPS/Programming).");
         return;
     }
     for (k = 0; k < 762; k += got) {
@@ -605,13 +639,23 @@ static void make_app(void)
     t[90 + strlen(a_ver)] = 0;
     strcpy((char *)t + 97, a_auth);
     t[143] = 1 | 2 | a_stay;
+    if (a_ic & 1) {                     /* (V730) the icons at the end: flags bits 3 and 5, the I3 offset */
+        t[143] |= 0x28;
+        at = (3 + (unsigned long)nb) * 254 + 165;
+        memcpy(hd + 225, "I3", 2);
+        memcpy(hd + 227, &at, 3);
+    }
     memcpy(t + 144, a_docs, 4 * nd);
     strcpy((char *)t + 160, a_desc);
     /* the tile, the directory entry */
     if (a_col != 0xFF)
         hd[96] = a_col;
-    if (a_rows)
-        memcpy(hd + 97, tile, 128);
+    if (a_ic & 2) {
+        r0 = (unsigned int)iobuf;
+        r1L = 0xFF;
+        ic(4);
+        memcpy(hd + 97, iobuf, 128);
+    }
     dir_entry(a_name, 2 + nb);
     wr(hd, 762);
     /* Run's records as they are */
@@ -637,6 +681,14 @@ static void make_app(void)
         rec_out(i, piece_app);
     if (clen)
         zeros(blocks(clen) * 254 - clen);
+    if (a_ic & 1)                       /* the small icon (165), the colour icon (658) */
+        for (i = 0; i < 4; ++i) {
+            r0 = (unsigned int)iobuf;
+            r1L = i;
+            ic(4);
+            if (!werr && FWrite(out, iobuf, i < 3 ? 256 : 823 - 768))
+                werr = 1;
+        }
     close_out();
     strcpy((char *)curDirName, keepdir);
     doc_dir();
@@ -648,8 +700,12 @@ void mk_answer(void)
     unsigned char b;
     if (ide_make == 1)
         save_prog();
-    else
+    else {
         make_app();
+        if (icb)
+            BankFree(icb);
+        icb = 0;
+    }
     ide_make = 0;
     for (b = 0; b < 4; ++b)
         if (vt_recb[b]) {

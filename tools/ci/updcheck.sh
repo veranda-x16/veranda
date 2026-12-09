@@ -88,7 +88,7 @@ if 'UP DONE %s' % head['build'] not in text:
 bad = []
 n = 0
 for e in ents:
-    if e['kind'] == 'doc-sample':
+    if e['kind'] == 'doc-sample' or e['opt']:      # (V482: an optional program's file: Veranda Shop's, not on an empty card)
         continue
     p = os.path.join(card, *e['path'].split('/'))
     if not os.path.isfile(p):

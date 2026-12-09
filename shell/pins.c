@@ -8,7 +8,8 @@
    pinned already moves there), or with Options > Pin; a pin dragged
    along the dock moves, dragged off it or onto its trash it is unpinned
    (the program stays). A first start (nothing ever pinned) pins the
-   default programs that are in /VERANDA/APPS. */
+   default programs that are in /VERANDA/APPS (V490: its category
+   folders). */
 #include <veranda.h>
 #include <string.h>
 #include <vrpath.h>
@@ -90,7 +91,7 @@ void pin_drop(unsigned char i, unsigned char at)
    in the top folder) */
 #pragma code-name (push, "OVERLAY3")
 #pragma rodata-name (push, "OVL3RO")
-static const char defs[] = "Veranda Write\0Veranda Edit\0Paint\0Veranda Gemini\0Veranda Ask\0Term\0";
+static const char defs[] = "Veranda Write\0Veranda Edit\0Paint\0Veranda Web\0Veranda Shop\0Term\0";   /* (V488: Web and the Shop, Gemini and Ask optional now) */
 #pragma rodata-name (pop)
 
 void pins_default(void)
@@ -108,9 +109,9 @@ void pins_default(void)
         return;
     for (d = defs; *d && npins < MAXPINS; d += strlen(d) + 1) {
         strcpy(tmp, d);                 /* (below $A000 for the kernel) */
-        if (FindFile(tmp))
+        if (!XCALL(bPrg, app_find, RB)(0) || !vr_insys(appDir))  /* (V490: its category's folder) */
             continue;
-        strcpy(P.dir, VR_APPSDIR);
+        strcpy(P.dir, appDir);
         strcpy(P.name, tmp);
         strcat(P.name, ".cvt");
         pin_put(npins++);
@@ -146,6 +147,7 @@ void pin_add(unsigned char at)
         }
         strcpy(P.dir, (char *)curDirName);
         strcpy(P.name, E.name);
+        XCALL(bMenu, pm_pin, FV)();     /* (V512: a search's, its folder's) */
         pin_put(npins++);
     } else if (at == 0xFF) {
         shell_say("It is pinned already.");

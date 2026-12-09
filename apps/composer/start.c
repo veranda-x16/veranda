@@ -1,6 +1,6 @@
 /*
- * start.c -- Veranda Composer's start after its banks (overlay 12, with
- * snd.c: co.h; DECISIONS V244): every overlay's BSS cleared, the KC
+ * start.c -- Veranda Composer's start after its banks (overlay 10 since
+ * V662, with the pictures and disp.c: co.h; DECISIONS V244): every overlay's BSS cleared, the KC
  * table, the presets captured, the engine, a new song, the fonts, the
  * folder. main.c keeps only what must run before the overlays are there.
  *
@@ -8,10 +8,10 @@
  */
 #include "co.h"
 
-#pragma code-name ("OVERLAY12")
-#pragma rodata-name ("OVL12RO")
-#pragma data-name ("OVL12DATA")
-#pragma bss-name ("OVL12BSS")
+#pragma code-name ("OVERLAY10")
+#pragma rodata-name ("OVL10RO")
+#pragma data-name ("OVL10DATA")
+#pragma bss-name ("OVL10BSS")
 
 /*---------------------------------------------------------------
   (V244) every overlay's BSS cleared at the start: the loader copies an
@@ -20,9 +20,9 @@
   RAM with random bytes, as a real X16's is)
  ---------------------------------------------------------------*/
 #define OB(n) extern char _OVL##n##BSS_RUN__[], _OVL##n##BSS_SIZE__[]
-OB(2); OB(3); OB(4); OB(6); OB(7); OB(8); OB(11); OB(12); OB(13); OB(16); OB(17); OB(18);
+OB(2); OB(3); OB(4); OB(6); OB(7); OB(8); OB(11); OB(12); OB(13); OB(16); OB(17); OB(18); OB(19);
 #ifdef CO_TEST
-OB(19); OB(20);
+OB(20); OB(21); OB(22);
 #endif
 static void z(unsigned char b, char *a, char *n)
 {
@@ -36,10 +36,21 @@ void ovl_bss_clear(void)
 {
     ZB(roll_bank, 2); ZB(drum_bank, 3); ZB(trk_bank, 4); ZB(file_bank, 6); ZB(vel_bank, 7); ZB(cor_bank, 8);
     ZB(tone_bank, 11); ZB(snd_bank, 12); ZB(smp_bank, 13); ZB(init_bank, 16); ZB(reg_bank, 17); ZB(regd_bank, 18);
+    ZB(mid_bank, 19);
 #ifdef CO_TEST
-    ZB(test_bank, 19); ZB(test2_bank, 20);
+    ZB(test_bank, 20);
 #endif
 }
+
+#ifdef CO_TEST
+void t_bss(void)                        /* (V662: main.c's t_load) */
+{
+    if (test2_bank)
+        ZB(test2_bank, 21);
+    if (test3_bank)
+        ZB(test3_bank, 22);
+}
+#endif
 
 /* the YM2151's KC for MIDI note n (3.58 MHz: C#4, MIDI 61, is octave 4's
    first note; below MIDI 13 and above 108 the ends of its range) */
@@ -74,7 +85,7 @@ void init_start(void)
     song_new();
     if (doc)
         strncpy(docname, (const char *)dataLongName, 63);
-    far_bank = init_bank;
+    far_bank = mid_bank;                /* (init.c: overlay 19, V660) */
     far_call(ft_capture);
     eng_irq_on();
     strcpy(sb, "/");

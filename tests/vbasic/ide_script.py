@@ -91,7 +91,7 @@ def main(argv):
     S('colour')
     # (pictures only, no gate session: a menu open on its title, V149)
     for nm, x in (('menufile', 117), ('menuedit', 150), ('menusearch', 190), ('menurun', 230),
-                  ('menuhelp', 262)):
+                  ('menuask', 262), ('menuhelp', 296)):
         if stop == nm:
             p.click(x, 6)
             p.W(30)

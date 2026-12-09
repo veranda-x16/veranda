@@ -1,0 +1,11 @@
+# Veranda application header (tools/vpack.py)
+name        = Veranda Maps
+class       = VerandaMaps
+version     = 1.0
+author      = Veranda
+description = OpenStreetMap's maps through the Wi-Fi modem: search for places, move and zoom, keep places.
+mode        = 320x240
+api         = 7
+icon        = icon.pbm
+icon3       = icon.txt
+overlays    = banked

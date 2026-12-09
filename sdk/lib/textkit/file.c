@@ -2,8 +2,9 @@
    pieces, its line ends turned into LF (buf.s's gb_append); the kind is
    the first line end's (LF, CR LF or CR) and is written back on saving.
    Saving writes the whole text to ~VEDIT.TMP in the document's folder,
-   then the old file goes and the new one takes its name (a whole file on
-   the card at every moment). With TK_UTF8 (Veranda Edit, V143) a UTF-8
+   then the SDK's vr_commit gives it the name (V640: the old file renamed
+   aside first and deleted last; a whole file on the card at every
+   moment). With TK_UTF8 (Veranda Edit, V143) a UTF-8
    file is decoded into the set and saved as UTF-8 again (u8.c); a file
    that is not read again byte by byte.
 
@@ -15,6 +16,7 @@
    MIT licence (see LICENSE). */
 #include <string.h>
 #include <vrchoose.h>
+#include <vrsave.h>
 #include "tkapp.h"
 
 char docname[64];
@@ -166,9 +168,8 @@ unsigned char doc_save(void)
         message("The text could not be written", "(is the card full?)");
         return 1;
     }
-    FDelete(docname);
-    if (FRename(tmpname, docname)) {
-        message("Saved as ~VEDIT.TMP: cannot rename it to", docname);
+    if (TK_COMMIT(tmpname, docname)) {  /* (V640: the old file kept till then; no name too long: 63 and 11) */
+        message("Not saved: the text is in " TK_TMPNAME ".", "");
         return 1;
     }
     T_LOG("save");

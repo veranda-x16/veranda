@@ -83,8 +83,17 @@ def main():
     s2 = song()
     s2.tracks[1]['notes'].reverse()
     refused(vcs.write(s2), 'PATT', 'notes out of order')
+    # (V660) 1.4: a PSG track (INST backend 3) read back the same
+    s3 = song()
+    s3.psg(2, 4)
+    s3.tracks[2]['release'] = -3
+    b3 = vcs.write(s3)
+    r3 = vcs.read(b3)
+    if b3[4:6] != b'\x01\x04' or vcs.write(r3) != b3 or r3.tracks[2]['kind'] != 3 or r3.tracks[2]['psg'] != \
+            bytes(vcs.PSG_PRESETS[4][1:]) or r3.tracks[2]['pname'] != 'Chip arp':
+        fail('a PSG track (1.4) not read back the same')
     print('ok    tools/vcs.py: the round trip (the same bytes); refused: a short chunk, a count past the limit, '
-          'a bad CRC, version 2, notes out of order; a chunk not known skipped')
+          'a bad CRC, version 2, notes out of order; a chunk not known skipped; (1.4) a PSG track read back the same')
 
 
 main()

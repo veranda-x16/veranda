@@ -1,6 +1,7 @@
 /* gate composer (DECISIONS V237-V258): Veranda Composer's test build, its
-   third driver (in overlay 7's bank; composer_test4.c, the Tracks view's
-   timings, in overlay 10's): undo and redo, Quit's question, Ctrl+R and
+   third driver (in composer_test2.c's bank since V660: overlay 7 holds
+   the PSG's voices; composer_test4.c, the Tracks view's timings, in
+   overlay 10's): undo and redo, Quit's question, Ctrl+R and
    the count-in; in the program's own banks, so the test build takes no
    more banks than before (a bank more and Alt+Tab found no room to put
    the program aside).
@@ -9,10 +10,6 @@
 #include <string.h>
 #include "../apps/composer/co.h"
 
-#pragma code-name ("OVERLAY7")
-#pragma rodata-name ("OVL7RO")
-#pragma data-name ("OVL7DATA")
-#pragma bss-name ("OVL7BSS")
 
 #define UI(f) (far_bank = ui_bank, far_call(f))
 extern char t_session[];
@@ -21,10 +18,6 @@ void __fastcall__ term_play(const void *script);
 void t_view(void), t_dark(void), t_quit(void), t_rec(void), t_save_as(void);
 
 
-#pragma code-name ("OVERLAY7")
-#pragma rodata-name ("OVL7RO")
-#pragma data-name ("OVL7DATA")
-#pragma bss-name ("OVL7BSS")
 void t_open(void), t_length(void), t_play_toggle(void), trk_perf(void);
 static void frames(unsigned char n)
 {
@@ -43,10 +36,6 @@ static void box(const unsigned int *sc)
     term_play(script);
 }
 
-#pragma code-name ("OVERLAY7")
-#pragma rodata-name ("OVL7RO")
-#pragma data-name ("OVL7DATA")
-#pragma bss-name ("OVL7BSS")
 /* (V238) undo and redo: four edits on ENG1 (a note added, a note deleted,
    the volume, a region shortened), undone, two done again; ten more
    edits (the depth); SMP.VCS (the samples' pool takes the banks back) */
@@ -166,7 +155,7 @@ void t3_tick(void)
         dirty = 0;
         UI(t_quit);
     } else if (t_c == 12) {
-        far_bank = pics_bank;
+        far_bank = test3_bank;          /* (V662: composer_test4.c with composer_test5.c) */
         far_call(trk_perf);
         dirty = 0;                      /* (no "Save the changes?") */
         UI(t_quit);

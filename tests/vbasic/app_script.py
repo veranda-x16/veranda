@@ -6,7 +6,7 @@ real mouse packets for the programs) for a card in Veranda's layout
 (/VERANDA/SHELL.cvt; /VERANDA/APPS: VeraBASIC, VeraBASIC Run;
 /DOCUMENTS: Bird Watch.bas, Garden.brd).
 
-usage: app_script.py CARD full|make|apps IDEMAP RUNMAP
+usage: app_script.py CARD full|make|apps|save:NAME IDEMAP RUNMAP
 
 IDEMAP, RUNMAP: VeraBASIC's and VeraBASIC Run's maps (vbide.map, vbrun.map:
 the mouse script's waits)
@@ -30,6 +30,8 @@ SD card image)
      a bird, File > Save the count (into Garden.brd: 43); the end (the
      dump: the window, "43 birds")
 make: part 0 up to the Save dialog, the end there (a screenshot)
+save:NAME (V730): part 0 with the document NAME (its application written:
+      Return in the Save dialog), File > Quit, the end
 apps: the shell shows /VERANDA/APPS (a card with the made application),
       the end (a screenshot of its tile)
 MIT licence (LICENSE)."""
@@ -39,7 +41,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import shell_script as S  # noqa: E402
 
-IDE_BAR = '"VeraBASIC" "File" "Edit" "Search" "Run" "Help"'
+IDE_BAR = '"VeraBASIC" "File" "Edit" "Search" "Run" "Ask" "Help"'
 APP_BAR = '"Bird Watch" "File" "Birds"'
 F_MAKE, F_QUIT = 5, 6               # the editor's File menu (ide/cmd.c)
 A_SAVE, A_ASIDE, A_QUIT = 0, 1, 2   # Bird Watch's File menu
@@ -54,7 +56,7 @@ def ls(d, sub, extra=()):
 
 
 def main():
-    if len(sys.argv) != 5 or sys.argv[2] not in ('full', 'make', 'apps'):
+    if len(sys.argv) != 5 or (sys.argv[2] not in ('full', 'make', 'apps') and not sys.argv[2].startswith('save:')):
         sys.exit(__doc__)
     d, how, idemap, runmap = sys.argv[1:]
     docs = ls(d, 'DOCUMENTS')
@@ -68,13 +70,18 @@ def main():
         S.write(os.path.join(d, 'SHELL.TST'), [p])
         open(os.path.join(d, 'app.ms'), 'w').write('pause 30\n')
         return
-    # 0: VeraBASIC with Bird Watch.bas, Make application...
+    # 0: VeraBASIC with Bird Watch.bas (save: that file), Make application...
     p = S.Part()
     p.wait(20)
-    p.dbl(*S.cell(docs.index('Bird Watch.bas')))
+    p.dbl(*S.cell(docs.index(how[5:] if how.startswith('save:') else 'Bird Watch.bas')))
     p.end(S.END_STOP)
     parts.append(p)
     ms += ['map ' + idemap, 'hold 1500', 'bar ' + IDE_BAR, 'pick 1 %d' % F_MAKE, 'hold 600']
+    if how.startswith('save:'):
+        ms += ['type \\n', 'hold 900', 'home', 'bar ' + IDE_BAR, 'pick 1 %d' % F_QUIT, 'hold 300', 'pause 30', 'exit']
+        S.write(os.path.join(d, 'SHELL.TST'), parts)
+        open(os.path.join(d, 'app.ms'), 'w').write('\n'.join(slow(ms)) + '\n')
+        return
     if how == 'make':
         ms += ['pause 60', 'exit']
         S.write(os.path.join(d, 'SHELL.TST'), parts)

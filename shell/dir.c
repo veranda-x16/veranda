@@ -80,7 +80,7 @@ static void header(const char *t)
 }
 
 /* a line into E; 0 if it is not an entry */
-static unsigned char line(char *t)
+unsigned char dir_line(char *t)
 {
     char *q = strchr(t, '"'), *n;
     unsigned char l, i, s;
@@ -154,23 +154,54 @@ static unsigned char holds(const char *n, const char *f)
     return 0;
 }
 
-/* the tile of the GEOS file name (its info block in fileHeader; DECISIONS
-   V77): a Veranda application's own (its file's tile block read to
-   offset off of bank b: TL_OWN, the caller adds the slot), the shell's
-   for its class, else its icon on a chrome tile */
-static unsigned char tileFor(const char *name, unsigned char b, unsigned int off)
+/* (V571) the GEOS file tmp (its GEOS name: ".cvt" added) in the current
+   folder: its first 508 bytes in buf (the directory entry, the signature
+   with the tile block and the I3 offset, the info block), its info block
+   in fileHeader as GetFHdrInfo leaves it (look3b.c's dir_info) and its
+   icon in pic, from one open, left open (pinH) until pinEnd: look3.c's
+   own reads its colour icon through it. FindFile, GetFHdrInfo, the tile
+   block's read and the colour icon's opened it once each (four opens,
+   about 50 ms a program at 8 MHz). 0: not there, or shorter */
+static const char tCvt[] = ".cvt";
+static void pinEnd(void)
 {
-    unsigned char h, t;
-    if (b && !memcmp(fileHeader + 137, "VRND", 4) && (fileHeader[143] & 2)) {
-        h = FOpen((void *)name, 'r');
-        if (h >= 2) {
-            t = FRead(h, buf, 225) == 225;
-            FClose(h);
-            if (t) {
-                bput(b, off, buf + 96, TILELEN);
-                return TL_OWN;
-            }
-        }
+    if (pinH) {
+        FClose(pinH);
+        pinH = 0;
+    }
+}
+
+static unsigned char pinFile(void)
+{
+    unsigned char t = 0;
+    pinEnd();
+    strcat(tmp, tCvt);
+    pinH = FOpen(tmp, 'r');
+    if (pinH < 2)
+        pinH = 0;
+    else
+        t = FRead(pinH, buf, 508) == 508;
+    tmp[strlen(tmp) - 4] = 0;
+    if (t) {
+        fileHeader[0] = 0;
+        fileHeader[1] = 0xFF;
+        memcpy((void *)(fileHeader + 2), buf + 254, 254);
+        memcpy(pic, (void *)(fileHeader + 4), 64);
+        pic[0] = 0xBF;
+    }
+    return t;
+}
+
+/* the tile of the GEOS file pinFile read (its info block in fileHeader;
+   DECISIONS V77): a Veranda application's own (its file's tile block to
+   offset off of the desk bank: TL_OWN, the caller adds the slot), the
+   shell's for its class, else its icon on a chrome tile */
+static unsigned char tileFor(unsigned int off)
+{
+    unsigned char t;
+    if (!memcmp(fileHeader + 137, "VRND", 4) && (fileHeader[143] & 2)) {
+        bput(bDesk, off, buf + 96, TILELEN);
+        return TL_OWN;
     }
     t = XCALL(bTile, tile_class, unsigned char (*)(const unsigned char *))(fileHeader + 77);
     return t ? t : TL_ICON;
@@ -218,7 +249,7 @@ void dir_read(unsigned char w)
                     header((char *)de + 3);
                     continue;
                 }
-                if (!line((char *)de + 3) || n >= MAXE || (p->find[0] && !holds(E.name, p->find)))
+                if (!dir_line((char *)de + 3) || n >= MAXE || (p->find[0] && !holds(E.name, p->find)))
                     continue;
                 ent_put(w, n++);
                 ++p->nfiles;
@@ -227,8 +258,8 @@ void dir_read(unsigned char w)
             }
         }
         p->n = n;
-        if (p->first >= n)
-            p->first = 0;
+        XCALL(bMenu, dir_more, FB)(w);  /* (V512: a search in APPS, its folders; p->first kept on the entries) */
+        n = p->n;
         if (lazy)
             sort_win(w);
         /* (V165) the info blocks (look3b.c: each file opened once), with
@@ -243,15 +274,8 @@ void dir_read(unsigned char w)
     if (front != 0xFF)
         ChDir(wins[front].path);
     play_busy = 0;
-    if (testing) {
-        strcpy(msg, "SHELL STATUS ");
-        num(w, msg + 13);
-        strcat(msg, " ");
-        strcat(msg, p->path);
-        strcat(msg, ": ");
-        dir_status(w, msg + strlen(msg));
-        LogText(msg);
-    }
+    if (testing)
+        XCALL(bMenu, dir_log, FB)(w);   /* (progs.c's: overlay 3's room, V512) */
 }
 
 /* "31 files, 0 selected, 398 Kbytes used, 392 Kbytes free" */
@@ -488,7 +512,6 @@ static const char tTile[] = "SHELL DOCK TILE ";
 static const char tBuilt[] = " BUILT";
 static const char tOwn[] = " OWN";
 static const char tIcon[] = " ICON";
-static const char tCvt[] = ".cvt";
 #pragma rodata-name (pop)
 
 static void warnTo(const char *m)
@@ -541,26 +564,27 @@ void pins_icons(void)
         strcpy(tmp, P.name);
         if (shell_is_cvt(tmp))
             tmp[strlen(tmp) - 4] = 0;
-        if (ChDir(P.dir) || FindFile(tmp)) {
-            /* a pin from before V71, in /VERANDA: its application moved
-               to /VERANDA/APPS */
-            if (strcmp(P.dir, VR_SYSDIR) || ChDir(VR_APPSDIR) || FindFile(tmp))
+        if (ChDir(P.dir) || !pinFile()) {
+            /* a pin from before V71 (in /VERANDA) or V490 (in
+               /VERANDA/APPS): its application moved, to /VERANDA/APPS
+               or a category folder there: looked for by its name */
+            if (strncmp(P.dir, VR_SYSDIR, sizeof VR_SYSDIR - 1) || !XCALL(bPrg, app_find, RB)(0))
                 goto none;
-            strcpy(P.dir, VR_APPSDIR);
+            strcpy(P.dir, appDir);
             pin_put(i);
             deskDirty = 1;
+            if (!pinFile())
+                goto none;
         }
-        if (GetFHdrInfo((void *)dirEntryBuf) == 0) {
-            memcpy(pic, (void *)(fileHeader + 4), 64);
-            pic[0] = 0xBF;
-            pinTile[i] = tileFor(P.name, bDesk, DT_AT + i * TILELEN);
-            if (pinTile[i] == TL_OWN)
-                pinTile[i] += i;
-            XCALL(bLook3, ic3_file, FIC3)(2, i, P.name);
-        } else {
+        pinTile[i] = tileFor(DT_AT + i * TILELEN);
+        if (pinTile[i] == TL_OWN)
+            pinTile[i] += i;
+        XCALL(bLook3, ic3_file, FIC3)(2, i, P.name);
+        if (0) {
     none:
             pinTile[i] = TL_ICON;
         }
+        pinEnd();
         icon_put(2, i, pic, 0);
     }
     for (i = 0; i < TASK_MAX; ++i) {
@@ -571,17 +595,16 @@ void pins_icons(void)
             p = strrchr(msg, '/');
             strcpy(tmp, p + 1);
             p[p == msg] = 0;            /* (the top folder: "/") */
-            if (ChDir(msg) == 0 && FindFile(tmp) == 0 && GetFHdrInfo((void *)dirEntryBuf) == 0) {
-                memcpy(pic, (void *)(fileHeader + 4), 64);
-                pic[0] = 0xBF;
+            if (ChDir(msg) == 0 && pinFile()) {
                 icon_put(2, MAXPINS + i, pic, 0);
                 strcat(tmp, tCvt);
-                t = tileFor(tmp, bDesk, DT_AT + (MAXPINS + i) * TILELEN);
+                t = tileFor(DT_AT + (MAXPINS + i) * TILELEN);
                 XCALL(bLook3, ic3_file, FIC3)(2, MAXPINS + i, tmp);
                 tmp[strlen(tmp) - 4] = 0;
                 if (t == TL_OWN)
                     t += MAXPINS + i;
             }
+            pinEnd();
             if (testing) {
                 strcpy(msg, tTile);
                 strcat(msg, tmp);
@@ -727,8 +750,10 @@ void dir_open_data(void)
         }
     shell_keep();
     for (;;) {
-        for (i = 0; i < 4; ++i) {
-            d = i ? homes[i - 1] : (const char *)curDirName;
+        for (i = 0; ; ++i) {
+            if (i && !XCALL(bPrg, app_dir, RB)(i - 1))
+                break;
+            d = i ? appDir : (const char *)curDirName;      /* (V490: the category folders too) */
             if (i && !strcmp((char *)curDirName, d))
                 continue;
             if (ChDir((void *)d) == 0 && FindFTypes(buf, APPLICATION, 1, cls) == 0) {

@@ -37,6 +37,10 @@ void __fastcall__ ui_clear(unsigned int y0, unsigned int y1);
 /* text in the UI font at x, its 16-line band from y (bold: 1); its width */
 unsigned int __fastcall__ ui_text(unsigned int x, unsigned int y, const char *s, unsigned char bold);
 unsigned int __fastcall__ ui_width(const char *s, unsigned char bold);
+/* (V503) the font ui_text and ui_width use: FONT_UI, or a program's
+   LoadFont("Gate Sans", 12), the UI font's design with the glyphs of
+   $A0-$FF (Polish), when the program shows text from the network */
+extern unsigned char ui_fnt;
 /* a line of the body: the band from y cleared, label at 16, value at VAL_X */
 void __fastcall__ ui_pair(unsigned int y, const char *label, const char *value);
 /* a button in the body at pixel x, band y: a rounded frame round t; id is

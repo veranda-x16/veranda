@@ -15,7 +15,8 @@ usage: vicon.py <in.pbm|in.png> <out.bin>
                                         (default vr_icon)
 
 Black (or dark) pixels are ink. The picture must be 24x21. PBM (P1 and P4)
-is read here; PNG needs Pillow.
+is read here; PNG and the other pictures need Pillow. Any picture, any
+size, made into all of a program's icons: veranda-icon.py (V770).
 """
 import sys
 
@@ -75,10 +76,10 @@ def icon_bytes(path):
     """63 bytes"""
     if path is None:
         px = [[1 if c == '#' else 0 for c in r] for r in default()]
-    elif path.lower().endswith('.png'):
-        w, h, px = read_png(path)
-    else:
+    elif path.lower().endswith(('.pbm', '.pnm')):
         w, h, px = read_pbm(open(path, 'rb').read())
+    else:                               # (V770: PNG, GIF, BMP ... whatever Pillow opens)
+        w, h, px = read_png(path)
     if len(px) != H or any(len(r) != W for r in px):
         raise ValueError('%s: an icon is 24x21' % path)
     return bytes(sum(px[y][8 * b + i] << (7 - i) for i in range(8)) for y in range(H) for b in range(3))

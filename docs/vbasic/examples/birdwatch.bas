@@ -1,5 +1,5 @@
 ' Bird Watch, the application (DECISIONS V99): the tutorial's step 7
-' with its APP lines, its own tile and its own documents (.brd files,
+' with its APP lines, its own tile and colour icon and its own documents (.brd files,
 ' a count of birds), made into an application by File > Make
 ' application... in VeraBASIC (or tools/vbasic.py app)
 OPTION INTEGER
@@ -23,6 +23,9 @@ TILE DATA "........######.....#...#........", ".............#.....#............"
 TILE DATA ".............#.....#............", "............###...###..........."
 TILE DATA "................................", ".##############################."
 TILE DATA "................................", "................................"
+' its Veranda Look 3 colour icon (V730), read from a file next to this one
+' when the application is made; the small icon is made from it
+APP ICON "birdicon.txt"
 WINDOW #1, 10, 6, 60, 40, "Bird Watch", CLOSE, FRAME, SHADOW, STATUS 2
 WINDOW USE #1
 FONT UI

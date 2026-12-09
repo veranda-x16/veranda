@@ -59,7 +59,20 @@ static char ln[64];                     /* (t_say's: below $A000 is not needed) 
 #define S_QUIT  13
 #define S_UNDO  14
 #define S_SEL   15
-void smp_test(void), t2_tick(void), t3_tick(void), bss_check(void);
+#define S_PSG   16                      /* (V660-) composer_test5.c's */
+void smp_test(void), t2_tick(void), t3_tick(void), t5_tick(void);
+
+/* (V244) the overlays' BSS cleared at the start: 64 bytes of this one's
+   (never written before this) all 0 (V662: composer_test2.c's before, now
+   loaded later) */
+static unsigned char zchk[64];
+static void bss_check(void)
+{
+    unsigned char i, n = 0;
+    for (i = 0; i < 64; ++i)
+        n += zchk[i] != 0;
+    t_saynum("CO BSS NONZERO ", n);
+}
 
 unsigned long t_cycles(void)
 {
@@ -208,8 +221,7 @@ void co_test_start(void)
     ses = 0;
     t_read("CO.TST");
     t_say2("CO SESSION ", t_session);
-    far_bank = test2_bank;
-    far_call(bss_check);
+    bss_check();
     tail = t_log_head;
     t0 = now();
     if (!strcmp(t_session, "spike"))
@@ -242,6 +254,15 @@ void co_test_start(void)
         ses = S_UNDO;
     else if (!strcmp(t_session, "sel"))
         ses = S_SEL;
+    else if (!strcmp(t_session, "psg"))
+        ses = S_PSG;
+    else if (!strcmp(t_session, "midi"))
+        ses = S_PSG + 1;
+    else if (!strcmp(t_session, "edit"))
+        ses = S_PSG + 2;
+    else if (!strcmp(t_session, "rec2"))
+        ses = S_PSG + 3;
+    t_load(ses == S_MAIN ? 0 : ses == S_PERF || ses >= S_PSG ? 3 : 1);   /* (V662) */
     step = 0;
 }
 
@@ -693,6 +714,13 @@ static void session_main(void)
         save_doc("A.VCS");
         open_doc("ENG4.VCS");                   /* (1.1: the kit, the swing, Tone, the loop's start) */
         save_doc("C.VCS");
+        /* (V640) the longest name the Save box takes (63 characters with
+           .vcs): saved, opened, saved again as D.VCS (before V640 its
+           rename command was cut and it never saved) */
+        open_doc("A.VCS");
+        save_doc("A song saved under the longest name that the Save box takes.vcs");
+        open_doc("A song saved under the longest name that the Save box takes.vcs");
+        save_doc("D.VCS");
         open_doc("CRC.VCS");
         open_doc("V2.VCS");
         open_doc("VEL.VCS");            /* (V254) */
@@ -1021,6 +1049,34 @@ static void session_ui(void)
         far_bank = mix_bank;
         far_call(tpl_press);
         save_doc("TPL.VCS");
+        /* (V330) a 72-bar song on Tracks: its twin with no notes, then
+           the song itself while it plays (its notes and bar lines at x
+           512-623 had been drawn 512 pixels left, over the headers) */
+        open_doc("LONGE.VCS");
+        t_a = V_TRACKS;
+        UI(t_view);
+        snap("LONGE.RAW");
+        open_doc("LONG.VCS");
+        t_a = V_TRACKS;
+        UI(t_view);
+        play_from_start();
+        next();
+        break;
+    case 3:
+        drain();
+        if (!waited(90))
+            return;
+        snap("LONG.RAW");
+        /* (V331) the display at bar 100, beat 2 (the engine held off while
+           it is drawn): three digits of the bar */
+        __asm__("sei");
+        e_now = 99u * 384 + 96;
+        far_bank = pics_bank;
+        far_call(disp_force);
+        __asm__("cli");
+        snap("BAR100.RAW");
+        UI(t_play_toggle);
+        drain();
         UI(t_quit);
         break;
     }
@@ -1075,8 +1131,8 @@ void co_test_tick(void)
         tail = t_log_head;              /* (the engine's events not logged) */
         if (ses >= S_REC && waited(20)) {
             t_c = ses;
-            far_bank = ses >= S_PERF && ses != S_SEL ? vel_bank : test2_bank;
-            far_call(ses >= S_PERF && ses != S_SEL ? t3_tick : t2_tick);
+            far_bank = ses >= S_PSG ? test3_bank : test2_bank;  /* (V660: composer_test3.c's t3_tick in test2's) */
+            far_call(ses >= S_PSG ? t5_tick : ses >= S_PERF && ses != S_SEL ? t3_tick : t2_tick);
         }
         break;
 #endif

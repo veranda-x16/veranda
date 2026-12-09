@@ -10,9 +10,14 @@
 #                       last update back from .SYSTEM/OLD),
 #                       SHELL.cvt, Veranda Setup.cvt, README.txt,
 #                       UPDATE.LST (Veranda Update's list of the package's
-#                       files: tools/mkmanifest.py, written last; V130)
-#   VERANDA/APPS/       the applications and desk accessories (and Wikipedia.cvt,
-#                       Veranda Gemini's Wikipedia launcher: V128)
+#                       files: tools/mkmanifest.py, written last; V130),
+#                       SHOP.LST (Veranda Shop's catalogue: tools/mkshop.py, V482)
+#   VERANDA/APPS/       the applications and desk accessories, in eight
+#                       category folders (V490): Office, Internet, AI,
+#                       Graphics, "Music and Video", Games, Programming,
+#                       Tools (Wikipedia.cvt, Veranda Gemini's Wikipedia
+#                       launcher, V128, in Internet); Veranda Update.cvt
+#                       and Preferences.cvt in APPS itself
 #   VERANDA/FONTS/      Gate Sans, Gate Mono 10 and 12 (Veranda's own, tools/fontcvt.py, tools/gatemono.py)
 #   VERANDA/WALLPAPERS/ Dusk.cvt (tools/mkwall.py --dusk; DECISIONS V78; full
 #                       colour tiles since V101; drawn as tiles since V175,
@@ -21,7 +26,8 @@
 #                       wall_hills.py, wall_tiles.py, drawn as tiles; the Meadow
 #                       no longer shipped)
 #   VERANDA/HELP/       VeraBASIC's help (VR_HELPDIR, DECISIONS V93), the
-#                       manual in help form, the reference card's PDF (V99);
+#                       manual in help form, the reference card's PDF (V99),
+#                       its AI help's code and texts (VBASICAI.BIN, V600);
 #                       Veranda's manual as text (Veranda manual*.txt: the
 #                       shell's Veranda > Help, tools/mkhelp.py, V134)
 #   PC/                 claude_bridge.py: Veranda Claude's bridge to Claude
@@ -81,6 +87,15 @@
 # The version (docs/RELEASING.md): the file VERSION at the top, or
 # VERANDA_VERSION=1.0; it goes into the README's first line and
 # UPDATE.LST's "version" line.
+#
+# Veranda Shop's optional programs (DECISIONS V482; tools/shop.def):
+# VERANDA/SHOP.LST, their catalogue (tools/mkshop.py), is always written;
+#   MKDIST_SHOP=full    (the default) every program stays in place: the
+#                       package as before, for your own card and tests
+#   MKDIST_SHOP=split   the main package: the optional programs' files
+#                       moved to <dest>/SHOP/ at their card paths (the
+#                       release's assets: tools/ci/build.sh uses this)
+# UPDATE.LST lists their files "opt" either way.
 set -e
 cd "$(dirname "$0")/.."
 TOP=$PWD
@@ -120,6 +135,10 @@ mkdir -p "$WORK/b" "$WORK/src"
 V=$DEST/VERANDA
 [ ! -e "$V" ] || die "$V is there already (a new, empty <dest>)"
 mkdir -p "$V/APPS" "$V/FONTS" "$V/WALLPAPERS" "$DEST/DOCUMENTS"
+# (V490) the programs in their category folders (sdk/lib/vrpath.h's
+# VR_CATS; Veranda Setup's list and tools/shop.def agree); Veranda Update
+# and Preferences in APPS itself
+for c in Office Internet AI Graphics "Music and Video" Games Programming Tools; do mkdir -p "$V/APPS/$c"; done
 
 # ---------------------------------------------------------------- Veranda
 $PY tools/apigen.py api/veranda.api build/gen >/dev/null || die "the API table"
@@ -144,58 +163,84 @@ app() {                 # $1 apps/<dir>, $2 the folder in the package, then "bui
 app apps/setup "$V" "Setup.cvt=Veranda Setup.cvt"
 # (the names the cards had before V71, so Veranda Setup finds the old
 # copies of the same programs: DECISIONS V71)
-app apps/paint "$V/APPS" "Paint.cvt=Paint.cvt"
-app apps/cpaint "$V/APPS" "ColourPaint.cvt=Colour Paint.cvt"
+app apps/paint "$V/APPS/Graphics" "Paint.cvt=Paint.cvt"
+app apps/cpaint "$V/APPS/Graphics" "ColourPaint.cvt=Colour Paint.cvt"
 # (Colour Paint next to Paint until the user retires it: V173)
-app apps/edit "$V/APPS" "Edit.cvt=Veranda Edit.cvt"
-app apps/view "$V/APPS" "View.cvt=View.cvt"
-app apps/archive "$V/APPS" "Archive.cvt=Archive.cvt"
-app apps/term "$V/APPS" "Term.cvt=Term.cvt"
-app apps/ftp "$V/APPS" "FTP.cvt=Veranda FTP.cvt"
-app apps/gopher "$V/APPS" "Gopher.cvt=Veranda Gopher.cvt"
-app apps/gemini "$V/APPS" "Gemini.cvt=Veranda Gemini.cvt" "Wikipedia.cvt=Wikipedia.cvt"
+app apps/edit "$V/APPS/Office" "Edit.cvt=Veranda Edit.cvt"
+app apps/view "$V/APPS/Office" "View.cvt=View.cvt"
+app apps/pdf "$V/APPS/Office" "PDF.cvt=Veranda PDF.cvt"
+# Veranda Pictures (DECISIONS V310, V324): JPEG, PNG, GIF and BMP pictures in canvas mode
+app apps/pictures "$V/APPS/Graphics" "Pictures.cvt=Veranda Pictures.cvt"
+app apps/archive "$V/APPS/Tools" "Archive.cvt=Archive.cvt"
+app apps/term "$V/APPS/Internet" "Term.cvt=Term.cvt"
+app apps/ftp "$V/APPS/Internet" "FTP.cvt=Veranda FTP.cvt"
+app apps/gopher "$V/APPS/Internet" "Gopher.cvt=Veranda Gopher.cvt"
+app apps/gemini "$V/APPS/Internet" "Gemini.cvt=Veranda Gemini.cvt" "Wikipedia.cvt=Wikipedia.cvt"
+# Veranda Web (DECISIONS V340, V360, V370, V390; V422): simple web pages, forms and pictures
+app apps/web "$V/APPS/Internet" "Web.cvt=Veranda Web.cvt"
+mkdir -p "$V/HELP"
+cp apps/web/help.htm "$V/HELP/WEB.HTM"      # (its help and start page: V464)
+# Veranda Maps (DECISIONS V440-V449): OpenStreetMap's maps, places searched, kept
+app apps/maps "$V/APPS/Internet" "Maps.cvt=Veranda Maps.cvt"
 # (Wikipedia.cvt: the Wikipedia launcher, a document of Veranda Gemini's: V128)
 # (its private web proxy runs on a PC: PC/; V124)
 mkdir -p "$DEST/PC"
 cp tools/web_proxy.py "$DEST/PC/web_proxy.py"
-app apps/irc "$V/APPS" "Chat.cvt=Veranda Chat.cvt"
-app apps/claude "$V/APPS" "Claude.cvt=Veranda Claude.cvt"
+app apps/irc "$V/APPS/Internet" "Chat.cvt=Veranda Chat.cvt"
+app apps/claude "$V/APPS/AI" "Claude.cvt=Veranda Claude.cvt"
 # (its bridge to Claude Code runs on a PC: the card's top level, PC/; V115)
 mkdir -p "$DEST/PC"
 cp tools/claude_bridge.py "$DEST/PC/claude_bridge.py"
-app apps/ask "$V/APPS" "Ask.cvt=Veranda Ask.cvt"
+app apps/ask "$V/APPS/AI" "Ask.cvt=Veranda Ask.cvt"
 # (its sign-in helper runs on a PC too: PC/; V116)
 cp tools/chatgpt_signin.py "$DEST/PC/chatgpt_signin.py"
-app apps/disktools "$V/APPS" "DiskTools.cvt=Disk Tools.cvt"
-app apps/about "$V/APPS" "About.cvt=About this X16.cvt"
+app apps/disktools "$V/APPS/Tools" "DiskTools.cvt=Disk Tools.cvt"
+app apps/about "$V/APPS/Tools" "About.cvt=About this X16.cvt"
 # MIDI Player (DECISIONS V205): MooingLemur's Melodius MIDI engine and
 # ZSMKit (MIT) built from apps/midiplay/vendor
-app apps/midiplay "$V/APPS" "MIDIPlay.cvt=MIDI Player.cvt"
+app apps/midiplay "$V/APPS/Music and Video" "MIDIPlay.cvt=MIDI Player.cvt"
+# Veranda Radio (DECISIONS V430-V439): chip music by the modem's optional
+# firmware (AT+VCHIP), ZSM and MIDI (Melodius, MIT) from the web; its stations
+app apps/radio "$V/APPS/Music and Video" "Radio.cvt=Veranda Radio.cvt"
+cp apps/radio/STATIONS.TXT "$V/STATIONS.TXT"
 # Veranda Composer (DECISIONS V217, V218): loops on the YM2151, .VCS songs
-app apps/composer "$V/APPS" "Composer.cvt=Veranda Composer.cvt"
+app apps/composer "$V/APPS/Music and Video" "Composer.cvt=Veranda Composer.cvt"
 # (its sample pack, the Veranda Kit, synthesised: V224; its demo songs, the
 # music of BLAST GRID with its author's credit: V225)
 mkdir -p "$V/SAMPLES/VKIT" "$DEST/DOCUMENTS/Composer Songs"
 $PY tools/mksamples.py "$V/SAMPLES/VKIT" || die "tools/mksamples.py"
 cp apps/composer/songs/* "$DEST/DOCUMENTS/Composer Songs/"
 app apps/update "$V/APPS" "Update.cvt=Veranda Update.cvt"
+# Veranda Shop (DECISIONS V480): the optional programs installed one by one
+app apps/shop "$V/APPS/Tools" "Shop.cvt=Veranda Shop.cvt"
 # (its PC source runs on a PC: PC/; V130)
 cp tools/update_server.py "$DEST/PC/update_server.py"
-app apps/fonted "$V/APPS" "FontEd.cvt=FontEd.cvt"
-app apps/calc "$V/APPS" "Calculator.cvt=Calculator.cvt"
-app apps/notepad "$V/APPS" "NotePad.cvt=Note Pad.cvt"
-app apps/dex "$V/APPS" "Dex.cvt=Dex.cvt"
-app apps/calendar "$V/APPS" "Calendar.cvt=Calendar.cvt"
+app apps/fonted "$V/APPS/Graphics" "FontEd.cvt=FontEd.cvt"
+app apps/calc "$V/APPS/Office" "Calculator.cvt=Calculator.cvt"
+app apps/notepad "$V/APPS/Office" "NotePad.cvt=Note Pad.cvt"
+app apps/dex "$V/APPS/Office" "Dex.cvt=Dex.cvt"
+app apps/calendar "$V/APPS/Office" "Calendar.cvt=Calendar.cvt"
 app apps/prefs "$V/APPS" "Preferences.cvt=Preferences.cvt"
-app apps/scrapman "$V/APPS" "PhotoMgr.cvt=PhotoMgr.cvt" "TextMgr.cvt=TextMgr.cvt"
+app apps/scrapman "$V/APPS/Office" "PhotoMgr.cvt=PhotoMgr.cvt" "TextMgr.cvt=TextMgr.cvt"
 # VeraBASIC (DECISIONS V93): the editor (it opens .bas files) and VeraBASIC
 # Run (program documents)
 b=$WORK/b/vbasic
 mkdir -p "$b"
 make -s -C apps/vbasic ide SDK="$SDK" OUT="$b" >"$b/build.log" 2>&1 || { tail "$b/build.log"; die "VeraBASIC"; }
-cp "$b/ide/VeraBASIC.cvt" "$V/APPS/VeraBASIC.cvt"
+cp "$b/ide/VeraBASIC.cvt" "$V/APPS/Programming/VeraBASIC.cvt"
+mkdir -p "$V/HELP"
+cp "$b/ide/VBASICAI.BIN" "$V/HELP/VBASICAI.BIN"     # (its AI help, loaded when used: DECISIONS V600)
 make -s -C apps/vbasic all SDK="$SDK" OUT="$b" >>"$b/build.log" 2>&1 || { tail "$b/build.log"; die "VeraBASIC Run"; }
-cp "$b/VBRun.cvt" "$V/APPS/VeraBASIC Run.cvt"
+cp "$b/VBRun.cvt" "$V/APPS/Programming/VeraBASIC Run.cvt"
+# Veranda Console (DECISIONS V400-V409; V422): BASIC lines at once, DOS commands
+app apps/console "$V/APPS/Programming" "Console.cvt=Veranda Console.cvt"
+# Pixel Editor (DECISIONS V740-V749): icons, sprites and tiles for developers
+app apps/pixel "$V/APPS/Programming" "PixelEd.cvt=Pixel Editor.cvt"
+# Veranda Asm (DECISIONS V750-V759): 65C02 assembly (ca65's syntax) on the X16,
+# written as a Veranda program; its example, a window with a menu
+app apps/asm "$V/APPS/Programming" "Asm.cvt=Veranda Asm.cvt"
+mkdir -p "$DEST/DOCUMENTS/Assembly Examples"
+cp apps/asm/example/hello.s apps/asm/example/hello.hdr apps/asm/example/hello.icon "$DEST/DOCUMENTS/Assembly Examples/"
 # its help (VR_HELPDIR) and the example programs
 mkdir -p "$V/HELP" "$DEST/DOCUMENTS/VeraBASIC Examples"
 $PY tools/vbgen.py >/dev/null || die "vbgen.py (the help files)"
@@ -212,15 +257,17 @@ cp docs/vbasic/examples/notes.bas "$X/Notes.bas"
 cp docs/vbasic/examples/dice.bas "$X/Dice.bas"
 cp docs/vbasic/examples/addressbook.bas "$X/Address book.bas"
 cp docs/vbasic/examples/tiles.bas "$X/Tiles.bas"
+cp docs/vbasic/examples/teatimer.bas "$X/Tea Timer.bas"     # (V730: its own icons, ICON DATA)
 for i in 1 2 3 4 5 6 7; do
 	cp "tests/vbasic/ui/bird$i.bas" "$X/Bird Watch - tutorial step $i.bas"
 done
 # a made application (DECISIONS V99): Bird Watch, the tutorial's step 7 with
-# its APP lines and its own tile, made by vbasic.py app as File > Make
+# its APP lines and its own tile and icon, made by vbasic.py app as File > Make
 # application... makes it; Garden.brd, its document, in /DOCUMENTS
 cp docs/vbasic/examples/birdwatch.bas "$X/Bird Watch.bas"
-$PY tools/vbasic.py app docs/vbasic/examples/birdwatch.bas --run "$V/APPS/VeraBASIC Run.cvt" \
-	-o "$V/APPS/Bird Watch.cvt" || die "Bird Watch, the application (vbasic.py app)"
+cp docs/vbasic/examples/birdicon.txt "$X/"                  # (V730: its APP ICON)
+$PY tools/vbasic.py app docs/vbasic/examples/birdwatch.bas --run "$V/APPS/Programming/VeraBASIC Run.cvt" \
+	-o "$V/APPS/Programming/Bird Watch.cvt" || die "Bird Watch, the application (vbasic.py app)"
 printf '42\n' > "$DEST/DOCUMENTS/Garden.brd"
 $PY tools/fontcvt.py testfonts "$WORK/fonts" >/dev/null || die "the fonts"
 cp "$WORK/fonts/Gate Sans.cvt" "$WORK/fonts/Gate Mono.cvt" "$V/FONTS/"
@@ -228,7 +275,7 @@ $PY tools/mkwall.py -o "$V/WALLPAPERS/Dusk.cvt" --dusk 2>/dev/null || die "the w
 $PY tools/wall_stillwater.py "$V/WALLPAPERS/Still Water.cvt" >/dev/null || die "Still Water (tools/wall_stillwater.py needs Pillow)"
 $PY tools/wall_hills.py "$V/WALLPAPERS/Low Hills.cvt" >/dev/null || die "Low Hills"
 $PY tools/wall_tiles.py "$V/WALLPAPERS/Sunroom Tiles.cvt" >/dev/null || die "Sunroom Tiles"
-say "Veranda: the system, the shell, Setup, $(ls "$V/APPS" | wc -l) programs, 2 fonts, 4 wallpapers"
+say "Veranda: the system, the shell, Setup, $(find "$V/APPS" -name '*.cvt' | wc -l) programs, 2 fonts, 4 wallpapers"
 
 # ---------------------------------------------------------------- the ports
 # export <tree> <ref...>: the first ref that exists, into $WORK/src/<name>
@@ -310,17 +357,17 @@ sibling() {
 		port "$1" "$2" "$3" "$5" "$6" "$7"
 	fi
 }
-if [ -n "$GEOWRITE" ]; then sibling geoWrite "$GEOWRITE" "${GEOWRITE_REF:-main}" - "make SDK='$SDK' STAGE=8d" build/geoWrite.cvt geoWrite.cvt; fi
-sibling "Veranda Calc" "$CALC" "${CALC_REF:-layout veranda}" calc "make veranda SDK='$SDK'" "build/veranda/Veranda Calc.cvt" "Veranda Calc.cvt"
-sibling "Veranda Write" "$CWRITE" "${CWRITE_REF:-main}" commander-write "make veranda SDK='$SDK'" "build/veranda/Veranda Write.cvt" "Veranda Write.cvt"
-sibling geoChess "$GEOCHESS" "${GEOCHESS_REF:-veranda}" - "make -C veranda SDK='$SDK'" build/veranda/geoChess.cvt geoChess.cvt
+if [ -n "$GEOWRITE" ]; then sibling geoWrite "$GEOWRITE" "${GEOWRITE_REF:-main}" - "make SDK='$SDK' STAGE=8d" build/geoWrite.cvt Office/geoWrite.cvt; fi
+sibling "Veranda Calc" "$CALC" "${CALC_REF:-layout veranda}" calc "make veranda SDK='$SDK'" "build/veranda/Veranda Calc.cvt" "Office/Veranda Calc.cvt"
+sibling "Veranda Write" "$CWRITE" "${CWRITE_REF:-main}" commander-write "make veranda SDK='$SDK'" "build/veranda/Veranda Write.cvt" "Office/Veranda Write.cvt"
+sibling geoChess "$GEOCHESS" "${GEOCHESS_REF:-veranda}" - "make -C veranda SDK='$SDK'" build/veranda/geoChess.cvt Games/geoChess.cvt
 if [ -n "$TOPDESK" ]; then sibling TopDesk "$TOPDESK" "${TOPDESK_REF:-veranda}" - "make SDK='$SDK' STAGE=td3 MODE=640x240" build/TopDesk.cvt TopDesk.cvt; fi
-sibling "MOD Player" "$X16MOD" "${X16MOD_REF:-layout veranda}" modplayer "make veranda VSDK='$SDK'" "build/veranda/MOD Player.cvt" "MOD Player.cvt"
-sibling Solitaire "$SOLITAIRE" "${SOLITAIRE_REF:-main}" solitaire "make -C veranda SDK='$SDK'" "build/veranda/Veranda Solitaire.cvt" Solitaire.cvt
+sibling "MOD Player" "$X16MOD" "${X16MOD_REF:-layout veranda}" modplayer "make veranda VSDK='$SDK'" "build/veranda/MOD Player.cvt" "Music and Video/MOD Player.cvt"
+sibling Solitaire "$SOLITAIRE" "${SOLITAIRE_REF:-main}" solitaire "make -C veranda SDK='$SDK'" "build/veranda/Veranda Solitaire.cvt" Games/Solitaire.cvt
 # (copied onto the card by hand until 1.0)
-sibling "Lighthouse Pinball" "$PINBALL" "${PINBALL_REF:-master}" pinball "make -C veranda SDK='$SDK'" "build/veranda/Lighthouse Pinball.cvt" "Lighthouse Pinball.cvt"
-sibling "Harbour Walls" "$HWALLS" "${HWALLS_REF:-master}" harbour-walls "make SDK='$SDK'" "build/app/Harbour Walls.cvt" "Harbour Walls.cvt"
-sibling "SID Player" "$SIDPLAY" "${SIDPLAY_REF:-main}" sidplay "make build/app/app.cvt VSDK='$SDK'" build/app/app.cvt "SID Player.cvt"
+sibling "Lighthouse Pinball" "$PINBALL" "${PINBALL_REF:-master}" pinball "make -C veranda SDK='$SDK'" "build/veranda/Lighthouse Pinball.cvt" "Games/Lighthouse Pinball.cvt"
+sibling "Harbour Walls" "$HWALLS" "${HWALLS_REF:-master}" harbour-walls "make SDK='$SDK'" "build/app/Harbour Walls.cvt" "Games/Harbour Walls.cvt"
+sibling "SID Player" "$SIDPLAY" "${SIDPLAY_REF:-main}" sidplay "make build/app/app.cvt VSDK='$SDK'" build/app/app.cvt "Music and Video/SID Player.cvt"
 # VIDKIT Player (DECISIONS V203): Prog8, so its own tools; not in veranda-x16's ../apps
 vidkit_player() {
 	local ref k kref pc
@@ -347,7 +394,7 @@ vidkit_player() {
 	k=$(export_tree "$P8KIT" ${P8KIT_REF:-$kref main}) ||
 		{ say "WARNING: VIDKIT Player: Prog8 for Veranda has none of the refs ${P8KIT_REF:-$kref main}: left out"; return; }
 	say "VIDKIT Player's toolkit: $(tail -1 "$WORK/refs.txt")"
-	port "VIDKIT Player" "$VIDKIT" "$ref" "make P8KIT='$k' VSDK='$SDK' PROG8C='$pc'" "build/VIDKIT Player.cvt" "VIDKIT Player.cvt"
+	port "VIDKIT Player" "$VIDKIT" "$ref" "make P8KIT='$k' VSDK='$SDK' PROG8C='$pc'" "build/VIDKIT Player.cvt" "Music and Video/VIDKIT Player.cvt"
 }
 if [ $MONO = 0 ]; then vidkit_player; fi
 
@@ -360,7 +407,11 @@ THE FOLDERS (DECISIONS V71)
   /VERANDA            the system: VERANDA.PRG, VERANDA.SYS, AUTOBOOT.X16,
                       RBOOT, SHELL.cvt (the desktop), Veranda Setup,
                       RESCUE (below)
-  /VERANDA/APPS       the applications and desk accessories
+  /VERANDA/APPS       the programs, a folder for each kind: Office,
+                      Internet, AI, Graphics, Music and Video, Games,
+                      Programming, Tools (the desk accessories are in
+                      Office); Veranda Update and Preferences in APPS
+                      itself
   /VERANDA/FONTS      fonts every program can load (Gate Sans; Gate Mono 10
                       and 12, monospaced)
   /VERANDA/WALLPAPERS desktop pictures: Dusk, Still Water, Low Hills,
@@ -380,7 +431,8 @@ THE FOLDERS (DECISIONS V71)
   /VERANDA/HELP       Veranda's manual as text (Veranda > Help in the
                       desktop opens it in View; Esc there lists its parts),
                       VeraBASIC's help files (F1 in the editor), the
-                      VeraBASIC manual in help form, Reference card.pdf
+                      VeraBASIC manual in help form, Reference card.pdf,
+                      VBASICAI.BIN (VeraBASIC's Ask menu, loaded when used)
   /VERANDA/.SYSTEM    hidden: the settings, alarms, the clipboard, the Note
                       File, the albums, the shell's desk file, the trash
   /DOCUMENTS          your files: where the shell opens and programs save
@@ -390,10 +442,13 @@ START
   BOOT            (or LOAD"VERANDA.PRG" and RUN)
 The shell opens in /DOCUMENTS; disk > documents opens it again, the card
 icon the card's top folder. Double-click a document to open it with its
-application from /VERANDA/APPS (.X16S .XLSX .ODS .CSV Veranda Calc, .TXT
+application from the folders of /VERANDA/APPS (.X16S .XLSX .ODS .CSV Veranda Calc, .TXT
 Veranda Edit, .MOD MOD Player, .MID .MIDI .ZSM MIDI Player, .VCS Veranda
-Composer, .SID SID Player, .D64 .D71 .D81 Archive, .TEL Term, .BMP View,
-.BAS VeraBASIC). BASIC (keep Veranda): back with SYS 35328, or LOAD"RBOOT"
+Composer, .SID SID Player, .D64 .D71 .D81 Archive, .TEL Term, .GIF .BMP
+Veranda Pictures, .BAS VeraBASIC, .BAT Veranda Console, .S .ASM .INC
+Veranda Asm). BASIC (keep
+Veranda): back with SYS
+35328, or LOAD"RBOOT"
 and RUN (in /VERANDA).
 
 IF VERANDA DOES NOT START AFTER AN UPDATE
@@ -417,6 +472,42 @@ VERANDA GOPHER
   A Gopher reader through the same card: menus, texts, searches and
   downloads to /DOCUMENTS; type an address (gopher://host/1selector) or
   start from the bookmarks (/VERANDA/.SYSTEM/GOPHER.MARKS).
+
+VERANDA WEB
+  Simple web pages through the same card, over http and https: their
+  text, headings, lists, tables, links, forms (sent with GET) and
+  pictures (GIF, JPEG, PNG; up to 32 KB in the page, a bigger one in the
+  full view, S or File > Save picture keeps it in /DOCUMENTS). Its start
+  page is its help (F1; /VERANDA/HELP/WEB.HTM). Home and the search field
+  are FrogFind (frogfind.com); Go > Open simplified (Ctrl+O) reads a big
+  page through FrogFind's reader. A page that does not come shows why,
+  with Try again. Bookmarks (Ctrl+B, the star or Ctrl+D) are kept in
+  /VERANDA/.SYSTEM/WEB.MARKS, File > Settings in WEB.SET. Edit > Find
+  (Ctrl+F), File > Save as text (to /DOCUMENTS), View > Dark mode
+  (Ctrl+K). No JavaScript or style sheets. https is the modem's TLS
+  (Zimodem's ATCS), which does NOT check the site's certificate.
+
+VERANDA MAPS
+  OpenStreetMap's maps through the same card, 320 x 240 in colour: the
+  arrows or the mouse move the map, + and - (or the wheel) zoom, / searches
+  for a place by its name (OpenStreetMap's Nominatim: a list, Return goes
+  there), G goes to a latitude and longitude, H home, B keeps a place, P
+  the places kept, S the settings (the map: OpenStreetMap or OpenTopoMap;
+  the cache's size, how long tiles are kept). The tiles are kept in
+  /VERANDA/.SYSTEM/MAPS (8 MB at first), the settings and places in its
+  MAPS.SET. With the modem's optional Veranda Zimodem firmware the card
+  makes the tiles ready; without it the X16 decodes them (slower). The
+  map's data (c) OpenStreetMap contributors.
+
+VERANDA RADIO
+  Music for the X16's own chips from the web, a station at a time:
+  chip music (VGM, VGZ and vgmrips.net's packs: arcade and computer songs
+  for the YM2151 and the SN76489) made into register writes by the
+  Wi-Fi card's optional Veranda Zimodem firmware (AT+VCHIP), ZSM, and
+  MIDI files played by Melodius (MIDI and ZSM work with the usual
+  Zimodem too). The stations are /DOCUMENTS/STATIONS.TXT when you make
+  one (copy /VERANDA/STATIONS.TXT and edit it), else the ones it comes
+  with. Songs are fetched one at a time as they play.
 
 VERANDA GEMINI
   A Gemini browser through the same card: capsules' pages (gemtext: links,
@@ -465,7 +556,7 @@ VERANDA GEMINI
   shown without asking (256 KB). Common emoji and symbols show as short
   ASCII (>> << * !); others as ?.
 
-  Wikipedia: double-click Wikipedia in /VERANDA/APPS (the W on a globe):
+  Wikipedia: double-click Wikipedia in /VERANDA/APPS/Internet (the W on a globe):
   Veranda Gemini starts and asks "Look up in Wikipedia:". In Veranda
   Gemini, Go > Wikipedia... (Ctrl+W) asks the same, and typing
   "wp Ada Lovelace" (or "w Ada Lovelace") in the address line looks it
@@ -548,7 +639,7 @@ VERANDA ASK
   Claude (above); with the ChatGPT plan the status bar shows tokens, no
   money. Its chats are kept in /DOCUMENTS/Chats/Ask.
 
-THE NETWORK CHECKLIST (Veranda FTP, Gopher, Gemini, Chat, Claude, Ask, Update)
+THE NETWORK CHECKLIST (Veranda FTP, Gopher, Gemini, Chat, Claude, Ask, Update, Shop)
   - TexElec's Serial & ESP32 Network Card, its Wi-Fi set up (Term: ATI)
   - Veranda Gemini, Claude and Ask: Zimodem with ATCS (TLS by the modem;
     Gemini's port 1965 open on your network)
@@ -560,7 +651,7 @@ THE NETWORK CHECKLIST (Veranda FTP, Gopher, Gemini, Chat, Claude, Ask, Update)
   - Veranda Gemini with your own web proxy: PC/web_proxy.py on such a PC
     (port 1965 open to the X16; openssl for its certificate); a web link,
     No (my proxy): the page as gemtext, its links through the proxy too
-  - Veranda Update from GitHub: Zimodem with ATCS (github.com and its
+  - Veranda Update and Veranda Shop from GitHub: Zimodem with ATCS (github.com and its
     download host on port 443); from your PC: PC/update_server.py on
     such a PC (port 8644)
 
@@ -601,6 +692,22 @@ VERANDA UPDATE
   The setting is kept in /VERANDA/.SYSTEM/UPDATE.CFG. About this X16 shows
   the build this card has (VERANDA/UPDATE.LST).
 
+VERANDA SHOP
+  The optional programs, free: games (Lighthouse Pinball, Harbour Walls,
+  Solitaire, geoChess), music and video (Veranda Composer, MOD Player,
+  MIDI Player, SID Player, VIDKIT Player), the Internet (Veranda Chat,
+  Claude, Ask, Gemini, Gopher) and VeraBASIC. A public release's main
+  package leaves them out; Veranda Shop installs, updates and removes
+  them one by one, from where Veranda Update gets Veranda (its Source...:
+  GitHub releases or your PC). Each file is checked (its size and CRC-32)
+  before it gets its real name, so a dropped connection or Esc leaves the
+  card as it was. Remove deletes only the program's own files; its
+  settings and documents only when "Also remove its settings and
+  documents" is ticked. Without the network it shows what the card has
+  and still removes. Veranda Update brings the optional programs this
+  card has up to date with the rest. The list is kept in
+  /VERANDA/.SYSTEM/SHOP.LST (VERANDA/SHOP.LST: the package's).
+
 ABOUT THIS X16
   Veranda's and the ROM's versions, the CPU's speed, VERA's and the SMC's
   versions, the memory (the programs put aside with Alt+Tab, their banks),
@@ -629,7 +736,29 @@ VERABASIC
   help) and VeraBASIC Run for finished programs. Example programs and the
   tutorial's seven steps are in /DOCUMENTS/VeraBASIC Examples. File > Make
   application... turns a program into an application of its own: Bird
-  Watch in /VERANDA/APPS is one (it opens Garden.brd in /DOCUMENTS).
+  Watch in /VERANDA/APPS/Programming is one (it opens Garden.brd in
+  /DOCUMENTS).
+
+VERANDA CONSOLE
+  A command line in a window: a line of VeraBASIC runs at once (its
+  variables kept), numbered lines make a program (LIST, RUN, LOAD, SAVE
+  of .bas files), and files are handled with MS-DOS's commands (DIR, CD,
+  MD, RD, COPY, DEL, REN, TYPE, MORE) or the X16's DOS command (DOS"$",
+  @CD:name ...). A name typed alone runs a .PRG, a .bas, a .BAT script
+  or a Veranda program. AUTOEXEC.BAT in /DOCUMENTS runs at the start.
+  HELP lists the commands; Up and Down the lines typed before, Tab
+  completes a name. Not the ROM's BASIC: that is Options > BASIC (keep
+  Veranda) on the desktop.
+
+VERANDA ASM
+  An assembler for 65C02 code, in ca65's syntax (the same source builds
+  with ca65 on a PC), with Veranda's routines and the X16's registers
+  known by name. Open a .s file (or double-click one), Assemble (Ctrl+B)
+  writes a Veranda program (.cvt) or a raw .prg; Run (Ctrl+R) assembles
+  and starts it; the errors are listed with their lines. Edit opens the
+  source in Veranda Edit. The example, a window with a menu, is in
+  /DOCUMENTS/Assembly Examples (hello.s, with hello.hdr: its name, class
+  and icon).
 
 A CARD FROM BEFORE (everything in /VERANDA)
   Copy this package's VERANDA folder over the card's (replace the files)
@@ -641,8 +770,18 @@ A CARD FROM BEFORE (everything in /VERANDA)
   /DOCUMENTS (a name taken there gets ~2). Programs (.PRG) and your own
   folders stay where they are. Nothing is deleted; what moved where is in
   /VERANDA/.SYSTEM/LAYOUT.LOG.
+
+A CARD WITH ALL THE PROGRAMS IN /VERANDA/APPS (before 1.0.6)
+  After the update that brings the category folders, the first start
+  runs Veranda Setup once more: it makes the eight folders in
+  /VERANDA/APPS and moves each of Veranda's programs into its folder (an
+  old copy of one the folder has now goes to /VERANDA/.SYSTEM/OLD).
+  Programs of your own and other files in APPS stay where they are; the
+  dock's pins follow their programs. What moved is in
+  /VERANDA/.SYSTEM/FOLDERS.LOG. That update can no longer be undone with
+  Veranda Update's Undo once its programs have moved.
 EOF
-	pp=$(cd "$V/APPS" && for f in geoWrite TopDesk; do [ ! -f "$f.cvt" ] || printf '%s ' "$f"; done)
+	pp=$(cd "$V/APPS" && for f in Office/geoWrite TopDesk; do [ ! -f "$f.cvt" ] || printf '%s ' "${f#*/}"; done)
 	if [ -n "$pp" ]; then
 		echo
 		case $pp in
@@ -656,6 +795,19 @@ EOF
 	sed 's/^/  /' "$WORK/refs.txt" 2>/dev/null || true
 } > "$V/README.txt"
 
+# ---------------------------------------------------------------- SHOP.LST
+# (V482) Veranda Shop's catalogue of the optional programs (tools/shop.def;
+# a program not built here is left out of it), then, for a release's main
+# package, their files moved to <dest>/SHOP/
+$PY tools/mkshop.py make "$DEST" --build "$BUILDID" --date "$BDATE" | sed 's/^/  /' || die "the Shop's catalogue (mkshop.py)"
+[ -f "$V/SHOP.LST" ] || die "the Shop's catalogue (mkshop.py)"
+case ${MKDIST_SHOP:-full} in
+full) say "the optional programs stay in the package (MKDIST_SHOP=full)" ;;
+split) $PY tools/mkshop.py split "$DEST" >/dev/null || die "mkshop.py split"
+	say "the main package: the optional programs' $(find "$DEST/SHOP" -type f | wc -l) files in $DEST/SHOP (MKDIST_SHOP=split)" ;;
+*) die "MKDIST_SHOP=$MKDIST_SHOP: full or split" ;;
+esac
+
 # ---------------------------------------------------------------- UPDATE.LST
 # Veranda Update's list of every file above (V130: tools/mkmanifest.py):
 # the build (the short hash, today), what's new (NOTES: a file of text,
@@ -667,10 +819,12 @@ else
 fi
 $PY tools/mkmanifest.py "$DEST" --build "$BUILDID" --date "$BDATE" --version "$VERSION" "$@" \
 	>/dev/null || die "the manifest (mkmanifest.py)"
-say "UPDATE.LST: $(grep -c '^file ' "$V/UPDATE.LST") files"
+say "UPDATE.LST: $(grep -c '^file ' "$V/UPDATE.LST") files, $(grep -c '^opt ' "$V/UPDATE.LST") of the optional programs (opt)"
 
 # nothing of a test may go in
-bad=$(find "$DEST" \( -iname '*.TST' -o -iname '*.STP' -o -iname '*.PLY' -o -iname 'dump.bin' -o -iname 'console.txt' \
+# (SHOP/SHOTS: the Shop's pictures, release assets named <crc>.bin, V502: not card files)
+# (VERANDA/HELP/VBASICAI.BIN: VeraBASIC's AI help, loaded on demand, V600)
+bad=$(find "$DEST" -path "$DEST/SHOP/SHOTS" -prune -o -path "*/VERANDA/HELP/VBASICAI.BIN" -prune -o \( -iname '*.TST' -o -iname '*.STP' -o -iname '*.PLY' -o -iname 'dump.bin' -o -iname 'console.txt' \
 	-o -iname '*.map' -o -iname '*.bin' -o -iname 'TEST.PRG' -o -iname 'AUTOSTART.cvt' \) -print)
 [ -z "$bad" ] || die "test files in the package: $bad"
 say "the package in $DEST: $(find "$DEST" -type f | wc -l) files"

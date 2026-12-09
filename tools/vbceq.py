@@ -68,7 +68,9 @@ def main(argv):
         print('-Wl -D,__IDELOW__=0x%04X -Wl -D,__IDESIZE__=0x%04X -Wl -D,__IDEDYN__=0x%04X '
               '-Wl -D,_IDEDYN=0x%04X -Wl -D,__VRWIN__=0x%04X -Wl -D,__VRTITLE__=0x%04X -Wl -D,__VRSTATUS__=0x%04X'
               % (lb['_ide_s0'], lb['_ide_s1'] - lb['_ide_s0'], lb['__BSS_RUN__'] + lb['__BSS_SIZE__'], lb['__BSS_RUN__'] + lb['__BSS_SIZE__'],
-                 lb['_vr_win'], lb['_vr_win_title'], lb['_vr_win_status']))
+                 lb['_vr_win'], lb['_vr_win_title'], lb['_vr_win_status'])
+              # (V730) Make application's icons (vbicon.s, overlay 9: the editor's build, not the console's)
+              + (' -Wl -D,__VBICON__=0x%04X' % lb['_ic_load'] if '_ic_load' in lb else ''))
         return 0
     if argv and argv[0] == '--defs':
         lb = labels(argv[1])

@@ -46,6 +46,17 @@ unsigned int __fastcall__ cs_dec(unsigned char b);
    the set has none of becomes CS_BAD) -> its new length */
 unsigned int __fastcall__ cs_from8(char *s);
 
+/* (V503, vrcsnear.c: its own object, or src/vrcsnear.c for an overlay)
+   c, a byte of the set, as ASCII for a font with no glyphs of $A0-$FF
+   (the system font, the UI font): the letter without its mark (L for L
+   with a stroke, s for sharp s, E for the euro, " for the quotes) */
+unsigned char __fastcall__ cs_ascii(unsigned char c);
+
+/* (V503) u's byte in the set, else the letter without its mark (U+00C0-
+   U+017F: Latin-1 Supplement, Latin Extended-A), a typographic quote,
+   dash or ellipsis as ASCII, else CS_BAD */
+unsigned char __fastcall__ cs_near(unsigned int u);
+
 /* the keyboard (sdk/lib/vrkbd.s, DECISIONS V142): with the settings'
    Polish keyboard (PREFS_POLISH) the ROM's key map becomes "PL-PL", Polish
    (programmers): right Alt + a c e l n o s x z (Shift: capitals) types the

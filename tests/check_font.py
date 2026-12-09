@@ -3,6 +3,7 @@
 
 usage: check_font.py <dump.bin> <console.txt> <fonts dir> <outdir>
        check_font.py --fonted <saved.cvt> <original.cvt>
+       check_font.py --fonted-long <saved.cvt> <original.cvt>
        check_font.py --paint <dump.bin> <fonts dir> <outdir>
 
 - the console: FontList (from a folder, the current directory kept),
@@ -123,6 +124,24 @@ def fonted(saved, orig):
     return failures
 
 
+def fonted_long(saved, orig):
+    """(V640) a font of a 31-character name (a copy of Gate Sans): size 12's
+    A with cell (0, 0) changed, saved through vr_commit; nothing else
+    changed"""
+    n0, fid0, rec0, h0 = fontcvt.read_cvt(open(orig, 'rb').read())
+    n1, fid1, rec1, h1 = fontcvt.read_cvt(open(saved, 'rb').read())
+    check(fid0 == fid1 and sorted(rec0) == sorted(rec1) and all(rec0[s] == rec1[s] for s in rec0 if s != 12),
+          'the long-named font saved: its sizes %s there, all but 12 byte for byte, the font ID kept'
+          % ' '.join(str(s) for s in sorted(rec1)))
+    f0 = fontcvt.parse_record(rec0[12])
+    want = glyphs(f0)
+    a = [row[:] for row in want[ord('A') - 32]]
+    a[0][0] ^= 1
+    want[ord('A') - 32] = a
+    check(glyphs(fontcvt.parse_record(rec1[12])) == want, 'size 12: A with cell (0, 0) changed, the other glyphs as they were')
+    return failures
+
+
 def paint(dump, fonts, out):
     """Paint's text tool in Gate Sans 18 (tests/font_script.py): "Veranda"
     at (200, 300), the text's top (GetString's y)"""
@@ -145,6 +164,8 @@ def paint(dump, fonts, out):
 def main():
     if sys.argv[1] == '--fonted':
         return fonted(sys.argv[2], sys.argv[3])
+    if sys.argv[1] == '--fonted-long':
+        return fonted_long(sys.argv[2], sys.argv[3])
     if sys.argv[1] == '--paint':
         return paint(*sys.argv[2:5])
     dump, console, fonts, out = sys.argv[1:5]

@@ -9,7 +9,9 @@ by **H.G. Muller**.
 
 ## Start it
 
-Double-click **geoChess** in `/VERANDA/APPS`.
+Double-click **geoChess** in `/VERANDA/APPS/Games`. It opens straight
+on the board, ready for your first move. **geoChess > About geoChess**
+shows its version.
 
 ## Play
 
@@ -27,9 +29,21 @@ Double-click **geoChess** in `/VERANDA/APPS`.
 
 | Menu | Items |
 |---|---|
-| geoChess | About geoChess, the desk accessories, Quit |
-| File | New game, Open game..., Save game... |
-| Options | Colour board (a green board; on at first) |
+| geoChess | About geoChess, the desk accessories, Quit (Ctrl Q) |
+| File | New game (Ctrl N), Open game... (Ctrl O), Save game... (Ctrl S) |
+| Options | Colour board (on at first); Classic pieces, Breadbin pieces, 3D pieces |
+
+## Pieces
+
+**Options** has three sets of pieces; the one in use is marked:
+
+- **Classic**: the original geoChess pieces, black and white.
+- **Breadbin**: chunky pieces in the style of the Commodore 64, white
+  in cream and black in the C64's blues, on a beige and brown board.
+- **3D**: turned ivory and ebony pieces, shaded, with a shadow on the
+  square. geoChess starts with this set.
+
+geoChess remembers the set and the colour board for the next time.
 
 ## Saving games
 

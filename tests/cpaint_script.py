@@ -12,6 +12,8 @@ VX, VY, VW, VH = 40, 28, 280, 212   # the view (V170: under the title band)
 F1 = 0x85                       # the ROM's PETSCII F1: the test build's snapshot
 RIGHT, DOWN = 0x1D, 0x11        # cursor keys
 RETURN = 13
+ESC = 27
+CTRL_Z, CTRL_Y = 0x1A, 0x19        # (with the mods' Ctrl: the kernel's menu keys, V520)
 
 
 def tool(t):
@@ -54,21 +56,35 @@ STEPS = [
     ('tool', SPRAY), ('pencil', [(250, 100), (255, 104), (260, 110)]), ('snap',),
     # (V271) a long stroke over most rows (undo keeps them as it reaches them), undone and back
     ('tool', BRUSH), ('pencil', [(60, 30), (90, 70), (120, 130), (160, 190), (200, 236), (300, 230), (310, 32)]), ('snap',),
+    # (V523) the history: undone four times (Edit > Undo, Ctrl+Z through the
+    # kernel's menu keys, V520), then redone four times (Edit > Redo, Ctrl+Y)
     ('menu', 'edit', 0), ('snap',), ('menu', 'edit', 0), ('snap',),
+    ('mods', 4), ('key', CTRL_Z), ('mods', 0), ('snap',),
+    ('menu', 'edit', 0, 'undomenu'), ('snap',),
+    ('menu', 'edit', 1), ('snap',),
+    ('mods', 4), ('key', CTRL_Y), ('mods', 0), ('snap',),
+    ('menu', 'edit', 1), ('menu', 'edit', 1), ('snap',),
     ('tool', TEXT), ('textat', (120, 50)), ('type', 'Hi X16'), ('key', RETURN), ('snap',),
-    ('tool', SELECT), ('drag', (50, 40), (90, 70)), ('menu', 'edit', 2), ('menu', 'edit', 3),
+    ('tool', SELECT), ('drag', (50, 40), (90, 70)), ('menu', 'edit', 3), ('menu', 'edit', 4),
     ('paste', (200, 150)), ('snap',), ('shot', 'pasted'),
-    ('drag', (50, 40), (90, 70)), ('menu', 'edit', 1), ('snap',),
+    ('drag', (50, 40), (90, 70)), ('menu', 'edit', 2), ('snap',),
     ('menu', 'view', 1), ('palclick', (106, 58)), ('palclick', (281, 115)),
     ('palclick', (222, 133)), ('palclick', (281, 151)), ('shot', 'palette'), ('palclick', (20, 230)), ('snap',),
     # stage 5 (V172): export for Paint, as BMP, print: the names offered (Untitled ...)
     ('menu', 'file', 4), ('key', RETURN), ('wait', 900), ('menu', 'file', 5), ('key', RETURN), ('wait', 900),
     ('menu', 'file', 6), ('key', RETURN), ('wait', 3000),
+    # (V642) New and Quit with the picture not saved: asked; Esc is Cancel
+    ('menu', 'file', 0), ('shot', 'asknew'), ('key', ESC), ('menu', 'file', 7), ('key', ESC),
+    # (V641) the save: the test build runs out of banks at band 4 once (the
+    # file so far written, opened again: CPAINT SAVE MORE BANKS)
     ('menu', 'file', 3), ('type', 'Colours'), ('key', RETURN),   # save as
     ('menu', 'file', 0),                                   # new
     ('menu', 'file', 1), ('type', 'C'), ('key', RETURN),   # open Colours
     ('shot', 'opened'),
     ('menu', 'file', 1), ('type', 'O'), ('key', RETURN),   # open Oldpic (Paint's)
+    # (V645) save as onto Colours (there): asked; N, the dialog again, Esc
+    ('menu', 'file', 3), ('type', '\b' * 6 + 'Colours'), ('key', RETURN), ('shot', 'replace'), ('key', ord('n')),
+    ('wait', 150), ('key', ESC),
     ('menu', 'view', 0), ('shot', 'whole'), ('key', RETURN),
     ('shot', 'end'),
 ]
@@ -139,7 +155,12 @@ def main():
         elif k == 'snap':
             key(F1, 60)
         elif k == 'key':
+            if len(s) > 2:
+                shots[s[2]] = f[0] + s[3]
             key(s[1], 60 if s[1] != RETURN else 300)
+        elif k == 'mods':                 # (the ROM's modifiers held from now: tests/cpaint_player.s)
+            ev.append('M(%d, %d),' % (f[0], s[1]))
+            f[0] += 4 if s[1] else 30
         elif k == 'type':
             for c in s[1]:
                 key(ord(c), 10)

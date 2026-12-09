@@ -114,7 +114,7 @@ void m_desk(void)
         if (r)
             message("Cannot open", da);
     } else if (r == DBGETFILES)
-        message("There are no desk accessories", "in /VERANDA/APPS.");
+        message("There are no desk accessories", "in /VERANDA/APPS/Office.");
     doc_dir();
 }
 
@@ -404,6 +404,7 @@ static void tick(void)
     signed char w;
     unsigned int y;
     edit_idle = 0;
+    appUnsaved = modified ? 0x80 : 0;   /* (V381: the desktop's Shut down asks) */
     if (dragging)
         drag();
     asm("sei");

@@ -126,14 +126,14 @@ jobs:
           if gh release view test >/dev/null 2>&1; then
             gh release download test -p UPDATE.LST -O "$RUNNER_TEMP/prev.lst" --clobber || : > "$RUNNER_TEMP/prev.lst"
             gh release upload test --clobber *.bin *.pak *.zip SHA256SUMS
-            gh release upload test --clobber UPDATE.LST
+            gh release upload test --clobber UPDATE.LST $(ls SHOP.LST 2>/dev/null)
             gh release edit test --title "$title" --notes-file NOTES.md --prerelease --latest=false
-            { ls; awk '$1 == "file" { print $6 } $1 == "pack" { print $2 }' "$RUNNER_TEMP/prev.lst"; } | sort -u > "$RUNNER_TEMP/keep"
+            { ls; awk '$1 == "file" || $1 == "opt" { print $6 } $1 == "pack" { print $2 }' "$RUNNER_TEMP/prev.lst"; } | sort -u > "$RUNNER_TEMP/keep"
             gh release view test --json assets --jq '.assets[].name' | while read -r a; do
               grep -qxF -- "$a" "$RUNNER_TEMP/keep" || gh release delete-asset test "$a" -y
             done
           else
             gh release create test --target next --title "$title" --notes-file NOTES.md --prerelease --latest=false \
               *.bin *.pak *.zip SHA256SUMS
-            gh release upload test --clobber UPDATE.LST
+            gh release upload test --clobber UPDATE.LST $(ls SHOP.LST 2>/dev/null)
           fi

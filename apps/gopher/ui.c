@@ -803,7 +803,7 @@ struct menu4 { unsigned char top, bottom; unsigned int left, right; unsigned cha
 /* (V149, Sunroom: "\x1f" a separator above the item, "\t" its key,
    right-aligned) */
 static struct menu2 mapp = { 14, 14 + 2 * IH, 0, 0, VERTICAL | 2, {
-    { "About Veranda Gopher", MENU_ACTION, m_about }, { "\x1f" "Quit", MENU_ACTION, m_quit } } };
+    { "About Veranda Gopher", MENU_ACTION, m_about }, { "\x1f" "Quit\tCtrl Q", MENU_ACTION, m_quit } } };
 static struct menu3 mfile = { 14, 14 + 3 * IH, 0, 0, VERTICAL | 3, {
     { "Open address\tCtrl L", MENU_ACTION, m_open }, { "Download", MENU_ACTION, m_get },
     { "\x1f" "Stop\tEsc", MENU_ACTION, m_stop } } };
@@ -1031,7 +1031,8 @@ static void key(void)
         else if (k == 22) {             /* V: a new address */
             edit(1);
             field_key(22);
-        }
+        } else if (k == 17 && !(m & KEYM_ARROW))
+            m_quit();                   /* (V520) Q (the kernel's MenuKey takes it first) */
         return;
     }
     if (m & KEYM_ARROW) {

@@ -71,10 +71,10 @@ def files_of(build, shell):
         'VERANDA/VERANDA.SYS': rnd('sys', 20000), 'VERANDA/RBOOT': rnd('rboot', 394),
         'VERANDA/SHELL.cvt': shell,
         'VERANDA/Veranda Setup.cvt': rnd('setup', 3000),
-        'VERANDA/APPS/Paint.cvt': rnd('paint', 12000),
-        'VERANDA/APPS/Veranda Gemini.cvt': rnd('gemini', 40000),
-        'VERANDA/APPS/About this X16.cvt': rnd('about', 8000),
-        'VERANDA/APPS/Disk Tools.cvt': rnd('disk', 6000),
+        'VERANDA/APPS/Graphics/Paint.cvt': rnd('paint', 12000),
+        'VERANDA/APPS/Internet/Veranda Gemini.cvt': rnd('gemini', 40000),
+        'VERANDA/APPS/Tools/About this X16.cvt': rnd('about', 8000),
+        'VERANDA/APPS/Tools/Disk Tools.cvt': rnd('disk', 6000),
         'VERANDA/APPS/geoWrite.cvt': rnd('geowrite', 5000),        # (a port: never in a release)
         'VERANDA/FONTS/Gate Sans.cvt': rnd('font', 3000),
         'VERANDA/HELP/KEYWORDS.HLP': rnd('kw', 9000),
@@ -86,16 +86,16 @@ def files_of(build, shell):
     if build == 'B1':
         f['VERANDA/DICT/EN.DIC'] = rnd('enstray', 3000)              # (V198: never in a release)
     if build in ('B1', 'B2'):
-        f['VERANDA/APPS/Veranda Gemini.cvt'] = rnd('gemini2', 41000)
-        f['VERANDA/APPS/Paint.cvt'] = rnd('paint2', 12000)          # (the same size: the CRC tells)
+        f['VERANDA/APPS/Internet/Veranda Gemini.cvt'] = rnd('gemini2', 41000)
+        f['VERANDA/APPS/Graphics/Paint.cvt'] = rnd('paint2', 12000)          # (the same size: the CRC tells)
         f['VERANDA/HELP/KEYWORDS.HLP'] = rnd('kw2', 9100)
     if build == 'B2':
         prg = rnd('prg2', 6203)
         f['VERANDA/VERANDA.PRG'] = f['VERANDA/AUTOBOOT.X16'] = prg
         f['VERANDA/VERANDA.SYS'] = rnd('sys2', 20100)
-        f['VERANDA/APPS/About this X16.cvt'] = rnd('about2', 8100)
+        f['VERANDA/APPS/Tools/About this X16.cvt'] = rnd('about2', 8100)
         f['VERANDA/FONTS/Gate Sans.cvt'] = rnd('font2', 3000)
-        f['VERANDA/APPS/Wikipedia.cvt'] = rnd('wiki', 700)          # new
+        f['VERANDA/APPS/Internet/Wikipedia.cvt'] = rnd('wiki', 700)          # new
         f['PC/web_proxy.py'] = b'# a new PC helper\n' * 40              # new, a new file in PC/
         f['DOCUMENTS/VeraBASIC Examples/Dice.bas'] = b'10 REM dice 2\r\n'   # (a doc-sample: never written)
         f['VERANDA/APPS/geoWrite.cvt'] = rnd('geowrite2', 5100)
@@ -109,8 +109,9 @@ def files_of(build, shell):
 TSIZES = (155956, 10656, 23680, 33932, 92456, 21889, 50950, 47902, 26895, 99568, 42060, 9990)
 # (a short text: zlib's fixed codes, as for the release's small files)
 TEXTRA = {'VERANDA/HELP/ERRORS.HLP': b'?SYNTAX ERROR: the line is not BASIC.\r\n?OUT OF DATA: READ past the last DATA.\r\n'}
-TNAMES = ('Veranda Write', 'Note Pad', 'Calendar', 'Archive', 'Bird Watch', 'Calculator', 'MIDI Player', 'Colour Paint',
-          'Preferences', 'VeraBASIC Run', 'Term', 'TextMgr')       # (release.allow's)
+TNAMES = ('Office/Veranda Write', 'Office/Note Pad', 'Office/Calendar', 'Tools/Archive', 'Programming/Bird Watch',
+          'Office/Calculator', 'Music and Video/MIDI Player', 'Graphics/Colour Paint', 'Preferences',
+          'Programming/VeraBASIC Run', 'Internet/Term', 'Office/TextMgr')       # (release.allow's; V490: their folders)
 
 
 def code(seed, n):
@@ -135,7 +136,7 @@ def code(seed, n):
 def files_t(shell):
     f = files_of('A', shell)
     for i, n in enumerate(TSIZES):
-        f['VERANDA/APPS/%s.cvt' % TNAMES[i]] = code('t%d' % i, n)
+        f['VERANDA/APPS/%s.cvt' % TNAMES[i]] = code('t%d' % i, n)     # (V490: their category folders)
     f.update(TEXTRA)
     return f
 
@@ -362,9 +363,9 @@ def check(session, fx, card, logf, reqf):
         print('ok    3 changed files found (Paint.cvt of the same size: its CRC); a release (V210: one without a pack, as '
               'before V210) missing one (GitHub\'s 404): refused, the card unchanged')
     elif session == 'crc':
-        need(log, 'UP REFUSED VERANDA/APPS/Paint.cvt', session)
+        need(log, 'UP REFUSED VERANDA/APPS/Graphics/Paint.cvt', session)
         need(log, 'failed its CRC-32 check', session)
-        need(log, 'UP NOT FROM THE PACK VERANDA/APPS/Paint.cvt', session)
+        need(log, 'UP NOT FROM THE PACK VERANDA/APPS/Graphics/Paint.cvt', session)
         compare(card, expected(fx, 'A', 'github'), session)
         print('ok    a CRC mismatch (a byte changed on the way, in the pack and in the file\'s own asset): the pack\'s '
               'part not taken, the file\'s own then refused, the card unchanged')
@@ -415,7 +416,7 @@ def check(session, fx, card, logf, reqf):
             fail('resume: %d fetched, %d were ready already' % (len(set(names)), first_ready))
         old = os.path.join(card, 'VERANDA', '.SYSTEM', 'OLD', A)
         base = json.load(open(os.path.join(fx, 'card0.json')))
-        for p in ('VERANDA/APPS/Paint.cvt', 'VERANDA/APPS/Veranda Gemini.cvt', 'VERANDA/HELP/KEYWORDS.HLP', 'VERANDA/UPDATE.LST'):
+        for p in ('VERANDA/APPS/Graphics/Paint.cvt', 'VERANDA/APPS/Internet/Veranda Gemini.cvt', 'VERANDA/HELP/KEYWORDS.HLP', 'VERANDA/UPDATE.LST'):
             b = open(os.path.join(old, p.rsplit('/', 1)[1]), 'rb').read()
             if (len(b), zlib.crc32(b) & 0xFFFFFFFF) != tuple(base[p]):
                 fail('resume: OLD/%s/%s is not the old one' % (A, p))
@@ -456,7 +457,7 @@ def check(session, fx, card, logf, reqf):
         # (V289) the user's file made at a new file's path after Check
         # (mk:Wikipedia.cvt): backed up as a replaced one
         undo = open(os.path.join(card, 'VERANDA', '.SYSTEM', 'OLD', A, 'UNDO.LST')).read()
-        if 'R VERANDA/APPS/Wikipedia.cvt\n' not in undo or \
+        if 'R VERANDA/APPS/Internet/Wikipedia.cvt\n' not in undo or \
                 open(os.path.join(card, 'VERANDA', '.SYSTEM', 'OLD', A, 'Wikipedia.cvt'), 'rb').read() != b'MINE':
             fail('lan: the user\'s Wikipedia.cvt, made after Check, not backed up')
         # (V283) the backups an older Update left (the gate puts two there
@@ -561,7 +562,7 @@ def num_t(log, key):
 # that it is booted from its own /VERANDA; these compare it whole
 
 CUT_IGNORE = ('VERANDA/.SYSTEM/UPD/', 'VERANDA/.SYSTEM/OLD/', 'VERANDA/.SYSTEM/UPDATE.CFG', 'VERANDA/AUTOSTART.cvt',
-              'VERANDA/.SYSTEM/LAYOUT.LOG')
+              'VERANDA/.SYSTEM/LAYOUT.LOG', 'VERANDA/.SYSTEM/FOLDERS.LOG')
 
 
 def cut_snap(card, out):

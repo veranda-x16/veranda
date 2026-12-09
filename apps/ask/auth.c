@@ -636,13 +636,18 @@ static void chat(void)
     part(0, P_JSON, (unsigned int)g_slug, strlen(g_slug));     /* (V123: the cheapest for a compaction, Ctrl+Return) */
     text("\",\"instructions\":\"");
     if (rqm)                            /* (V199: a request's own, rq.c's) */
-        part(bRq, P_JSON, (unsigned int)rq_sys - 0xA000, rq_sn);   /* ovl-ok: bRq is its bank */
+        part(rq_sb, P_JSON, rq_sa, rq_sn);
     else
         part(tbank, P_JSON, TB_SYS, slen);
     if (C.shorta && !t_comp && !rqm)
         part(0, P_RAW, (unsigned int)short_s, PZ);
     text("\",\"input\":[");
-    part(PB_MSGS, 0, 0, 0);
+    if (rq_pb && rqm) {                 /* (V676: AI.SYS, then the message, as the user's: rq.c) */
+        nparts = np;
+        ovq(rq_msg);
+        np = nparts;
+    } else
+        part(PB_MSGS, 0, 0, 0);
     text(",\"store\":false,\"stream\":true}");
     nparts = np;
 }

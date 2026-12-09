@@ -5,7 +5,8 @@
    DB_USR_ROUT draws it and sets the key, press and main loop vectors.
    Its place: the card column and card row vr_file_x, vr_file_y (or
    centred), 38 cards wide, 13 + 2 x nr card rows high (nr = 7 list rows
-   at 400 lines or more, else 3); every part is a band of 2 card rows:
+   at 240 lines or more, V789; else 3); every part is a band of 2 card
+   rows:
      rows 0-1     the title band (the theme's accent): a press there
                   drags the box's outline; let go, the box closes and
                   opens again at the new place
@@ -87,6 +88,8 @@ static const unsigned int glyphs[4][11] = {
     { 0x0F80, 0x0F80, 0x0800, 0x0800, 0x0800, 0x0800, 0x7800, 0xF800, 0xF800, 0xF800, 0x7000 },  /* note */
     { 0xF3C0, 0xF3C0, 0xF3C0, 0xF3C0, 0x0000, 0x0000, 0xF3C0, 0xF3C0, 0xF3C0, 0xF3C0, 0x0000 },  /* apps */
 };
+/* the characters a name may not have; (V648) the first four not first */
+static const char bad[] = "$@ ./\\:*?\"<>|,=";
 static const char *const pname[4] = { "SD card", "Veranda", "Apps", "Documents" };
 static const char *const ppath[4] = { "/", VR_SYSDIR, VR_APPSDIR, VR_DOCSDIR };
 /* the kinds: extensions, the badge's colour, its glyph (the last: any) */
@@ -97,9 +100,14 @@ static const unsigned char kgl[7] = { G_DOC, G_DOC, G_NOTE, G_NOTE, G_APPS, G_AP
 
 #define EA(i) ((void *)(0xA000 + ((unsigned int)(i) << 6)))
 
+/* (V783: '.' just below a space: a name before a longer one it begins) */
 static unsigned char low(unsigned char c)
 {
-    return c >= 'A' && c <= 'Z' ? c + 32 : c;
+    if (c == '.')
+        c = 0x1F;
+    else if ((unsigned char)(c - 'A') < 26)
+        c += 32;
+    return c;
 }
 
 /* the band at card c, w cards wide, at card row r (2 rows): X0, X1, Y0 */
@@ -246,18 +254,18 @@ static unsigned char get(unsigned char i)
     return e[0];
 }
 
-/* e against entry j: folders first, then by name, case ignored */
-static signed char cmp(unsigned char j)
+/* 1 if e goes before entry j: folders first, then by name, case ignored */
+static unsigned char before(unsigned char j)
 {
     unsigned char k = 0, a, b;
     BankCopy(EA(j), row, 64, bank, 0);
     if (e[0] != row[0])
-        return e[0] == 'D' ? -1 : 1;
+        return e[0] == 'D';
     do {
         a = low(e[++k]);
         b = low(row[k]);
     } while (a && a == b);
-    return a < b ? -1 : a > b;
+    return a < b;
 }
 
 static void scan(void)
@@ -286,7 +294,7 @@ static void scan(void)
             e[63] = 0;
             for (a = first, z = n; a < z;) {
                 m = (a + z) >> 1;
-                if (cmp(idx[m]) < 0)
+                if (before(idx[m]))
                     z = m;
                 else
                     a = m + 1;
@@ -663,7 +671,7 @@ static void fd_key(void)
                 return;
             field[l - 1] = 0;
         } else if (k >= 32 && (k < 127 || k >= 160) && l < (nf ? VRF_NAME : vr_file_max) &&
-                   !strchr("/\\:*?\"<>|,=", k)) {
+                   !strchr(l ? bad + 4 : bad, k)) {     /* (V648: $ @ space dot not first) */
             field[l] = k;
             field[l + 1] = 0;
         } else {
@@ -863,7 +871,7 @@ unsigned char __fastcall__ vr_file(unsigned char md, const char *title, char *na
     colours = theme_map_on() && !theme_none() && theme_look2();
     hi = theme.hilite ? theme.hilite : SELECT;
     acc = theme.accent ? theme.accent : TITLE;
-    nr = sh >= 50 ? NRMAX : 3;
+    nr = sh >= 30 ? NRMAX : 3;          /* (V789: 7 at 240 lines too, below the menu bar) */
     bh = 13 + (nr << 1);
     br = 10 + (nr << 1);
     strncpy(path, (char *)curDirName, sizeof path - 1);

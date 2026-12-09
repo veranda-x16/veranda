@@ -16,12 +16,21 @@ The application (docs/vbasic/FORMAT.md 7.3) is VeraBASIC Run's file with:
   - its info block's class, author, flags (banked, a tile, APPF_STAY),
     documents and description from the APP lines; its tile (CVT bytes
     96-224) from APP TILE and TILE DATA (else Run's); the GEOS name the
-    name's first 16 characters.
+    name's first 16 characters;
+  - (V730) with ICON DATA rows of 32 or APP ICON f$, its Veranda Look 3
+    colour icon (docs/APPFORMAT.md "The colour icon") at the file's end,
+    and before it its small icon (V715): ICON DATA rows of 16, APP
+    ICON16 f$, else the colour icon reduced (tools/mkicons3.py's reduce);
+    flags bits 3 and 5, the I3 offset in block 0 (225-229).
 
 The APP lines are read from the text, as the editor reads them (so the
 two agree): a line (after its line number, if any) starting with APP or
-TILE DATA, its items separated by commas, string literals, colour names
-or numbers; a comment (' or REM) ends it. The output defaults to
+TILE DATA or ICON DATA, its items separated by commas, string literals,
+colour names or numbers; a comment (' or REM) ends it. An icon file
+(APP ICON, APP ICON16: tools/mkicons3.py's text, as the icon editor
+saves it) is read from the program's folder: its lines without blanks
+around them; empty ones, comments (#) and "icon ..." and "for ..." left
+out; the rest its rows (32 of 32, or 16 of 16), of ".", "K" and "a"-"o". The output defaults to
 "<name>.cvt" in the current folder; Run's file to "VeraBASIC Run.cvt"
 there (or $VB_RUN).
 
@@ -33,6 +42,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vpack  # noqa: E402
+import mkicons3  # noqa: E402
 
 RUN_RECORDS = 12                # VeraBASIC Run's records (apps/vbasic/Makefile RECS)
 CHUNK = 8191                    # a banked overlay's bytes at most
@@ -40,6 +50,16 @@ HDR = 80                        # the program's header in record 12
 # the colours APP TILE takes (Look 2's palette entries, vpack.TILE_COLOURS)
 COLOURS = [c.upper() for c in vpack.TILE_COLOURS]
 BAD = set('/:*?="')
+ICON_CHARS = set('.K' + mkicons3.LETTERS)
+# (V730) the editor's messages (apps/vbasic/vbicon.s), the same here
+E_TILE = 'TILE DATA: 32 rows of 32 "#" and "."'
+E_ICON = 'ICON DATA: rows of 32 or 16 of . K a-o'
+E_IROWS = 'ICON DATA: 32 rows of 32, 16 rows of 16'
+E_IBOTH = 'ICON DATA or APP ICON, not both'
+E_IFILE = 'APP ICON: the file has not 32 rows of 32'
+E_I16FILE = 'APP ICON16: the file has not 16 rows of 16'
+E_I16 = 'The small icon needs the icon too'
+E_IREAD = 'APP ICON: cannot read '
 
 
 def _alpha(c):
@@ -99,12 +119,47 @@ def _items(text, ln):
     return out
 
 
-def app_lines(text, default_name):
-    """the APP lines of a source (bytes or str) -> a dict of the fields"""
+def _data_strings(it, ln, msg):
+    """TILE DATA's, ICON DATA's items: strings separated by commas"""
+    out = []
+    for j, t in enumerate(it):
+        if (j % 2 == 0 and t[0] != 's') or (j % 2 == 1 and t[0] != ','):
+            raise AppError(ln, msg)
+        if t[0] == 's':
+            out.append(t[1])
+    if not out or len(it) % 2 == 0:
+        raise AppError(ln, msg)
+    return out
+
+
+def icon_file_rows(folder, name, n):
+    """(V730) an icon file's rows (n of n characters, else AppError), as
+    the editor reads it (apps/vbasic/vbicon.s)"""
+    try:
+        data = open(os.path.join(folder, name), 'rb').read().decode('latin-1')
+    except OSError:
+        raise AppError(0, (E_IREAD + name)[:63])
+    rows = []
+    for line in data.replace('\r', '\n').split('\n'):
+        r = line.strip(' \t')
+        if not r or r[0] == '#' or r.startswith('icon ') or r.startswith('for '):
+            continue
+        if len(r) != n or set(r) - ICON_CHARS or len(rows) == n:
+            raise AppError(0, E_IFILE if n == 32 else E_I16FILE)
+        rows.append(r)
+    if len(rows) != n:
+        raise AppError(0, E_IFILE if n == 32 else E_I16FILE)
+    return rows
+
+
+def app_lines(text, default_name, folder='.'):
+    """the APP lines of a source (bytes or str) -> a dict of the fields;
+    folder: where its icon files are (the program's)"""
     if isinstance(text, bytes):
         text = text.decode('latin-1')
     a = {'name': default_name, 'class': None, 'version': '1.0', 'author': '', 'description': '',
-         'documents': [], 'colour': None, 'rows': [], 'stay': False}
+         'documents': [], 'colour': None, 'rows': [], 'stay': False,
+         'irows': [], 'i16rows': [], 'ifile': None, 'i16file': None, 'icon3': None, 'icon16': None}
     for ln, line in enumerate(text.split('\n'), 1):
         s = line.lstrip(' \t')
         k = 0
@@ -146,6 +201,11 @@ def app_lines(text, default_name):
                     else:
                         raise AppError(ln, 'APP TILE: a colour expected (SKY, HILL ... or 0-15)')
                     j += 1
+                elif w in ('ICON', 'ICON16'):
+                    if j >= len(it) or it[j][0] != 's':
+                        raise AppError(ln, 'APP %s: a string expected' % w)
+                    a['ifile' if w == 'ICON' else 'i16file'] = it[j][1]
+                    j += 1
                 elif w == 'STAY':
                     a['stay'] = True
                 elif w == 'CLASSIC':
@@ -156,17 +216,29 @@ def app_lines(text, default_name):
                     if it[j][0] != ',':
                         raise AppError(ln, 'APP: a comma expected')
                     j += 1
-        elif word == 'TILE':
-            it = _items(s[k:], ln)
-            if not it or it[0] != ('w', 'DATA'):
-                continue                # (TILE x, y, name$: the statement)
-            for j, t in enumerate(it[1:]):
-                if (j % 2 == 0) != (t[0] == 's'):
-                    raise AppError(ln, 'TILE DATA: strings separated by commas')
-                if t[0] == 's':
-                    if len(t[1]) != 32 or set(t[1]) - set('#.'):
-                        raise AppError(ln, 'TILE DATA: rows of 32 "#" and "."')
-                    a['rows'].append(t[1])
+        elif word in ('TILE', 'ICON'):
+            r = s[k:].lstrip(' \t')
+            m = 0
+            while m < len(r) and _word(r[m]):
+                m += 1
+            if r[:m].upper() != 'DATA':
+                continue                # (TILE x, y, name$ and ICON id, ...: the statements)
+            msg = E_TILE if word == 'TILE' else E_ICON
+            try:
+                it = _items(r[m:], ln)
+            except AppError:
+                raise AppError(ln, msg)
+            if word == 'TILE':
+                for r in _data_strings(it, ln, E_TILE):
+                    if len(r) != 32 or set(r) - set('#.') or len(a['rows']) == 32:
+                        raise AppError(ln, E_TILE)
+                    a['rows'].append(r)
+            else:
+                for r in _data_strings(it, ln, E_ICON):
+                    to = a['irows'] if len(r) == 32 else a['i16rows']
+                    if len(r) not in (32, 16) or set(r) - ICON_CHARS or len(to) == len(r):
+                        raise AppError(ln, E_ICON)
+                    to.append(r)
     if not a['class']:
         a['class'] = a['name'][:12]
     checks = [('name', 63, 'The name'), ('class', 12, 'The class'), ('version', 6, 'The version'),
@@ -179,8 +251,30 @@ def app_lines(text, default_name):
     if len(a['documents']) > 4 or any(not 1 <= len(d) <= 4 or not all(_word(c) and c != '_' for c in d) for d in a['documents']):
         raise AppError(0, 'APP DOCUMENTS: up to four extensions of 1-4 letters or digits')
     if a['rows'] and len(a['rows']) != 32:
-        raise AppError(0, 'TILE DATA: 32 rows, not %d' % len(a['rows']))
+        raise AppError(0, E_TILE)
+    icons(a, folder)
     return a
+
+
+def icons(a, folder):
+    """(V730) the colour icon (658 bytes) and the small one (165) of the
+    APP lines into a['icon3'], a['icon16'] (None: none), as the editor
+    makes them (apps/vbasic/vbicon.s)"""
+    if len(a['irows']) not in (0, 32) or len(a['i16rows']) not in (0, 16):
+        raise AppError(0, E_IROWS)
+    if (a['irows'] and a['ifile']) or (a['i16rows'] and a['i16file']):
+        raise AppError(0, E_IBOTH)
+    if a['ifile']:
+        a['irows'] = icon_file_rows(folder, a['ifile'], 32)
+    if a['i16file']:
+        a['i16rows'] = icon_file_rows(folder, a['i16file'], 16)
+    if not a['irows']:
+        if a['i16rows']:
+            raise AppError(0, E_I16)
+        return
+    g = mkicons3.from_rows(a['irows'])
+    a['icon3'] = mkicons3.pack(g)[0]
+    a['icon16'] = mkicons3.pack(mkicons3.from_rows(a['i16rows']) if a['i16rows'] else mkicons3.reduce(g))[0]
 
 
 def run_records(run):
@@ -226,6 +320,8 @@ def make(run, recs, a, now=None):
     put(77, a['class'].encode('latin-1').ljust(12) + b'V' + a['version'].encode('latin-1'), 20)
     put(97, a['author'].encode('latin-1'), 20)
     info[143 - 2] = 1 | vpack.TILE_FLAG | (4 if a['stay'] else 0)
+    if a.get('icon3'):
+        info[143 - 2] |= vpack.ICON3_FLAG | vpack.ICON16_FLAG
     put(144, b''.join(d.encode('latin-1').ljust(4) for d in a['documents']), 16)
     put(160, a['description'].encode('latin-1'), 96)
     block0 = bytearray(run[0:254])
@@ -237,7 +333,14 @@ def make(run, recs, a, now=None):
         block0[vpack.TILE_AT] = a['colour']
     if a['rows']:
         block0[vpack.TILE_AT + 1:vpack.TILE_AT + 129] = vpack.tile_bitmap(a['rows'])
-    return bytes(block0) + bytes(info) + bytes(table) + bytes(body)
+    tail = b''
+    if a.get('icon3'):
+        # (V730, as vpack.with_icon3) the small icon, then the colour icon
+        # (the file's last 658 bytes); the I3 offset the colour icon's
+        off = 762 + len(body) + vpack.ICON16_LEN
+        block0[vpack.ICON3_AT:vpack.ICON3_AT + 5] = b'I3' + off.to_bytes(3, 'little')
+        tail = a['icon16'] + a['icon3']
+    return bytes(block0) + bytes(info) + bytes(table) + bytes(body) + tail
 
 
 def same(a, b):

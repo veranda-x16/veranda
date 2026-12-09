@@ -104,7 +104,7 @@ def check(line, hdr, who):
     m = re.match(r'^GET (\S+) HTTP/1\.1$', line)
     if not m:
         bad.append('request line %r' % line[:60])
-    if 'VerandaUpdate' not in hdr.get('user-agent', ''):
+    if not any(a in hdr.get('user-agent', '') for a in ('VerandaUpdate/', 'VerandaShop/')):     # (V489: Veranda Shop's too)
         bad.append('no User-Agent')
     if hdr.get('accept-encoding') != 'identity':
         bad.append('Accept-Encoding %r' % hdr.get('accept-encoding'))
@@ -159,7 +159,7 @@ def send(c, code, reason, body=b'', extra=()):
 
 def release_tag(rel):
     """the release's tag: its UPDATE.LST's (or DICT.LST's) "tag" line"""
-    for n in ('UPDATE.LST', 'DICT.LST'):
+    for n in ('UPDATE.LST', 'DICT.LST', 'SHOP.LST'):
         if os.path.isfile(os.path.join(rel, n)):
             for l in open(os.path.join(rel, n), encoding='latin-1'):
                 if l.startswith('tag '):
@@ -231,7 +231,7 @@ def github(c, aport):
 def segments(rel):
     """(V210) {offset in the pack: the asset} from the release's z lines"""
     out, last = {}, None
-    for n in ('UPDATE.LST', 'DICT.LST'):
+    for n in ('UPDATE.LST', 'DICT.LST', 'SHOP.LST'):
         if os.path.isfile(os.path.join(rel, n)):
             for l in open(os.path.join(rel, n), encoding='latin-1'):
                 f = l.split()

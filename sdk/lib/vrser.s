@@ -31,9 +31,10 @@
 ; It returns c set: what it serves needs nothing more, so the kernel ends
 ; an interrupt that VERA did not raise (V41).
 ;
-; The C side (vrserc.c, vrser.h) programs the chip; this file has no entry
-; points but SerIrq and (V210) ser_get, the ring read, moved here from
-; vrserc.c: its C loop took some 120 cycles a byte, this one some 40
+; The main-line side (vrserc.s, C until V710; vrser.h) programs the chip;
+; this file has no entry points but SerIrq and (V210) ser_get, the ring
+; read, moved here from the C side: its C loop took some 120 cycles a
+; byte, this one some 40
 ; (vrnet reads every byte of a download through it).
 
 .export _SerIrq

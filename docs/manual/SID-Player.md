@@ -12,7 +12,7 @@ card found" and can only show folders. It looks for the card at IO5
 (`$9FA0`), then IO6 (`$9FC0`).
 
 SID Player is not built into every package. If it is not in
-`/VERANDA/APPS`, copy `SID Player.cvt` there.
+`/VERANDA/APPS/Music and Video`, copy `SID Player.cvt` there.
 
 ## Start it
 
@@ -51,8 +51,8 @@ SID Player is not built into every package. If it is not in
 | A | auto-advance on or off |
 | R | repeat: off, folder, song |
 | T | playlist or tracker |
-| Alt+O | Open... |
-| Alt+Q or Q | quit |
+| Ctrl+O, Alt+O | Open... |
+| Ctrl+Q, Alt+Q or Q | quit |
 | Up, Down, PgUp, PgDn, Home, End | move the selection |
 | Backspace | up a folder |
 | Return | open the folder, or play the tune |

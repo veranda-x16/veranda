@@ -285,11 +285,11 @@ def stamped(src, dst, x):
     put(dst, 'VERANDA/AUTOBOOT.X16', bytes(prg))
 stamped(p1, p2, 0x5A)
 put(p2, 'VERANDA/RBOOT', get(p1, 'VERANDA/RBOOT') + b'\0')
-put(p2, 'VERANDA/APPS/Paint.cvt', rnd('paintP2', 12000))
+put(p2, 'VERANDA/APPS/Graphics/Paint.cvt', rnd('paintP2', 12000))
 put(p2, long, rnd('long2', 3100))
 put(p2, 'VERANDA/APPS/Veranda Update.cvt', rnd('upd2', 2600))
 stamped(p2, p3, 0x33)
-put(p3, 'VERANDA/APPS/Paint.cvt', rnd('paintP3', 12100))
+put(p3, 'VERANDA/APPS/Graphics/Paint.cvt', rnd('paintP3', 12100))
 EOF
 $PY tools/mkmanifest.py "$P1" --build p1p1p1p --date 2026-11-01 --note "P1" > /dev/null || fail "mkmanifest P1"
 $PY tools/mkmanifest.py "$P2" --build p2p2p2p --date 2026-11-02 --note "P2" > /dev/null || fail "mkmanifest P2"
@@ -522,9 +522,9 @@ echo "== the sessions (one card): up to date, a CRC mismatch, a missing file, a 
 for s in uptodate crc missing drop resume undo; do
 	case $s in
 	uptodate) fake "$OUT/$s/srv" "$FX/relA" ""; steps="check" ;;
-	crc) fake "$OUT/$s/srv" "$FX/relB1" ', "corrupt": ["'$($PY -c "import zlib,sys; print('%08x.bin' % (zlib.crc32(open(sys.argv[1],'rb').read()) & 0xffffffff))" "$FX/pkgB1/VERANDA/APPS/Paint.cvt")'"]'; steps="check update" ;;
-	missing) fake "$OUT/$s/srv" "$FX/relB1p" ', "missing": ["'$($PY -c "import zlib,sys; print('%08x.bin' % (zlib.crc32(open(sys.argv[1],'rb').read()) & 0xffffffff))" "$FX/pkgB1/VERANDA/APPS/Veranda Gemini.cvt")'"]'; steps="check update" ;;
-	drop) fake "$OUT/$s/srv" "$FX/relB1" ', "drop": ["'$($PY -c "import zlib,sys; print('%08x.bin' % (zlib.crc32(open(sys.argv[1],'rb').read()) & 0xffffffff))" "$FX/pkgB1/VERANDA/APPS/Veranda Gemini.cvt")'"]'; steps="check update" ;;
+	crc) fake "$OUT/$s/srv" "$FX/relB1" ', "corrupt": ["'$($PY -c "import zlib,sys; print('%08x.bin' % (zlib.crc32(open(sys.argv[1],'rb').read()) & 0xffffffff))" "$FX/pkgB1/VERANDA/APPS/Graphics/Paint.cvt")'"]'; steps="check update" ;;
+	missing) fake "$OUT/$s/srv" "$FX/relB1p" ', "missing": ["'$($PY -c "import zlib,sys; print('%08x.bin' % (zlib.crc32(open(sys.argv[1],'rb').read()) & 0xffffffff))" "$FX/pkgB1/VERANDA/APPS/Internet/Veranda Gemini.cvt")'"]'; steps="check update" ;;
+	drop) fake "$OUT/$s/srv" "$FX/relB1" ', "drop": ["'$($PY -c "import zlib,sys; print('%08x.bin' % (zlib.crc32(open(sys.argv[1],'rb').read()) & 0xffffffff))" "$FX/pkgB1/VERANDA/APPS/Internet/Veranda Gemini.cvt")'"]'; steps="check update" ;;
 	resume) fake "$OUT/$s/srv" "$FX/relB1" ", \"expire\": 1, \"keepmax\": 1"; steps="check snap:CK aside:8 prog:20 update snap:DN" ;;
 	undo) fake "$OUT/$s/srv" "$FX/relB1" ""; steps="undo" ;;
 	esac
@@ -544,7 +544,7 @@ s=lan
 # the next update that ends well deletes every OLD/<build> but its own
 for b in 0ld0001 0ld0002; do
 	mkdir -p "$CARD/VERANDA/.SYSTEM/OLD/$b"
-	printf 'VERANDA-UNDO 1\nfrom %s\nto x\nR VERANDA/APPS/Paint.cvt\n' "$b" > "$CARD/VERANDA/.SYSTEM/OLD/$b/UNDO.LST"
+	printf 'VERANDA-UNDO 1\nfrom %s\nto x\nR VERANDA/APPS/Graphics/Paint.cvt\n' "$b" > "$CARD/VERANDA/.SYSTEM/OLD/$b/UNDO.LST"
 	echo old > "$CARD/VERANDA/.SYSTEM/OLD/$b/Paint.cvt"
 	echo old > "$CARD/VERANDA/.SYSTEM/OLD/$b/Veranda manual 4 - Music games and BASIC.txt"
 done
@@ -556,8 +556,8 @@ $PY tests/check_update.py check $s "$FX" "$CARD" "$OUT/$s/log.txt" "$OUT/$s/srv/
 grep -q "UPDATE.LST" "$OUT/$s/srv/server.log" || fail "lan: update_server.py logged no request"
 s=undo2
 run $s "undo" "source=pc\r\nrepo=veranda-x16/veranda\r\npc=127.0.0.1:1\r\n"
-[ "$(cat "$CARD/VERANDA/APPS/Wikipedia.cvt" 2>/dev/null)" = MINE ] || fail "undo2: the user's Wikipedia.cvt (made after Check) not put back"
-rm "$CARD/VERANDA/APPS/Wikipedia.cvt"
+[ "$(cat "$CARD/VERANDA/APPS/Internet/Wikipedia.cvt" 2>/dev/null)" = MINE ] || fail "undo2: the user's Wikipedia.cvt (made after Check) not put back"
+rm "$CARD/VERANDA/APPS/Internet/Wikipedia.cvt"
 $PY tests/check_update.py check $s "$FX" "$CARD" "$OUT/$s/log.txt" "$OUT/$s/none.log" || { grep -a "^UP\|^BOX" "$OUT/$s/log.txt" | tail -30; fail "$s"; }
 
 echo "== (V198) Veranda Write's dictionaries: requested, a CRC mismatch, no room, English chosen, undo, the hand-off"
@@ -594,6 +594,7 @@ cp "$R/standin.cvt" "$H/VERANDA/APPS/Veranda Write.cvt"
 # aside is known by the name it was started by, as Write is by the shell)
 printf '/VERANDA/APPS/Veranda Write\r\n' > "$H/VERANDA/.SYSTEM/START.REQ"
 : > "$H/VERANDA/.SYSTEM/LAYOUT.LOG"
+: > "$H/VERANDA/.SYSTEM/FOLDERS.LOG"
 fake "$R/srv2" "$FX/relA" "$DREPO"
 printf '%b' "$(printf "$GH" "$GPORT")" > "$H/VERANDA/.SYSTEM/UPDATE.CFG"
 echo "run nos:2 update quit" > "$H/UPDATE.TST"

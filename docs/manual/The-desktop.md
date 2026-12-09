@@ -6,6 +6,15 @@ windows, starts programs and opens documents. Veranda calls it the
 
 ![The desktop](img/desktop-icons.png)
 
+## The start screen
+
+While Veranda starts, the screen is sage green with the word
+**Veranda** and a thin bar under it. The bar fills as the system and
+the desktop are read; then the desktop shows at once. The same screen
+shows after **Restart** and when you go back to Veranda from BASIC. If
+the start stops with a message in capital letters instead, see
+[Troubleshooting](Troubleshooting.md#veranda-does-not-start).
+
 ## The parts of the screen
 
 - **The menu bar** at the top: the menus at the left. At the right: the
@@ -20,6 +29,8 @@ windows, starts programs and opens documents. Veranda calls it the
   pattern. Veranda comes with four pictures: Dusk, Still Water, Low
   Hills and Sunroom Tiles. Choose one in
   [Preferences, the Desktop page](Preferences.md#the-desktop-page).
+- **The pointer** turns into an **hourglass** while a program reads or
+  writes a file or waits for the network.
 
 ![The desktop on Still Water, in dark mode](img/desktop-still-water-dark.png)
 
@@ -27,7 +38,7 @@ windows, starts programs and opens documents. Veranda calls it the
 
 | Menu | Items |
 |---|---|
-| Veranda | About the shell, Desk accessory (open a desk accessory: see [Desk accessories](Desk-accessories.md)), Help (this manual, see [Help on the X16](Help-on-the-X16.md)) |
+| Veranda | About the shell, Programs, Recent programs, Recent documents (see [Programs and recent items](#programs-and-recent-items)), Desk accessory (see [Desk accessories](Desk-accessories.md)), Help (this manual, see [Help on the X16](Help-on-the-X16.md)), Shut down... (see [Shut down](#shut-down)) |
 | File | Open, Duplicate, Rename, Delete, Get info, View, Copy, Move, Put here, Print, Find, Set as Mods folder |
 | View | By icon, By small icon, By name, By size, By date, By type, Refresh, Up a folder |
 | Disk | Open the card, New window, Close window, Trash, Empty trash, Documents |
@@ -47,27 +58,9 @@ The menu bar's right side works in every Veranda program:
 See [Date, time and time zone](Date-and-time.md) and
 [Preferences](Preferences.md).
 
-The desktop's keys (Alt+Tab works everywhere: see below):
-
-| Key | Does |
-|---|---|
-| Ctrl+O | Open the selected item |
-| Ctrl+D | Duplicate it |
-| Del or Ctrl+Backspace | Delete it (to the Trash) |
-| Ctrl+I | Get info |
-| Ctrl+P | Print |
-| Ctrl+F | Find |
-| Ctrl+R | Refresh the window |
-| Ctrl+Up | Up a folder |
-| Ctrl+N | A new window |
-| Ctrl+W | Close the window |
-| Home, Tab, Shift+Tab | Select the first, next or previous item |
-| Esc | Select nothing |
-| PgDn, PgUp | The next or previous page |
-| F1 | Help |
-| Ctrl+Q | Quit Veranda |
-
-The menus show these keys at the right of their items.
+The menus show their keys at the right of their items (F1 Help, Alt+F4
+Shut down...); all the desktop's keys are in
+[Keyboard shortcuts](Keyboard-shortcuts.md).
 
 ## A folder window
 
@@ -117,14 +110,15 @@ column's header is bold, with a small triangle.
   goes up a folder.
 - **Double-click a document** to open it with its program. Veranda finds
   the program by the file's extension, in the folder shown, then in
-  `/VERANDA/APPS`, `/VERANDA` and the top folder. Some examples:
+  `/VERANDA/APPS` and its folders, `/VERANDA` and the top folder. Some
+  examples:
 
 | Extension | Opens with |
 |---|---|
 | `.CWR` | Veranda Write |
 | `.TXT` | Veranda Edit |
 | `.X16S`, `.XLSX`, `.ODS`, `.CSV` | Veranda Calc |
-| `.BMP` | View |
+| `.GIF`, `.BMP`, `.JPG`, `.JPEG`, `.PNG` | [Veranda Pictures](Pictures.md) |
 | `.MOD` | MOD Player |
 | `.MID`, `.MIDI`, `.ZSM` | MIDI Player |
 | `.VCS` | Veranda Composer |
@@ -145,11 +139,28 @@ column's header is bold, with a small triangle.
 - **File > View** opens the selected file in [View](View.md), whatever
   it is.
 
+### The Apps window
+
+**Apps** in the sidebar opens `/VERANDA/APPS`. Its programs are in
+eight folders, each with its own icon: Office, Internet, AI, Graphics,
+Music and Video, Games, Programming and Tools. Preferences and Veranda
+Update stay at the top. See
+[Files and folders](Files-and-folders.md#the-programs-folders).
+
 ### Search
 
 Click the **Search** field and type a part of a name. The window shows
-the names that hold it. For a search through all folders, use
-**File > Find** (see [Files and folders](Files-and-folders.md)).
+the names that hold it. In the Apps window it looks in the programs'
+folders too: a program found shows with its folder (`Internet/Veranda
+Web`), and a double-click starts it. For a search through all folders,
+use **File > Find** (see [Files and folders](Files-and-folders.md)).
+
+### Programs and recent items
+
+**Veranda > Programs** lists the programs of each folder of Apps
+(Office, Internet ...), then Preferences and Veranda Update: choose one
+to start it. **Recent programs** and **Recent documents** hold the last
+five you started or opened. One that is gone is taken off the list.
 
 ### Two windows
 
@@ -188,7 +199,7 @@ The dock shows:
 
 The dock keeps up to **10 pinned programs**, in the order you choose.
 A new Veranda starts with Veranda Write, Veranda Edit, Paint, Veranda
-Gemini, Veranda Ask and Term pinned (those that are in
+Web, Veranda Shop and Term pinned (those that are in
 `/VERANDA/APPS`). Your pins and their order are kept on the card and
 come back after a restart.
 
@@ -241,7 +252,7 @@ are using: Calculator, Note Pad, Dex, Calendar, Preferences, Photo
 Manager and Text Manager. In the desktop, choose **Veranda > Desk
 accessory**. In most other programs, the first menu (the program's own
 name) has **Desk accessory...**. You can also double-click one in
-`/VERANDA/APPS`. See [Desk accessories](Desk-accessories.md).
+`/VERANDA/APPS/Office` (Preferences is in `/VERANDA/APPS`). See [Desk accessories](Desk-accessories.md).
 
 ## Video modes
 
@@ -260,9 +271,46 @@ that are not part of this manual are not described here.
 
 ## Leaving the desktop
 
+- **Veranda > Shut down...** (or Alt+F4) turns the computer off,
+  restarts it, or goes to BASIC: see [Shut down](#shut-down) below.
 - **Options > BASIC (keep Veranda)** goes to BASIC and keeps Veranda in
   memory. See [BASIC and back](BASIC-and-back.md).
-- **Options > Quit Veranda** leaves Veranda completely.
+- **Options > Quit Veranda** (Ctrl+Q) leaves Veranda completely, after
+  asking "Quit Veranda to BASIC?" (OK or Cancel).
+
+## Shut down
+
+Choose **Veranda > Shut down...** or press **Alt+F4** on the desktop.
+A box asks what the computer should do:
+
+- **Shut down the computer?** (the first choice) turns the X16 off.
+- **Restart the computer?** restarts it. If Veranda starts at power on
+  (see [Preferences](Preferences.md#the-settings-page)), Veranda comes
+  back by itself; otherwise the X16 starts in BASIC.
+- **Exit to BASIC?** leaves Veranda for BASIC, which then shows how to
+  start Veranda again.
+
+Click a choice (or press **S**, **R** or **B**), then **OK** (or
+Return). **Cancel** (or Esc) closes the box and nothing changes.
+
+Before the computer goes off, Veranda closes the programs you put aside
+with Alt+Tab. A program that has work you have not saved yet asks
+first (Veranda Write and Edit, Paint, Colour Paint, Composer and
+VeraBASIC do):
+
+- **Yes** brings that program back so you can save your work. Then
+  choose Shut down again.
+- **No** closes it without saving.
+- **Cancel** stops the shut down; everything stays as it was.
+
+Then a box says **Shutting down...** while Veranda keeps the desktop's
+folders and closes every file, so the SD card is left in order. The X16
+then turns itself off through its power controller (the same as
+BASIC's `POWEROFF`; Restart is BASIC's `REBOOT`).
+
+If the power controller does not answer (an early board, for example),
+the screen turns black and says **It's now safe to turn off your
+computer.** Switch the X16 off with its power button.
 
 ## If a program crashes
 

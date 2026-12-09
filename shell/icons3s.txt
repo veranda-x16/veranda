@@ -956,3 +956,326 @@ for video
 ..KaaaaaaaaabKc.
 ..KabbbbbbbbbKc.
 ...KKKKKKKKKKcc.
+
+icon Picture
+for picture
+....KKKKKKKKKKK.
+...KbbbbbbbbbbbK
+...KbbbbbbbbbbbK
+.KKKbbbbbbbbbbbK
+KaaaKKKKKKKKKbbK
+KaeeeeeeeeeeKbbK
+KaeeeeeeehheKbbK
+KaeeeeeeehheKbbK
+KaeeeeeeeeeeKbbK
+KaeeeeeeeeeeKbbK
+KammmmmmmeeeKbbK
+KammmmmmmmeeaKKc
+KaaaaaaaaaaabKcc
+KaaaaaaaaaaabKc.
+KabbbbbbbbbbbKc.
+.KKKKKKKKKKKKcc.
+
+icon Web page
+for web page
+...KKKKKKK......
+..KaaaaaaaK.....
+..KaaaaaabKK....
+..KaaaaaabKKK...
+..KaaaaaaaaaaK..
+..KaacccccbabKc.
+..KaaaaabbKabKc.
+..KaaccccceKKKc.
+..KaaabmmmmeeeK.
+..KaabKmmmmeeeeK
+..KaabKemmeemeeK
+..KaabfffffffffK
+..KaabKeeeemmmeK
+..KaaaaKeeemmmKc
+..KabbbaKeeemKcc
+...KKKKKKKeKKcc.
+
+icon Veranda Web
+for class VerandaWeb
+................
+.....KKKKKK.....
+...KKaaaaaaKK...
+..KaameeeeeaaK..
+..KmmmmmeeeffKc.
+.KammmmmeeeefaK.
+.KammmmmeeeeffKc
+.KaeemeeeeeeffKc
+.KffffffffffffKc
+.KaeeeeeemmmffKc
+.KaeeeeemmmmmfKc
+..KafeeemmmmmKcc
+..KafffffmmmfKc.
+...KKafffffKKcc.
+....cKKKKKKccc..
+......cccccc....
+
+icon Veranda Pictures
+for class VPictures
+....KKKKKKKKKKK.
+...KbbbbbbbbbbbK
+.KKKbbbbbbbbbbbK
+KaaaKKKKKKKKKbbK
+KaeeeeeeeeeeKbbK
+KaeeeeeehheeKbbK
+KaeeeeeehheeKbbK
+KaeeeeeeeeeeKbbK
+KaeeeeeeeeeKKbbK
+KammmmmmmKKffKKK
+KammmmmmmmfffggK
+KaaaaaaaKffaafge
+KabbbbbbKffaafgg
+.KKKKKKKKegffggK
+..ccccccKegggggK
+.........KKegKKc
+
+icon Veranda Console
+for class VerandaCons
+.KKKKKKKKKKKKKK.
+KeeeeeeeeeeeeeeK
+KeffffffffffffgK
+KefggggggggggfgK
+KegKKKKKKKKKKegK
+KegKggggggggKegK
+KegKlgggggggKegK
+KegKglggggggKegK
+KegKlgggaaagKegK
+KegKggggggggKegK
+KegKggggggggKegK
+KegKggggggggKegK
+KegKKKKKKKKKKegK
+KefeeeeeeeeeefgK
+KegggggggggggggK
+.KKKKKKKKKKKKKKc
+
+icon Veranda Shop
+for class VerandaShop
+................
+................
+......KKKK......
+.....KddddK.....
+....KddKKddK....
+...KKdKKKKdKK...
+..KiiKiiiiKiiK..
+..KiiiiiiiiiiKc.
+..KiiiiaaiiiiKc.
+..KiiiiaaiiiiKc.
+.KiiiiaaaaiiiKc.
+.KiiiiiaaiiiiiK.
+.KiiiiiiiiiiiiKc
+.KiiiiiiiiiiiiKc
+.KiiiiiiiiiiiiKc
+..KKKKKKKKKKKKcc
+
+icon Veranda Maps
+for class VerandaMaps
+................
+.........KK.....
+...KKKK.KiiKKK..
+.KKllaaKikjKllK.
+KllllaaKkkkjKlKc
+KllllaaKkkkjKlKc
+KllllaaaKkjKllKc
+KllllaaaKkjKllKc
+KllllaaaaKKllfKc
+KllllaaaafffffKc
+KlllffffffflllKc
+KfffffaaaallllKc
+KflllaaaaallllKc
+KllllaaaaallllKc
+KllKKKKaaallKKcc
+.KKccccKKKKKccc.
+
+icon Veranda Radio
+for class VerandaRadio
+..KK............
+.KccK...........
+..KccK..........
+...KccK.........
+.KKKKccKKKKKKKK.
+KhhhhKKhhhhhhhhK
+KhiijjjiiijjjjjK
+KhijKKKhijKkKKhK
+KhjKdddKhjKkhKhK
+KhjKdddKhjKkKKhK
+KhjKdddKhihhhhjK
+KhjKdddKhiiaaijK
+KhihKKKhiiiaaijK
+KhiihhhiiiiaaijK
+KhjjjjjjjjjjjjjK
+.KKKKKKKKKKKKKKc
+
+icon Veranda PDF
+for class VerandaPDF
+..KKKKKKKKK.....
+.KaaakkkaaaK....
+.KaaakkkaaacK...
+.KaaakkkaaaccK..
+.KaaakkkaaaaaaK.
+.KaaaaakaaaaaaKc
+.KaaaaaaaaaaaaKc
+.KaadddddddaaaKc
+.KaaaaaaaaaaaaKc
+.KaaddddddddaaKc
+.KaaaaaaaaaaaaKc
+.KaaddddddaaaaKc
+.KaaaaaaaaaaaaKc
+.KaaaaaaaaaaaaKc
+.KaaaaaaaaaaaaKc
+..KKKKKKKKKKKKcc
+
+icon Office folder
+for office
+................
+.KKKKKK.........
+KhhhhhhKKKKKKKK.
+KhiiiiihhhhhhhhK
+KhiiiiiiiiiiiijK
+KhjjjjjjjjjjjjjK
+KKKKKaaaaaaKKKKK
+KahhiaccccaahhiK
+KahhiaaaaaaahhiK
+KahhiaccccaahhiK
+KahhiaaaaaaahhiK
+KahhiaccccaahhiK
+KahhiaaaaaaahhiK
+KaiiiaaaaaaiiiiK
+.KKKKKKKKKKKKKKc
+..cccccccccccccc
+
+icon Internet folder
+for internet
+................
+.KKKKKK.........
+KhhhhhhKKKKKKKK.
+KhiiiiihhhhhhhhK
+KhiiiiiiiiiiiijK
+KhjjjjjjjjjjjjjK
+KKKKKKKeeKKKKKKK
+KahhiemmeeeahhiK
+KahhimmmeeeahhiK
+KahieemmeeeeahiK
+KahieeeeemmeahiK
+KahhaeeemmmahhiK
+KahhieeeemmahhiK
+KaiiiaaeeaaiiiiK
+.KKKKKKKKKKKKKKc
+..cccccccccccccc
+
+icon AI folder
+for ai
+................
+.KKKKKK.........
+KhhhhhhKKKKKKKK.
+KhiiiiihhhhhhhhK
+KhiiiiiiiiiiiijK
+KhjjjjjjjjjjjjjK
+KKKKKKKKKKKKKKKK
+KahhhhioahhhhhiK
+KahhhiiooahhhhiK
+KahhioooooahhhiK
+KahhioooooahhhiK
+KahhhaaooahhhhiK
+KahhhhioahhhhhiK
+KaiiiiiaiiiiiiiK
+.KKKKKKKKKKKKKKc
+..cccccccccccccc
+
+icon Graphics folder
+for graphics
+................
+.KKKKKK.........
+KhhhhhhKKKKKKKK.
+KhiiiiihhhhhhhhK
+KhiiiiiiiiiiiijK
+KhjjjjjjjjjjjjjK
+KKKKKKKKKKKKKKKK
+KahhiaaaaaaahhiK
+KahiaaafamaaahiK
+KahiakaaaaaaahiK
+KahiaaaaaaaaahiK
+KahiaaaaaaiaahiK
+KahhaaaaaaaahhiK
+KaiiiaaaaaaiiiiK
+.KKKKKKKKKKKKKKc
+..cccccccccccccc
+
+icon Music and Video folder
+for media
+................
+.KKKKKK.........
+KhhhhhhKKKKKKKK.
+KhiiiiihhhhhhhhK
+KhiiiiiiiiiiiijK
+KhjjjjjjjjjjjjjK
+KKKKKKKKKKKKKKKK
+KahhhhigggaiiiiK
+KahhhhigaaddddaK
+KahhhhigaideedaK
+KahhhhigaideedaK
+KahhhiigaideedaK
+KahhigggaideedaK
+KaiiigggaiddddaK
+.KKKKKKKKKKKKKKc
+..cccccccccccccc
+
+icon Games folder
+for games
+................
+.KKKKKK.........
+KhhhhhhKKKKKKKK.
+KhiiiiihhhhhhhhK
+KhiiiiiiiiiiiijK
+KhjjjjjjjjjjjjjK
+KKKKKKKkkKKKKKKK
+KahhhikkkkahhhiK
+KahhhikkkkahhhiK
+KahhhhakkahhhhiK
+KahhhhiccahhhhiK
+KahhiiiccaiihhiK
+KahiddddddddahiK
+KaiiddddddddaiiK
+.KKKKKKKKKKKKKKc
+..cccccccccccccc
+
+icon Programming folder
+for programming
+................
+.KKKKKK.........
+KhhhhhhKKKKKKKK.
+KhiiiiihhhhhhhhK
+KhiiiiiiiiiiiijK
+KhjjjjjjjjjjjjjK
+KKKKKKKKKKKKKKKK
+KaiddddddddddaiK
+KaidlddddddddaiK
+KaiddldddddddaiK
+KaidldddaaaddaiK
+KaiddddddddddaiK
+KaiddddddddddaiK
+KaiaaaaaaaaaaiiK
+.KKKKKKKKKKKKKKc
+..cccccccccccccc
+
+icon Tools folder
+for tools
+................
+.KKKKKK.........
+KhhhhhhKKKKKKKK.
+KhiiiiihhhhhhhhK
+KhiiiiiiiiiiiijK
+KhjjjjjjjjjjjjjK
+KKKKKKKccKKKKKKK
+KahicaicccahhhiK
+KahiccacccahhhiK
+KahhacccccahhhiK
+KahhicccccahhhiK
+KahhhaaacccahhiK
+KahhhhhhacccahiK
+KaiiiiiiiaccaiiK
+.KKKKKKKKKKKKKKc
+..cccccccccccccc

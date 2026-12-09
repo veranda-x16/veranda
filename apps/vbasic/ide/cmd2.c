@@ -13,6 +13,40 @@
 
 unsigned char ide_lastreq;
 
+/* (V600) the Ask menu's items (LOW's mn_ai: the item in ai_h): AI help's
+   banks loaded (B_SYN's aiload.c), its item, the banks given back when
+   no request waits for Veranda Ask's answer */
+void ai_free(void)
+{
+    if (ide_banks[B_AI] && !(ai_wait & 0x50)) {    /* (V673: given back while Check runs, too; V676: kept for a retry) */
+        BankFree(ide_banks[B_AI]);
+        ide_banks[B_AI] = ide_banks[B_AIT] = 0;
+    }
+}
+
+void do_ai(void)
+{
+    menus_off();
+    if (!ide_banks[B_AI])
+        XCALL(B_SYN, ai_up);
+    if (ide_banks[B_AI])
+        XCALL(B_AI, ai_menu);
+    ai_free();
+}
+
+/* (V600: here, not in LOW) */
+void ide_redraw_menu(void)
+{
+    unsigned int x = mouseXPos, y = mouseYPosW;
+    theme_menus();
+    DoMenu(ide_menubar, 0);
+    asm("sei");                         /* (V782) the pointer stays where it was: DoMenu */
+    mouseXPos = x;                      /* puts it on the first title, and after Format, */
+    mouseYPosW = y;                     /* Check, Save program or Make application */
+    mouseYPos = y > 255 ? 255 : y;      /* it jumped to the menu bar */
+    asm("cli");
+}
+
 /*---------------------------------------------------------------
   the requests: the text to a run of banks (B_FILE), then appMain's next
   pass goes to the runtime's side (LOW)
@@ -437,6 +471,18 @@ void fmt_answer(void)
     char *p = msg;
     unsigned char r = ide_res, mk = ide_make;
     ide_make = 0;                       /* (B_MK's turn: this answer only) */
+    if (ai_wait & 0x20) {               /* (V673) Check on Ask's program: AI help's (its banks again) */
+        if (!ide_banks[B_AI])
+            XCALL(B_SYN, ai_up);
+        if (ide_banks[B_AI])
+            XCALL(B_AI, ai_checked);
+        else
+            ai_wait = 0;
+        ai_free();
+        return;
+    }
+    if (r != IA_EVAL)
+        ai_last = r;                    /* (V600: Explain's, B_AI) */
     ide_logn("IDE ANSWER ", r);
     ide_logn(" ", ide_lastreq);
     if (r == IA_LOAD || r >= IA_BREAK)
@@ -477,7 +523,10 @@ void fmt_answer(void)
         ide_logn(" ", vt_erl);
         break;
     case IA_LOAD:
-        message("The program could not start:", vt_msg);
+        if (vt_err == 3)                /* (V733) the tokenizer's banks: Check, Format, Save program, Make too */
+            message("Not enough memory (RAM banks) for a program", "this big (at 512 KB: about 16 KB of text).");
+        else
+            message("The program could not start:", vt_msg);
         p = tk_put_s(p, vt_msg);
         break;
     case IA_END:

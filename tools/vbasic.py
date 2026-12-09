@@ -3,8 +3,11 @@
 
 usage: vbasic.py check FILE.bas...             structural errors as file:line: message
        vbasic.py build FILE.bas -o OUT.cvt     the program document VeraBASIC Run opens
-       vbasic.py app FILE.bas [-o OUT.cvt] [--run RUN.cvt]
+       vbasic.py app FILE.bas [-o OUT.cvt] [--run RUN.cvt] [--compiled]
                                                a standalone application (tools/vbapp.py)
+       vbasic.py compile FILE.bas -o OUT.cvt [--report]
+                                               a compiled program document: the program and its
+                                               native code (tools/vbcomp.py)
        vbasic.py list FILE.cvt                 a program document (or a made application) as source
        vbasic.py import FILE.PRG [-o OUT.bas]  a Commodore BASIC V2 program as source (tools/vbimport.py)
        vbasic.py doc OUTDIR                    the manual as HTML and PDF, the reference card's PDF
@@ -2167,11 +2170,15 @@ def make_app(rest, opts):
     if base.lower().endswith('.bas'):
         base = base[:-4]
     try:
-        a = vbapp.app_lines(text, base)
+        a = vbapp.app_lines(text, base, os.path.dirname(os.path.abspath(src)))
         runf = opts.get('--run') or os.environ.get('VB_RUN') or 'VeraBASIC Run.cvt'
         if not os.path.exists(runf):
             raise vbapp.AppError(0, 'VeraBASIC Run is needed (--run): %s' % runf)
-        data = vbapp.make(open(runf, 'rb').read(), T.encode(prog), a)
+        recs = T.encode(prog)
+        if opts.get('--compiled'):
+            import vbcomp           # (record 4: the native code, DECISIONS V760)
+            recs.append(vbcomp.compile_program(recs, prog))
+        data = vbapp.make(open(runf, 'rb').read(), recs, a)
     except vbapp.AppError as e:
         print('%s:%d: %s' % (src, e.line, e.msg) if e.line else '%s: %s' % (src, e.msg), file=sys.stderr)
         return 1
@@ -2216,7 +2223,7 @@ def main(argv):
         if args[i] in ('-o', '--rom', '--input', '--replay', '--dir', '--run'):
             opts[args[i]] = args[i + 1]
             i += 2
-        elif args[i] in ('--log', '--trace'):
+        elif args[i] in ('--log', '--trace', '--compiled', '--report'):
             opts[args[i]] = True
             i += 1
         else:
@@ -2239,6 +2246,9 @@ def main(argv):
         return T.main(['tok', rest[0], '-o', opts['-o']])
     if cmd == 'app':
         return make_app(rest, opts)
+    if cmd == 'compile':
+        import vbcomp
+        return vbcomp.main(rest, opts)
     if cmd == 'doc':
         import vbmanual
         if len(rest) != 1:

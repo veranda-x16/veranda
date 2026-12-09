@@ -48,12 +48,17 @@ VRF      := $(OUT)/vrchoose.o
 # (menus.c moved to overlay 2 for its room), its BSS in main RAM; misc.c's
 # alert() maps overlay 1 for it (it is called from overlay 2 too)
 VRA      := $(OUT)/vralert.o
+# (V640) the SDK's vr_commit (textkit's saving) in overlay 2 with file.c, its data in main RAM
+VRC      := $(OUT)/vrcommit.o
 
 all: $(OUT)/Edit.cvt
 
 $(SCRAP): $(OUT)/%.o: $(SDK)/src/%.c $(SDK)/include/scrap.h
 	$(CC65) --code-name OVERLAY2 --rodata-name OVL2RO --bss-name OVL2BSS --data-name OVL2DATA \
 	    -DSCRAP_PATH=scrap_path -c -o $@ $<
+
+$(VRC): $(SDK)/src/vrcommit.s
+	ca65 --cpu 65C02 -I $(SDK)/include -D VRC_OVL=2 -o $@ $<
 
 $(VRA): $(SDK)/src/vralert.c $(SDK)/include/vralert.h
 	$(CC65) --code-name OVERLAY1 --rodata-name OVL1RO -c -o $@ $<
@@ -65,8 +70,8 @@ $(VRF): $(SDK)/src/vrchoose.c $(SDK)/include/vrchoose.h
 $(OUT)/alerticon.c: icon.txt
 	python3 -I -B $(SDK)/tools/vicon.py --alert icon.txt $@
 
-$(OUT)/edit.bin: $(SRC) edit.h tkapp.h app.hdr $(SCRAP) $(VRF) $(TKO) $(TKO2) $(OUT)/alerticon.c $(VRA)
-	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c-ovl.cfg -Wl -D,__STACKSIZE__=0x400 -m $(OUT)/edit.map -o $@ misc.c main.c menus.c $(TKO) font.c $(TKO2) $(OUT)/alerticon.c $(EXTRA) $(SCRAP) $(VRF) $(VRA) $(SDK)/lib/veranda.lib
+$(OUT)/edit.bin: $(SRC) edit.h tkapp.h app.hdr $(SCRAP) $(VRF) $(TKO) $(TKO2) $(OUT)/alerticon.c $(VRA) $(VRC)
+	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c-ovl.cfg -Wl -D,__STACKSIZE__=0x400 -m $(OUT)/edit.map -o $@ misc.c main.c menus.c $(TKO) font.c $(TKO2) $(OUT)/alerticon.c $(EXTRA) $(SCRAP) $(VRF) $(VRA) $(VRC) $(SDK)/lib/veranda.lib
 
 $(OUT)/Edit.cvt: $(OUT)/edit.bin icon.pbm tile.txt
 	python3 -I -B $(SDK)/tools/vpack.py --load 0x0801 -o $@ app.hdr $(OUT)/edit.bin $(OUT)/edit.bin.1 $(OUT)/edit.bin.2 $(OUT)/edit.bin.3 $(OVL4)

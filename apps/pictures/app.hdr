@@ -1,0 +1,12 @@
+# Veranda application header (tools/vpack.py)
+name        = Veranda Pictures
+class       = VPictures
+version     = 1.0
+author      = Veranda
+description = A picture viewer: JPEG, PNG, GIF and BMP pictures in 236 colours of their own, 320x240.
+mode        = 320x240
+api         = 7
+icon        = icon.pbm
+icon3       = icon.txt
+documents   = JPG PNG GIF BMP
+overlays    = banked

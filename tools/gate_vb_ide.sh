@@ -229,6 +229,22 @@ $PY tests/vbasic/ide_blank.py "$C" || fail "tests/vbasic/ide_blank.py"
 $PY tests/vbasic/ide_blank.py check "$C" || fail "a click on an empty line"
 ok "a click on an empty line (at the top, after the wheel, after the scroll bar): the cursor there, the typing there"
 
+# 3b3. a run starts with no keys (V686; tests/vbasic/ide_keyq.py): INPUT
+# first, run twice, "The program has ended" left with Return each time:
+# the second run's INPUT does not take that Return (the test build ends a
+# run at an INPUT with no key: both runs end without printing)
+C=$OUT/s/keyq
+rm -rf "$C"
+mkdir -p "$C/VERANDA/HELP"
+cp "$T" "$C/AUTOSTART.cvt"
+cp "$K/VERANDA.SYS" "$K/VERANDA.PRG" "$C/"
+cp vbasic/gen/HELP/*.HLP "$C/VERANDA/HELP/"
+$PY tests/vbasic/ide_keyq.py "$C" || fail "tests/vbasic/ide_keyq.py"
+(cd "$C" && SDL_VIDEODRIVER=dummy timeout -s INT 300 "$EMU" -rom "$R49" -prg VERANDA.PRG -run \
+	-warp -sound none -echo -dump V > console.txt 2>&1) || true
+$PY tests/vbasic/ide_keyq.py check "$C" || fail "a run's first INPUT took a key from before it (V686)"
+ok "(V686) Return leaves \"The program has ended\"; the next run's INPUT does not get that key"
+
 # 3c. scrolling's speed (V215; tests/scroll_speed.py): a 200-line program
 # in colour, each way of scrolling timed exactly at 8 MHz (from the record
 # played to the text drawn: the status bar waits while keys come), a line

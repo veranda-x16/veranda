@@ -2,7 +2,12 @@
 """The public SD-card zip of a GitHub release (DECISIONS V139), for people
 who install Veranda by hand instead of with Veranda Update.
 
-    mkpubzip.py <rel-dir> <zip>
+    mkpubzip.py <rel-dir> <zip> [--shop <zip2>]
+
+(V482) Only the main package's files (UPDATE.LST's file lines) go into
+<zip>; the optional programs (its opt lines: Veranda Shop's, SHOP.LST)
+go into <zip2> with --shop, at their card paths, for an X16 without the
+Wi-Fi modem.
 
 <rel-dir>: a release folder from tools/mkrelease.py (UPDATE.LST and its
 <crc32>.bin assets: only what tools/release.allow lets in, no port). The
@@ -40,7 +45,12 @@ TO INSTALL IT
      (or LOAD"VERANDA.PRG" and RUN in /VERANDA).
   3. Later versions: Veranda Update (in /VERANDA/APPS) fetches only the
      files that changed.
-  4. Veranda Write's spelling dictionaries (English, Polish: 1.9 MB) are
+  4. More programs (games, music and video players, Veranda Composer,
+     chat and AI programs, Gemini and Gopher, VeraBASIC): Veranda Shop
+     (in /VERANDA/APPS/Tools) installs them one by one over the Wi-Fi modem.
+     Without the modem: copy the folders of {shopzip} to the card's top
+     the same way; Veranda Shop then shows them as installed.
+  5. Veranda Write's spelling dictionaries (English, Polish: 1.9 MB) are
      a download of their own: Tools > Get dictionaries in Veranda Write
      fetches them over the Wi-Fi modem, or copy the files of
      Veranda-Write-dictionaries.zip (the release dict-1 at
@@ -61,16 +71,33 @@ personal use are never in it.
 '''
 
 
+def write_zip(out, files, when):
+    tmp = out + '.tmp'
+    with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as z:
+        for path, data in sorted(files):
+            zi = zipfile.ZipInfo(path, when)
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.external_attr = (0o40755 << 16 | 0x10) if path.endswith('/') else 0o644 << 16
+            z.writestr(zi, data)
+    os.replace(tmp, out)
+    print('mkpubzip: %s: %d files, %d bytes' % (out, len(files), os.path.getsize(out)))
+
+
 def main():
-    if len(sys.argv) != 3:
-        sys.exit('usage: mkpubzip.py <rel-dir> <zip>')
-    rel, out = sys.argv[1:]
+    args = sys.argv[1:]
+    shopzip = None
+    if len(args) == 4 and args[2] == '--shop':
+        shopzip = args[3]
+        args = args[:2]
+    if len(args) != 2:
+        sys.exit('usage: mkpubzip.py <rel-dir> <zip> [--shop <zip2>]')
+    rel, out = args
     with open(os.path.join(rel, 'UPDATE.LST'), encoding='latin-1') as f:
         text = f.read()
     head, ents = mkmanifest.parse(text)
     y, m, d = (int(x) for x in head['date'].split('-'))
     when = (y, m, d, 12, 0, 0)
-    files = []
+    files, opt = [], []
     for e in ents:
         with open(os.path.join(rel, e['asset']), 'rb') as f:
             data = f.read()
@@ -79,20 +106,19 @@ def main():
         why = mkrelease.denied(e['path'], data)
         if why:
             sys.exit('mkpubzip: %s is a personal-use port (%s): never published' % (e['path'], why))
-        files.append((e['path'], data))
+        (opt if e['opt'] else files).append((e['path'], data))
     info = INSTALL.format(version=head.get('version') or '(no version)', build=head['build'], date=head['date'],
-                          tag=head.get('tag') or '-')
+                          tag=head.get('tag') or '-',
+                          shopzip=os.path.basename(shopzip) if shopzip else 'the release\'s shop-programs zip')
     files.append(('VERANDA/UPDATE.LST', text.encode('latin-1')))
     files.append(('INSTALL.txt', info.replace('\n', '\r\n').encode('ascii')))
-    tmp = out + '.tmp'
-    with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as z:
-        for path, data in sorted(files):
-            zi = zipfile.ZipInfo(path, when)
-            zi.compress_type = zipfile.ZIP_DEFLATED
-            zi.external_attr = 0o644 << 16
-            z.writestr(zi, data)
-    os.replace(tmp, out)
-    print('mkpubzip: %s: %d files, %d bytes' % (out, len(files), os.path.getsize(out)))
+    if not any(p.startswith('DOCUMENTS/') for p, _ in files):
+        files.append(('DOCUMENTS/', b''))   # (V482: the folder, empty when its examples are the Shop's)
+    write_zip(out, files, when)
+    if shopzip:
+        if not opt:
+            sys.exit('mkpubzip: --shop: the release has no optional programs (no opt lines)')
+        write_zip(shopzip, opt, when)
 
 
 if __name__ == '__main__':

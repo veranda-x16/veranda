@@ -303,6 +303,7 @@ the bitmap in GEOS's compacted form (BitmapUp's). `PICTURE$` makes one.
 |---|---|
 | `PICTURE$(DATA)` | the next `DATA` items: the width (1-128 pixels), the height (1-160), then a string a row of `#` (ink) and `.` |
 | `PICTURE$(file$)` | a text file's rows of `#` and `.` (other lines left out: an application's `tile.txt` is one); the width the longest |
+| (V731) icon rows | in both, a colour icon's rows as the icon editor writes them: `K` the ink, `a`-`o` a colour, drawn as a dither of the ink (dark colours mostly ink), `.` none; so an application can show its own icon (chapter 7) |
 | `BITMAP x, y, picture$` | `WBitmapUp` at x (to a card), y |
 | `ICON id, x, y, picture$, sub` | an icon (1-8): drawn; a press on it inverts it, its release there calls the SUB (an `ICON` event) |
 | `ICON OFF id` / `ICONS CLEAR` | the icon (all of them) taken away, its place cleared |

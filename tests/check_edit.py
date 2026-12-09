@@ -50,6 +50,8 @@ def main():
                 bad.append('state %d: not logged' % n)
             continue
         for k, v in want.items():
+            if k == 'name':
+                v = v[:30]              # (the state line has the name's first 30 characters)
             if g.get(k) != v:
                 bad.append('state %d: %s %r, want %r' % (n, k, g.get(k), v))
     if not partial:

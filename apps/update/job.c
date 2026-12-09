@@ -301,7 +301,9 @@ static void scan_step(void)
     ent_get(cur);
     if (E.st != S_SKIP) {
         r = fcheck(E.path, E.size, E.crc);
-        E.st = r == 0 ? S_NEW : r == 1 ? S_SAME : S_CHANGED;
+        E.st = r == 0 ? ((E.shared & 2) ? S_SKIP : S_NEW) : r == 1 ? S_SAME : S_CHANGED;
+    }
+    if (E.st != S_SKIP) {               /* (V483: a Veranda Shop program's file the card has not: skipped) */
         E.ready = 0;
         if (E.st != S_SAME) {
             strcpy(ps, SYS_UPD);
@@ -313,8 +315,10 @@ static void scan_step(void)
                 del(ps);                /* (a stale or broken one) */
         }
         ent_put(cur);
-    } else
+    } else {
         ++nskip;
+        ent_put(cur);
+    }
     if (E.st == S_CHANGED || E.st == S_NEW) {
         if (E.st == S_CHANGED)
             ++nchanged;
@@ -370,7 +374,7 @@ static void dl_next(void)
         for (; cur < nents; ++cur) {
             ent_get(cur);
             if (todo(dlpass) && !E.ready) {
-                if (E.shared) {         /* (V289) its bytes fetched already for another file */
+                if (E.shared & 1) {         /* (V289) its bytes fetched already for another file */
                     strcpy(ps, SYS_UPD);
                     strcat(ps, E.asset);
                     if (fcheck(ps, E.size, E.crc) == 1) {

@@ -47,7 +47,7 @@ static void tick(void)
 int main(void)
 {
     s = -1;
-    if (net_start(0, 576) != NET_OK)    /* the UART found, 57600 baud */
+    if (net_start(0, 576) != NET_OK)    /* the modem's UART, 57600 baud */
         return 0;
     appMain = VR_FN(tick);
     return 0;
@@ -61,11 +61,12 @@ connection the modem holds).
 
 | Call | What it does |
 |---|---|
-| `net_start(port, baud100)` | The UART at `$9F00 + port` (`0`: the first one found, `$9F60-$9FF0` by `$10`), two RAM banks, the interrupt routine. Returns `NET_OK`, `NET_ENOCARD` (no UART) or `NET_ENOBANKS`. The rest happens in `net_poll`: the modem's rate is found and moved to `baud100` x 100 (`0`: 576, 57600 baud), then its profile is sent. |
+| `net_start(port, baud100)` | The UART at `$9F00 + port` (`0`: the modem's, as below: "Which UART is the modem"), two RAM banks, the interrupt routine. Returns `NET_OK`, `NET_ENOCARD` (no UART) or `NET_ENOBANKS`. The rest happens in `net_poll`: the modem's rate is found and moved to `baud100` x 100 (`0`: 576, 57600 baud), then its profile is sent. |
 | `net_state()` | `NET_SYNC` (looking for the modem's rate), `NET_SETUP` (its profile), `NET_READY`, `NET_FAULT` (`net_error()` says why), `NET_OFF`. |
 | `net_poll()` | One step. Call it on every pass of `appMain`. |
 | `net_ahead_on()` | (V210) From now on, the next XON goes as soon as a packet's header comes in (one XON ahead), so the next packet follows on the line with no gap. Links `vrahead.c` (about 200 bytes); a program that never calls it is as before. See "Speed" below. |
-| `net_stop()` | `ATH0` sent, the UART off, the banks freed, `intFirstVector` and `asideVector` cleared. |
+| `net_resend_on()` | (V677) Call before `net_start`. From now on a packet that comes damaged (its CRC-8) or cut short (bytes lost on the line, or the modem held past 3 s in it) is asked for again with Zimodem's `ATL<id>` (up to 3 times) instead of failing its socket, and the packets carry their numbers (`ATS45=4`: `[ id num size crc ]`) so that one lost or repeated is seen (a repeat dropped, a gap `NET_EIO`). Links `vrresend.s` (about 340 bytes); Veranda Ask uses it. |
+| `net_stop()` | `ATH` sent (every connection hung up: V633), the UART off, the banks freed, `intFirstVector` and `asideVector` cleared. |
 | `net_xtal` | Set it before `net_start` for another crystal (Hz / 1600; `SER_X14`, 14.7456 MHz, the TexElec card's, is the default; `SER_X1` 1.8432 MHz). |
 
 **The modem's rate.** Zimodem keeps the rate it was last set to until it
@@ -75,11 +76,14 @@ is powered off (115200 when it starts). vrnet sends `AT` at 115200,
 new rate. With nothing on the line, after about 2.5 s: `NET_FAULT`,
 `NET_ENOMODEM`.
 
-**The profile** (Packet16's, one line at a time): `ATE0V1X1Q0&M&D`
-(no echo, verbose results with channel numbers, the global mask and
-delimiters cleared, which would delete payload bytes), `ATS40=254S45=0S0=0`
-(packets of at most 254 bytes, raw binary), `ATF3` (one packet for each
-XON), `ATH0` (connections left by an earlier program hung up).
+**The profile** (Packet16's, one line at a time): `ATH` (connections left
+by an earlier program hung up; V633: bare, as Zimodem's `ATH0` hangs up
+only the current one), `ATE0V1X1Q0&M&D` (no echo, verbose results with
+channel numbers, the global mask and delimiters cleared, which would
+delete payload bytes), `ATS40=254S45=0S0=0` (packets of at most 254
+bytes, raw binary), `ATF3` (one packet for each XON). The modem numbers
+its connections from 1 at power-on and never starts again: ids past 255
+are usual (V630).
 
 **Speed** (DECISIONS V210). With an XON after each packet, the line
 stands still between packets while the modem turns round and while the
@@ -157,6 +161,7 @@ rate): do not use it.
 |---|---|
 | `net_open(host, port)` | A socket number `0 .. NET_SOCKS - 1` (4) at once, in state `NET_OPENING`; `NET_DIAL` while the modem connects; `NET_OPEN`, or `NET_FAILED`. `host`: letters, digits, `.` and `-`, at most 61 characters (63 before V114, whose TLS modifier takes the room; an `AT` command cannot be slipped in); errors `NET_EBADARG`, `NET_ENOSOCK`, `NET_ESTATE`. |
 | `net_tls` | (V114) Set to 1 before `net_open`: that connection is TLS, made by the modem (`ATCS"host:port"`: Zimodem's `WiFiClientSecure`, which does **not** check the server's certificate); the program reads and writes plain bytes over it. 0 (the default): plain TCP. Not in Zimodem's README: check the card's firmware (`ATI`). The emulator's modem takes `ATCS` as a plain TCP connection and logs it `SECURE`. |
+| `net_opencmd(at, n)` | (V410; `vrnetcmd.c`, linked only by a program that calls it, or compiled into an overlay from the SDK's `src/vrnetcmd.c`: it reaches the sockets' bank by `BankCopy`) A connection inside the modem: the command `AT <at>:<n>"` (Zimodem skips the space) in place of `ATC"host:port"` (`at` starts with `+` and its opening quote, 62 characters at most, below `$A000`), answered `CONNECT <id>` as `ATC` is (`NET_OPEN`), or `ERROR` (`NET_FAILED`, `NET_ERR`). Veranda Web's `AT+VPIC"368,0,912,15,T4,FFF,R:57"` asks the optional Veranda Zimodem firmware for a picture: it then writes the URL's 57 bytes and reads the reply until `NET_ECLOSED`; Zimodem itself says `ERROR`. |
 | `net_sock(s)` | Its state: `NET_FREE`, `NET_OPENING`, `NET_DIAL`, `NET_OPEN`, `NET_CLOSING`, `NET_EOF` (the other side closed: read what is left), `NET_FAILED`. |
 | `net_sockerr(s)` | Why it failed: `NET_ERR` (the modem said ERROR: refused, no such host), `NET_ETIMEOUT`, `NET_EBADCRC`, `NET_EIO`. |
 | `net_write(s, buf, n)` | Queues up to `n` bytes (a 255-byte buffer a socket); returns how many it took (0: full, try after `net_poll`), or an error. Allowed while the socket is opening. |
@@ -183,7 +188,11 @@ program is put aside.
 | a command's `OK` | 3 s | the socket `NET_FAILED`, `NET_ETIMEOUT` |
 | a connection (`ATC`) | 15 s | the socket `NET_FAILED`, `NET_ETIMEOUT` |
 | an XON's packet | 0.5 s; (V213) 3 s once its header has come | XON again (the firmware drops an XON when its buffer is full), 4 tries; a packet cut short: NET_EIO |
-| after any timeout | 30 s | `AT` until the modem answers `OK` (it may still be busy with what timed out; a late `CONNECT` is hung up); else `NET_FAULT` |
+| after any timeout, or `ERROR` to `ATT` | 0.5 s, then 30 s | (V631) a CR, and what the modem says let go by for 0.5 s; then `AT` until the modem answers `OK` (it may still be busy with what timed out; a late `CONNECT` is hung up); else `NET_FAULT`; then the profile again from `ATE0`. Zimodem answers `ATT` `ERROR` at once when the connection has just gone and reads its bytes as command lines: an `ATZ` among them is undone. (V632) A packet cut short: its rest, if it comes, is swallowed, not read as the modem's lines |
+
+(V631) A send goes only within 0.5 s of a pull's answer (else a pull
+first): a connection the server closed while the program was not calling
+`net_poll` says `NO CARRIER` before anything is written to it.
 
 Your program keeps running through all of them.
 
@@ -219,12 +228,42 @@ the sockets' buffers (the CRC table, a packet, 4 x 1 KB to read,
 4 x 256 bytes to write, the host names). `intFirstVector` is vrnet's
 while it runs. Statistics are in `net_stats`.
 
+## Which UART is the modem
+
+A serial MIDI card has the same 16C550 as TexElec's card, and its
+scratch register answers the same test, so "the first UART found" is
+not always the modem (DECISIONS V710: a MIDI card below the modem's
+address was taken for it by every network program). `ser_probe()`
+(`vrprobe.s`) takes, in turn:
+
+1. the address the user chose: `MODEM.CFG` in `/VERANDA/.SYSTEM`, one
+   line, the address in four hexadecimal digits (`9F80`); a value below
+   `9F60` (`ser_save(0)` writes `9F00`) means none. Used if a UART
+   answers there. About this X16's Choose modem and Term's settings (A,
+   P) write it (`ser_save`);
+2. `$9FE0`, TexElec's factory address, if a UART answers there;
+3. the first UART at `$9F60-$9FF0` by `$10`; `ser_next(lo)` gives the
+   ones after it in the same order (`$9FE0` first, then the rest from
+   `$9F60`).
+
+`ser_how` says which (`SER_SAVED`, `SER_FACTORY`, `SER_SCAN`, `SER_NONE`).
+The probe sends nothing. With `net_start(0, ...)` and step 3, vrnet asks
+the modem as always (`AT` at the five rates, `ser_sync`); when nothing
+answers it moves on to the next UART (`ser_next`) and, when one
+answers, saves it in `MODEM.CFG`, so the next program goes straight
+there (V711). The rates are the modem's (divisors 8 to 96 for the
+card's 14.7456 MHz); a MIDI card's crystal (16 MHz in the emulator's
+card) gives 31250 baud at divisor 32, which none of them is, so the
+three bytes `AT` CR reach it at another rate, never as MIDI at its own.
+With `$9FE0` answering, nothing else is tried.
+
 ## The serial driver alone
 
 `vrser.h` is the driver itself (Veranda Term uses it directly): the
 UART polled from VERA's line interrupt into a ring in a RAM bank, the
-script back-end for tests, `ser_sync` (the modem's rate), the probe. Its
-header shows the calls in order.
+script back-end for tests, `ser_sync` (the modem's rate), the probe
+(above). Its header shows the calls in order. Its main-line half,
+`vrserc.s`, is assembly since V710 (it was `vrserc.c`), for room.
 
 ## Testing without the card
 
@@ -234,6 +273,11 @@ connections from the host; `-uartclock 14.7456` for the card's crystal.
 Options: `baud=` the rate it starts at, `cts`, `stall=<port>` (a host
 that never answers), `ctimeout=` (the modem's own connect timeout),
 `log=<file>` (every command it got). `tools/gate_net.sh` is the gate.
+The emulator's serial MIDI card, `-midicard 9F60 -sf2 <SoundFont>`,
+puts the same UART below the modem (`-uart 9F80 modem`): the gate's
+`midi` session and gate about's `midi` and `midife` (V710-V712); its
+console says "improper divisor" when a byte is written at a rate other
+than MIDI's (and drops it).
 
 That modem answers at once and its loop is never held. (V213)
 `tests/zimreal.py` is a closer one: Zimodem's own `readSerialStream`,

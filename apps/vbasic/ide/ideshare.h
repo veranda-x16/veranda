@@ -42,10 +42,26 @@
    overlay 5) in overlay 8's bank, so its record 5 is B10's and the file
    has no record 25 (one RAM bank fewer, V149) */
 #define IDE_REC_LOW  12
+#ifdef VB_CON
+/* Veranda Console (apps/console, DECISIONS V400): its front end's main
+   RAM part in records 12-14 as the editor's, its banks in record 5 and
+   15 ... (CON_NBANKS), the debugger's runtime side (the interpreter calls
+   it) after them */
+#ifndef CON_NBANKS
+#define CON_NBANKS   2
+#endif
+#define IDE_REC_BANK 15
+#define IDE_REC_DBG  (15 + CON_NBANKS - 1)
+#define IDE_REC_MK   5
+#define IDE_NBANKS   CON_NBANKS
+#define IDE_NREC     CON_NBANKS
+#else
 #define IDE_REC_BANK 15
 #define IDE_REC_DBG  23
 #define IDE_REC_MK   5
-#define IDE_NBANKS   10
+#define IDE_NBANKS   12                 /* (V600: the last two AI help's, B11 and B12: not records */
+#define IDE_NREC     10                 /* but VBASICAI.BIN, loaded when the Ask menu is used) */
+#endif
 
 extern unsigned char ide_req, ide_res, ide_opts;
 extern unsigned char ide_banks[IDE_NBANKS];     /* the editor's banks (records 15 ...) */

@@ -180,7 +180,7 @@ that does not fit becomes a float); `/` and `^` give floats.
 
 | | |
 |---|---|
-| `APP NAME n$ [, CLASS c$] [, VERSION v$] [, AUTHOR a$] \| APP DESCRIPTION d$ \| APP DOCUMENTS e$ \| APP TILE colour \| APP STAY \| APP CLASSIC` | The application's header (its app.hdr): name, GEOS class, version ... |
+| `APP NAME n$ [, CLASS c$] [, VERSION v$] [, AUTHOR a$] \| APP DESCRIPTION d$ \| APP DOCUMENTS e$ \| APP TILE colour \| APP ICON f$ \| APP ICON16 f$ \| APP STAY \| APP CLASSIC` | The application's header (its app.hdr): name, GEOS class, version ... |
 | `APP NAME n$   or   NAME old$ AS new$` | In APP: the program's name |
 
 ## Windows (later)
@@ -223,7 +223,7 @@ that does not fit becomes a float); `/` and `^` give floats.
 
 | | |
 |---|---|
-| `ICON id, x, y, picture$, procedure   or   ICON OFF id` | An icon at pixel x, y that calls the SUB when clicked; ICON OFF takes ... |
+| `ICON id, x, y, picture$, procedure   or   ICON OFF id   or   ICON DATA row$, ...` | An icon at pixel x, y that calls the SUB when clicked; ICON OFF takes ... |
 | `ICONS CLEAR` | Takes all icons away |
 | `TILE x, y, name$ [, colour]   or   APP TILE colour   or   TILE DATA row$, ...` | Draws a program's tile at cards x, y (as the shell does) |
 | `BITMAP x, y, picture$` | Draws a picture at pixel x, y |

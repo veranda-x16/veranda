@@ -20,6 +20,14 @@
  *   rows 47-56  the row's panel (drow.c, overlay 15): its sound (any of the
  *               61 drums of the ROM's kit), its volume
  *
+ * (V664) A range of steps: a press on the beats' strip (rows 10-11) and a
+ * drag along it, Shift and a press there to widen it, Ctrl+A the bar
+ * (the steps' columns, every row, the strip's papers in the highlight);
+ * Ctrl+C copies them, Ctrl+X cuts them, Delete clears them, Ctrl+V puts
+ * what was copied at the range's first step (the bar's first without
+ * one), row by row, with its repeats and flams; Esc: no range (drow.c's
+ * drow_range does the work).
+ *
  * A click on a step switches it and sounds it (a new step at the row's
  * velocity, 100); a drag up or down on a step changes its velocity. A drum
  * hit is an ordinary note (a GM drum note, a step long), so the piano roll
@@ -54,6 +62,17 @@ static unsigned char d_v;
 #define DG_STEP 1
 #define DG_LANE 2
 #define DG_SWING 3
+#define DG_SEL  4
+static unsigned char sel0 = 0xFF, sel1;
+static unsigned char sx(unsigned char i);
+static void rows(void);
+static unsigned char lo(void) { return sel0 < sel1 ? sel0 : sel1; }
+static unsigned char hi(void) { return sel0 < sel1 ? sel1 : sel0; }
+/* the beats' strip's paper at step s: the range's, the step playing's, or none */
+static void strip(unsigned char s)
+{
+    theme_rect(sx(s), 3, 10, 2, s == play_s ? YELLOW : sel0 != 0xFF && s >= lo() && s <= hi() ? hilite : PAPER);
+}
 
 static void clear(unsigned int l, unsigned int t, unsigned int r, unsigned int b)
 {
@@ -165,6 +184,26 @@ static void beats(void)
     ft_text(74 * 8, 82, "Steps", FT_SMALL);
     WHorizontalLine(0xFF, 0, 638, 95);
     play_s = 0xFF;
+    for (i = 0; i < n; ++i)
+        strip(i);
+}
+
+/* (V664) drow.c's range work (d_arg: 1 copy, 2 clear, 3 cut, 4 paste;
+   dw_r, dw_s the range, dw_v the bar's steps), then the rows again */
+static void range(unsigned char k)
+{
+    if (sel0 == 0xFF && k != 4)
+        return;
+    d_arg = k;
+    dw_r = sel0 == 0xFF ? 0 : lo();
+    dw_s = hi();
+    dw_v = nsteps();
+    DLANE(drow_range);
+    if (k > 1) {
+        rows();
+        DLANE(dlane);
+        edited();
+    }
 }
 
 /*---------------------------------------------------------------
@@ -418,6 +457,18 @@ void drums_press(void)
         drums_draw();
         return;
     }
+    if (cy >= 10 && cy < 12) {          /* (V664) the beats' strip: a range of steps */
+        s = step_at(cx);
+        if (s == 0xFF)
+            return;
+        if (!(ev_mods & 1) || sel0 == 0xFF)
+            sel0 = s;
+        sel1 = s;
+        drag = DG_SEL;
+        beats();
+        LOG("CO DRUM RANGE");
+        return;
+    }
     if (cy >= ROW0 && cy < ROW0 + 3 * NVIS) {
         r = (unsigned char)(rtop + (cy - ROW0) / 3);
         if (cx >= 78) {
@@ -537,6 +588,13 @@ void drums_drag(void)
             LOG("CO DRUM LANE SET");
         }
         break;
+    case DG_SEL:
+        s = step_at(ev_x >> 3);
+        if (s != 0xFF && s != sel1) {
+            sel1 = s;
+            beats();
+        }
+        break;
     case DG_SWING:
         d = (int)((long)((int)ev_x - 41 * 8) * 25 / 64) + 50;
         v = (unsigned char)(d < 50 ? 50 : d > 75 ? 75 : d);
@@ -562,6 +620,20 @@ void drums_key(void)
     unsigned char k = ev_k;
     if (dt == 0xFF)
         return;
+    if (k == 1 || k == KEY_ESC) {       /* (V664) Ctrl+A: the bar's steps; Esc: none */
+        sel0 = k == 1 ? 0 : 0xFF;
+        sel1 = nsteps() - 1;
+        beats();
+        return;
+    }
+    if (k == 3 || k == 24 || k == KEY_DELETE) {     /* Ctrl+C, Ctrl+X, Delete */
+        range(k == 3 ? 1 : k == 24 ? 3 : 2);
+        return;
+    }
+    if (k == 22) {                      /* Ctrl+V */
+        range(4);
+        return;
+    }
     if (k == KEY_RIGHT || k == KEY_PGDN)
         page = page + 1 < song.bars ? page + 1 : 0;
     else if ((k == KEY_LEFT && (ev_mods & KEYM_ARROW)) || k == KEY_PGUP)
@@ -595,17 +667,19 @@ void drums_tick(void)
     s = (unsigned char)((now % bt) / dstep);
     if (s == play_s)
         return;
-    if (play_s != 0xFF)
-        theme_rect(sx(play_s), 3, 10, 2, PAPER);
+    b = play_s;
     play_s = s;
-    theme_rect(sx(s), 3, 10, 2, YELLOW);
+    if (b != 0xFF)
+        strip(b);
+    strip(s);
 }
 
 void drums_idle(void)
 {
-    if (play_s != 0xFF && dt != 0xFF)
-        theme_rect(sx(play_s), 3, 10, 2, PAPER);
+    unsigned char s = play_s;
     play_s = 0xFF;
+    if (s != 0xFF && dt != 0xFF)
+        strip(s);
 }
 
 #ifdef CO_TEST

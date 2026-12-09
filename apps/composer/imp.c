@@ -43,33 +43,34 @@ static unsigned char rd8(void)
     return fbuf[bi++];
 }
 
-/* the next frame as a signed 8-bit sample; 0 at the end (and eof set) */
+/* the next frame as a signed 8-bit sample; 0 at the end (and eof set).
+   (V702) fsz, the frame's bytes, worked out once; `left` counted down once
+   a frame (cc65's long arithmetic was a good part of each sample's time) */
+static unsigned char fsz;
 static signed char frame(void)
 {
-    int v = 0;
-    unsigned char c, lo;
-    if (left < (bits == 16 ? 2u : 1u) * chans) {  /* (V253: a part frame at the end, an odd length: none) */
+    int v;
+    if (left < fsz) {                   /* (V253: a part frame at the end, an odd length: none) */
         eof = 1;
         return 0;
     }
-    for (c = 0; c < chans; ++c) {
-        if (bits == 16) {
-            lo = rd8();
-            v += (signed char)rd8();
-            (void)lo;
-            left -= 2;
-        } else if (bits == 8) {
-            v += (int)rd8() - 128;
-            left -= 1;
-        } else {                        /* (ZCM: signed already) */
-            v += (signed char)rd8();
-            left -= 1;
+    left -= fsz;
+    if (bits == 16) {
+        rd8();
+        v = (signed char)rd8();
+        if (chans == 2) {
+            rd8();
+            v = (v + (signed char)rd8()) >> 1;
         }
-        if (!left && c + 1 < chans)
-            break;
+    } else if (bits == 8) {
+        v = (int)rd8() - 128;
+        if (chans == 2)
+            v = (v + (int)rd8() - 128) >> 1;
+    } else {                            /* (ZCM: signed already) */
+        v = (signed char)rd8();
+        if (chans == 2)
+            v = (v + (signed char)rd8()) >> 1;
     }
-    if (chans == 2)
-        v >>= 1;
     return (signed char)v;
 }
 
@@ -141,10 +142,10 @@ static unsigned long header(void)
 /* fname into slot t_slot: imp_err 0 done, 1 not opened, 2 refused, 3 no room */
 void imp_file(void)
 {
-    unsigned long rate, step, pi = 0, ip = 1;
+    unsigned long rate, step;
     signed char prev, cur;
     unsigned int room, i, pf = 0, sf, t;
-    unsigned char fr, si;
+    unsigned char fr, si, adv;
     imp_err = 1;
     fh = FOpen(fname, 'r');
     if (fh < 2)
@@ -159,41 +160,88 @@ void imp_file(void)
     room = pool_room();
     if (room < 2)
         goto done;
+    if (room > OUT_MAX)
+        room = OUT_MAX;
+    fsz = (bits == 16 ? 2 : 1) * chans;
     step = (rate << 16) / 12207;        /* (V253: its whole and fraction apart: past 65,535 source frames) */
     si = (unsigned char)(step >> 16);
     sf = (unsigned int)step;
     out_n = ob_n = peak = eof = 0;
     prev = frame();
     cur = frame();
-    while (!eof && out_n < OUT_MAX && out_n < room) {
-        while (pi >= ip && !eof) {
+    /* (V702) adv: the source frames to step over before the next output
+       (the step's whole part and its fraction's carry), not two 32-bit
+       positions compared each time; no multiply where the fraction is 0
+       or the two frames are the same */
+    adv = 0;
+    while (!eof && out_n < room) {
+        for (; adv && !eof; --adv) {
             prev = cur;
             cur = frame();
-            ++ip;
         }
         fr = (unsigned char)(pf >> 8);
-        put((signed char)(prev + (((int)cur - prev) * fr >> 8)));
+        put(fr && cur != prev ? (signed char)(prev + (((int)cur - prev) * fr >> 8)) : prev);
         t = pf + sf;
-        if (t < pf)
-            ++pi;
+        adv = si + (t < pf);
         pf = t;
-        pi += si;
     }
     if (ob_n)
         pool_put(base_page, out_n - ob_n, smp_ob, ob_n);
     imp_err = 0;
     imp_len = out_n;
     imp_page = base_page;
-    /* normalized: the loudest at full scale */
-    if (peak && peak < 120)
+    /* normalized: the loudest at full scale (V702: the magnitudes 0 .. peak
+       from a table in fbuf, the file read, not a division a sample) */
+    if (peak && peak < 120) {
+        for (i = 0; i <= peak; ++i)
+            fbuf[i] = (unsigned char)(i * 127 / peak);
         for (i = 0; i < out_n; i += 64) {
-            unsigned char k, m = out_n - i > 64 ? 64 : (unsigned char)(out_n - i);
+            unsigned char k, a, m = out_n - i > 64 ? 64 : (unsigned char)(out_n - i);
             pool_get(base_page, i, smp_ob, m);
-            for (k = 0; k < m; ++k)
-                smp_ob[k] = (unsigned char)(signed char)((int)(signed char)smp_ob[k] * 127 / peak);
+            for (k = 0; k < m; ++k) {
+                a = smp_ob[k];
+                smp_ob[k] = a & 0x80 ? (unsigned char)-fbuf[(unsigned char)-a] : fbuf[a];
+            }
             pool_put(base_page, i, smp_ob, m);
         }
+    }
 done:
     FClose(fh);
     SetPointer(PTR_ARROW);
+}
+
+/* (V701) main.c's pool_alloc (here, overlay 16: room): pool_bank, 9 banks (64 KB and the overviews),
+   the undo's given back first if need be (V238); then fewer, as many in a
+   row as there are (at 512 KB the free banks are two runs, neither of 9:
+   the samples had none), pool_kb their size */
+void imp_pool_alloc(void)
+{
+    unsigned char n;
+    if (pool_bank)
+        return;
+    if ((pool_bank = BankAlloc(9)) != 0)
+        return;
+    far_bank = trk_bank;
+    far_call(undo_free);
+    for (n = 9; n > 1 && !(pool_bank = BankAlloc(n)); --n)
+        ;
+    pool_kb = (n - 1) << 3;
+}
+
+/* (V700) smp.c's pack: the Veranda Kit's folder current (cr_r 0); the path
+   in main RAM for the kernel (a string in an overlay's bank it reads as
+   another bank's bytes: an empty "CD:") */
+void imp_vkit(void)
+{
+    strcpy(sb, "/VERANDA/SAMPLES/VKIT");
+    cr_r = ChDir(sb);
+}
+
+/* (V701) the Samples header's "n of m KB" in sb: cr_w KB used */
+void imp_smp_mem(void)
+{
+    char *p = ui_num(sb, cr_w);
+    strcpy(p, " of ");
+    p = ui_num(p + 4, pool_kb);
+    strcpy(p, " KB");
 }

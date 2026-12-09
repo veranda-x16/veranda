@@ -1,8 +1,9 @@
 /* Veranda Gemini: a picture's place on the page (overlay 4; DECISIONS
    V125): the size it is shown at, its 16 colours (png.c's png_open chose
    the mode and a palette's own), its tiles white and the map's entries.
-   The picture's numbers are in main RAM (png.h): the decoder (png.c and
-   pngcore.s, overlay 5) and this read them.
+   The picture's numbers are in main RAM (the SDK's picvars.c, V300): the
+   decoders (the SDK's png.c and pngcore.s in overlay 5, jpghdr.c in 6,
+   jpegcore.s in 7), the sinks (pngtile.s, jpgtile.s) and this read them.
 
    MIT licence (see LICENSE). */
 #ifdef PNG_HOST
@@ -17,7 +18,7 @@
 #include "png.h"
 #pragma code-name ("OVERLAY4")
 #pragma rodata-name ("OVL4RO")
-#pragma bss-name ("BSS")                /* (the numbers below: main RAM) */
+#pragma bss-name ("BSS")                /* (the tiles' numbers below: main RAM) */
 #endif
 #define VCTRL  (*(volatile unsigned char *)0x9F25)
 #define VAL    (*(volatile unsigned char *)0x9F20)
@@ -38,9 +39,7 @@ static void __fastcall__ vset1(unsigned int a)
 #define TILEV  0x13000UL
 #define MAPV   0x1AC00UL
 
-unsigned int pw, ph, pow_, poh;
-unsigned char pdepth, pctype, pmode, ptw, pth, ptx, pty, perr, pjpeg;
-unsigned int ppal[16];
+unsigned char ptw, pth, ptx, pty, pjpeg;  /* (V300: the picture's numbers are the SDK's picvars.c) */
 
 /* the fixed colours: 2 reds x 4 greens x 2 blues (index r << 3 | g << 1 | b) */
 static const unsigned int gcol[16] = { 0x000, 0x00F, 0x050, 0x05F, 0x0A0, 0x0AF, 0x0F0, 0x0FF,

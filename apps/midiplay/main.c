@@ -246,6 +246,7 @@ void stop(void)
     if (loaded)
         ++song_no;
     loaded = 0;
+    sndOwner = 0;
     paused = 0;
     song_free();
     MAPBANK(b);
@@ -310,6 +311,7 @@ unsigned char play_entry(unsigned char e)
     eng_go();
     playing_ent = e;
     loaded = 1;
+    sndOwner = 1;                       /* (DECISIONS V532: no Robot UI sounds meanwhile) */
     paused = 0;
     LOG(kind == E_MIDI ? "MP PLAY MIDI" : "MP PLAY ZSM", playing_name);
     return 0;

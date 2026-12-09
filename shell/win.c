@@ -174,7 +174,7 @@ static unsigned long clk(void)
     return c;
 }
 
-#pragma rodata-name (push, "OVL1RO")
+#pragma rodata-name (push, "RODATA")     /* (V570: main RAM, for overlay 1.s room; they were in OVL1RO) */
 static const char tRepaint[] = "SHELL REPAINT";
 static const char tAll[] = "SHELL ALL";
 static const char tIn[] = " IN ";
@@ -378,10 +378,9 @@ void win_deskicon(unsigned char i)
     WInvertRectangle(c0 * 8, y + 32, (c0 + wc) * 8 - 1, y + 47);
 }
 
-/* window w's place with its shadow: gl, gt, gr, gb (the macros once) */
-#pragma bss-name ("OVL1BSS")
+/* window w's place with its shadow: gl, gt, gr, gb (the macros once;
+   V626: in main RAM, for overlay 1's room) */
 static unsigned int gl, gt, gr, gb;
-#pragma bss-name ("BSS")
 
 static void placeOf(unsigned char w)
 {
@@ -544,6 +543,27 @@ static void titles(void)
             colours_in(L(w), T(w), R(w), T(w) + TITLEH - 1);
 }
 
+/* (V570) what is drawn whole (the whole screen, the front window) goes
+   into the back screen and from there to the foreground at once: every
+   row and letter drawn once, not on both screens. under: from here on
+   into the back screen (allBack 1, the front window: look3b.c's ic3_page
+   takes it as drawn on the screen, as it was; 2, the whole screen: its
+   cells' colours not with their ink, win_colours writes them all after
+   it: they were written twice); fore: gl, gt, gr, gb to the foreground,
+   both screens written again */
+static void under(unsigned char v)
+{
+    dispBufferOn = ST_WR_BACK;
+    allBack = v;
+}
+
+static void fore(void)
+{
+    allBack = 0;
+    dispBufferOn = BOTH;
+    WRecoverRectangle(gl, gt, gr, gb);
+}
+
 /* l, t, r, b drawn again: into the back screen, then to the foreground */
 static void win_repaint_(unsigned int l, unsigned int t, unsigned int r, unsigned int b)
 {
@@ -561,12 +581,17 @@ static void win_repaint_(unsigned int l, unsigned int t, unsigned int r, unsigne
 static void win_all_(void)
 {
     unsigned long c0 = clk();
-    dispBufferOn = BOTH;
     deskLayout();
     XCALL(bDock, dock_layout, FV)();
     trashIsFull = XCALL(bFiles, trash_full, unsigned char (*)(void))();
     /* (the menu bar, full width, its clock: the kernel's, V74) */
+    under(2);
     win_scene(0, 16, SW - 1, SH - 1, 0xFF);
+    gl = 0;
+    gt = 16;
+    gr = gb = 639;                      /* (the kernel clips them to the screen) */
+    (spl)(SPL_HIDE);                    /* (V626: the start screen's copy and map unseen) */
+    fore();
     win_colours();
     took(tAll, c0);
 }
@@ -584,8 +609,9 @@ static void win_redraw_(unsigned char w)
     if (!wins[w].open)
         return;
     if (w == front) {
-        dispBufferOn = BOTH;
-        drawWin(w);
+        under(1);
+        drawWin(w);                     /* (gl, gt, gr, gb its place) */
+        fore();
         dockOver(w);
         winColours(w);
         titles();

@@ -1,0 +1,246 @@
+# Veranda Shop's catalogue, as written by hand (DECISIONS V480-V489):
+# which programs are optional (not in the main package, fetched with
+# Veranda Shop) and what the Shop says about each. tools/mkshop.py makes
+# the catalogue the X16 reads, SHOP.LST, from this file and a package
+# (each file's size and CRC-32, a program's version from its .cvt);
+# docs/SHOP.md describes both formats.
+#
+# Everything a program here names leaves the main package of a release
+# (tools/ci/build.sh: tools/mkdist.sh with MKDIST_SHOP=split); a full
+# package (mkdist's default, MKDIST_SHOP=full) keeps all of it in place.
+# To move a program back into the main package, delete its entry here.
+#
+# The words (one a line; "#" a comment):
+#   category <id> <name>    a tab of the Shop, in this order (id: a-z)
+#   program <id>            a program's entry starts (id: a-z 0-9 -, 15)
+#   name <text>             as the Shop shows it (31 characters)
+#   in <category id>
+#   by <text>               its author (31 characters)
+#   version <text>          (else the version in its first .cvt's class)
+#   about <text>            what it is: 1-4 lines of 76 characters
+#   needs <text>            what it needs beyond Veranda: 0-3 lines
+#   data <path>             its settings or documents (a folder: a "/" at
+#                           its end): removed only when the user ticks
+#                           "Also remove its settings and documents"
+#   shot <file>             (V502) its picture for its page in the Shop:
+#                           tools/mkshot.py's (tools/shots/<id>.vsh, made
+#                           from an emulator screenshot); an asset of the
+#                           release, fetched when the page opens
+#   file <path>             its files from the card's top, the program's
+#                           own .cvt first (a "*" at the end: every file
+#                           of that folder); DOCUMENTS/ files are
+#                           examples: put on the card when missing,
+#                           never replaced, removed only with the tick
+#                           (V490: a program's .cvt in its category's
+#                           folder of VERANDA/APPS, as tools/mkdist.sh
+#                           puts it and Veranda Setup moves it)
+# A program whose first file the package lacks is left out of the
+# catalogue with a warning (one not built: Veranda Radio and Veranda Maps
+# until they are in tools/mkdist.sh).
+
+category games Games
+category music Music and Video
+category internet Internet
+category ai AI
+category programming Programming
+
+# ---------------------------------------------------------------- games
+program pinball
+name Lighthouse Pinball
+in games
+by Marcin Spoczynski
+shot tools/shots/pinball.vsh
+about An original pinball table in full colour: a harbour at night with a
+about lighthouse, a ferry ramp and fog banks. The flippers on the Shift keys.
+data VERANDA/.SYSTEM/Lighthouse Pinball Scores
+file VERANDA/APPS/Games/Lighthouse Pinball.cvt
+
+program harbourwalls
+name Harbour Walls
+in games
+by Marcin Spoczynski
+shot tools/shots/harbourwalls.vsh
+about Build sea walls to fence off water that no buoy can reach; the water
+about calms into land. Calm enough of the harbour to clear the level.
+data VERANDA/.SYSTEM/Harbour Walls Scores
+file VERANDA/APPS/Games/Harbour Walls.cvt
+
+program solitaire
+name Solitaire
+in games
+by Veranda (rules from PySolFC)
+shot tools/shots/solitaire.vsh
+about Card games for one player on green felt: Klondike, FreeCell, Spider
+about and more, with their rules from PySolFC. GPL-3.0-or-later.
+data VERANDA/.SYSTEM/Veranda Solitaire Stats
+file VERANDA/APPS/Games/Solitaire.cvt
+
+program geochess
+name geoChess
+in games
+by Scott Hutter
+shot tools/shots/geochess.vsh
+about Chess against the computer, written for GEOS 64 and 128 by Scott
+about Hutter and brought to Veranda at 640 x 480 with his permission.
+file VERANDA/APPS/Games/geoChess.cvt
+
+# ---------------------------------------------------------------- music and video
+program composer
+name Veranda Composer
+in music
+by Marcin Spoczynski
+shot tools/shots/composer.vsh
+about A music sketchpad: eight tracks on the YM2151, a piano roll, a step
+about drum machine, a Tone panel and samples through VERA. Its drum kit
+about and demo songs (the music of BLAST GRID) come with it.
+file VERANDA/APPS/Music and Video/Veranda Composer.cvt
+file VERANDA/SAMPLES/VKIT/*
+file DOCUMENTS/Composer Songs/*
+
+program modplayer
+name MOD Player
+in music
+by Marcin Spoczynski (x16-mod)
+shot tools/shots/modplayer.vsh
+about Plays ProTracker modules (4-channel .MOD files) at 16 kHz stereo
+about through VERA's audio, while menus and boxes are open.
+file VERANDA/APPS/Music and Video/MOD Player.cvt
+
+program midiplayer
+name MIDI Player
+in music
+by Veranda (Melodius, ZSMKit)
+shot tools/shots/midiplayer.vsh
+about Plays MIDI files on the YM2151 and ZSM files on the YM2151 and VERA,
+about with a keyboard lit in each voice's colour and the lyrics as they come.
+file VERANDA/APPS/Music and Video/MIDI Player.cvt
+
+program sidplayer
+name SID Player
+in music
+by Veranda (CommanderSID's player)
+shot tools/shots/sidplayer.vsh
+about Plays SID tunes (C64 music, .SID files) on a real SID chip on the
+about X16-SID card, and shows what the chip does. GPL-3.0-or-later.
+needs The X16-SID card (the CommanderSID project's).
+file VERANDA/APPS/Music and Video/SID Player.cvt
+
+program vidkit
+name VIDKIT Player
+in music
+by Anthony W. Henry
+shot tools/shots/vidkit.vsh
+about Plays SPV videos full screen and WAV and ZCM audio in its window,
+about streamed from the SD card with VIDKIT, packed inside it.
+file VERANDA/APPS/Music and Video/VIDKIT Player.cvt
+
+program radio
+name Veranda Radio
+in music
+by Marcin Spoczynski
+shot tools/shots/radio.vsh
+about Chip music radio: YM2151 and PSG music streamed through the Wi-Fi
+about modem and played on the X16's own sound chips.
+needs The Wi-Fi card (TexElec's Serial & ESP32 Network Card).
+needs The Veranda Zimodem firmware on the card's ESP32.
+file VERANDA/APPS/Music and Video/Veranda Radio.cvt
+
+# ---------------------------------------------------------------- internet
+program chat
+name Veranda Chat
+in internet
+by Marcin Spoczynski
+shot tools/shots/chat.vsh
+about An IRC client: channels and private messages as tabs, the nick list.
+needs The Wi-Fi card (TexElec's Serial & ESP32 Network Card).
+data VERANDA/.SYSTEM/CHAT.SERVERS
+file VERANDA/APPS/Internet/Veranda Chat.cvt
+
+program claude
+name Veranda Claude
+in ai
+by Marcin Spoczynski
+shot tools/shots/claude.vsh
+about A conversation with Claude, Anthropic's AI model: code in answers
+about saved as files or BASIC programs. With your own API key, or your
+about claude.ai plan through Claude Code on a PC (PC/claude_bridge.py).
+needs The Wi-Fi card, with ATCS (TLS) in its Zimodem firmware.
+needs An Anthropic API key, or Claude Code on a PC on your network.
+data VERANDA/.SYSTEM/CLAUDE.CFG
+data DOCUMENTS/Chats/Claude/
+file VERANDA/APPS/AI/Veranda Claude.cvt
+file PC/claude_bridge.py
+
+program ask
+name Veranda Ask
+in ai
+by Marcin Spoczynski
+shot tools/shots/ask.vsh
+about A conversation with OpenAI's models with your ChatGPT plan or an API
+about key. Veranda Write's AI help (the AI menu) works through it.
+needs The Wi-Fi card, with ATCS (TLS) in its Zimodem firmware.
+needs A ChatGPT plan (signed in from a PC: PC/chatgpt_signin.py) or a key.
+data VERANDA/.SYSTEM/ASK.CFG
+data VERANDA/.SYSTEM/ASK.LOG
+data DOCUMENTS/Chats/Ask/
+file VERANDA/APPS/AI/Veranda Ask.cvt
+file PC/chatgpt_signin.py
+
+program gemini
+name Veranda Gemini
+in internet
+by Marcin Spoczynski
+shot tools/shots/gemini.vsh
+about A browser for Gemini capsules; web pages as text through a proxy,
+about PNG and JPEG pictures, and Wikipedia (its launcher in the Apps).
+needs The Wi-Fi card, with ATCS (TLS) in its Zimodem firmware.
+data VERANDA/.SYSTEM/GEMINI.CFG
+data VERANDA/.SYSTEM/GEMINI.MARKS
+file VERANDA/APPS/Internet/Veranda Gemini.cvt
+file VERANDA/APPS/Internet/Wikipedia.cvt
+file PC/web_proxy.py
+
+program gopher
+name Veranda Gopher
+in internet
+by Marcin Spoczynski
+shot tools/shots/gopher.vsh
+about A Gopher reader: menus, texts, searches and downloads, from the
+about Internet of menus and plain text from before the web.
+needs The Wi-Fi card (TexElec's Serial & ESP32 Network Card).
+data VERANDA/.SYSTEM/GOPHER.MARKS
+file VERANDA/APPS/Internet/Veranda Gopher.cvt
+
+program maps
+name Veranda Maps
+in internet
+by Marcin Spoczynski
+shot tools/shots/maps.vsh
+about OpenStreetMap's maps on the X16: look up a place, move and zoom
+about the map; its tiles are made by the Wi-Fi modem.
+needs The Wi-Fi card (TexElec's Serial & ESP32 Network Card).
+needs The Veranda Zimodem firmware on the card's ESP32.
+file VERANDA/APPS/Internet/Veranda Maps.cvt
+
+# ---------------------------------------------------------------- programming
+program verabasic
+name VeraBASIC
+in programming
+by Marcin Spoczynski
+shot tools/shots/verabasic.vsh
+about A BASIC with Veranda's windows, menus, graphics, files and sound: the
+about editor (Check, Run, F1 for help; its Ask menu fixes, writes or explains
+about a program through Veranda Ask), VeraBASIC Run for finished programs,
+about the examples, the tutorial, and Bird Watch, made into an application.
+file VERANDA/APPS/Programming/VeraBASIC.cvt
+file VERANDA/APPS/Programming/VeraBASIC Run.cvt
+file VERANDA/APPS/Programming/Bird Watch.cvt
+file VERANDA/HELP/KEYWORDS.HLP
+file VERANDA/HELP/ERRORS.HLP
+file VERANDA/HELP/TUTORIAL.HLP
+file VERANDA/HELP/EDITOR.HLP
+file VERANDA/HELP/MANUAL.HLP
+file VERANDA/HELP/Reference card.pdf
+file VERANDA/HELP/VBASICAI.BIN
+file DOCUMENTS/VeraBASIC Examples/*
+file DOCUMENTS/Garden.brd

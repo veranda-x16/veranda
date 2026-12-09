@@ -10,7 +10,7 @@ covers what you need on Veranda.
 
 ## Start it
 
-- Double-click **Veranda Calc** in `/VERANDA/APPS`.
+- Double-click **Veranda Calc** in `/VERANDA/APPS/Office`.
 - Double-click a workbook: `.X16S` files open; `.XLSX`, `.ODS` and
   `.CSV` files are imported.
 
@@ -51,8 +51,8 @@ the cell, and the memory free.
 | Menu | Items |
 |---|---|
 | Veranda Calc | About Veranda Calc..., Desk accessory... |
-| File | New (F1), Open... (F3), Save (F4), Save as... (F6), Import... (F7), Export... (F8), Quit (F9) |
-| Edit | Edit cell (F2), Select (Ctrl+A), Copy (Ctrl+C), Paste (Ctrl+V), Undo (F5), Clear (Del), Find... (Ctrl+F), Replace... |
+| File | New (Ctrl+N, F1), Open... (Ctrl+O, F3), Save (Ctrl+S, F4), Save as... (Ctrl+Shift+S, F6), Import... (F7), Export... (F8), Quit (Ctrl+Q, F9) |
+| Edit | Edit cell (F2), Select (Ctrl+A), Copy (Ctrl+C), Paste (Ctrl+V), Undo (Ctrl+Z, F5), Clear (Del), Find... (Ctrl+F), Replace... |
 | Layout | Insert row, Delete row, Insert column, Delete column, Column width..., Bold (Ctrl+B), Border, Underline, Freeze |
 | Data | Sort up, Sort down, Undo sort, Recalc now, Auto recalc |
 | Chart | Bars, Line, Pie |
@@ -78,6 +78,8 @@ the cell, and the memory free.
 | F7 | Import |
 | F8 | Export |
 | F9 | Quit (asks before it drops changes) |
+| Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S | New, Open, Save, Save as |
+| Ctrl+Z, Ctrl+Q | Undo, Quit |
 | F11 | Paste |
 | Ctrl+A | start or drop a block |
 | Ctrl+B | Bold |
@@ -93,9 +95,8 @@ Down stores and moves down; Up stores and moves up; Tab and Shift+Tab
 store and move right or left; **Esc** drops the entry. At most 80
 characters can be typed in a cell.
 
-**Careful:** some Ctrl keys share a code with other keys. **Ctrl+P
-quits** (it asks first if there are changes). Ctrl+T and Ctrl+Y clear
-the cell.
+A Ctrl key Veranda Calc does not use does nothing (Ctrl+P, which
+once quit, and Ctrl+T and Ctrl+Y, which cleared the cell).
 
 **The mouse:** a click moves to a cell; dragging selects a block; the
 wheel scrolls; a click on a tab shows that sheet.

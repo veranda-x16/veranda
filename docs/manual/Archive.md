@@ -9,7 +9,7 @@ the card, so you can use old GEOS documents on Veranda.
 ## Start it
 
 - Double-click a `.D64`, `.D71` or `.D81` file.
-- Or double-click **Archive** in `/VERANDA/APPS` and choose **File >
+- Or double-click **Archive** in `/VERANDA/APPS/Tools` and choose **File >
   Open...**.
 
 ## What it does

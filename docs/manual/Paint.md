@@ -8,7 +8,7 @@ pixels.
 
 ## Start it
 
-- Double-click **Paint** in `/VERANDA/APPS`.
+- Double-click **Paint** in `/VERANDA/APPS/Graphics`.
 - Double-click a Paint picture: Paint opens it.
 
 ## The screen
@@ -62,9 +62,12 @@ colour for each block of 8 x 8 pixels**. So in Paint:
 |---|---|
 | Paint | About Paint, Desk accessory... |
 | File | New (Ctrl N), Open... (Ctrl O), Save (Ctrl S), Save as..., Export..., Print... (Ctrl P), Quit (Ctrl Q) |
-| Edit | Clear, Invert, Select, Cut (Ctrl X), Copy (Ctrl C), Paste (Ctrl V) |
+| Edit | Undo (Ctrl Z), Redo (Ctrl Y), Clear, Invert, Select, Cut (Ctrl X), Copy (Ctrl C), Paste (Ctrl V) |
 | Options | Ink colour, Text font... |
 
+- **Edit > Undo** (Ctrl+Z) takes back the last change, and again the
+  one before (up to 16, as memory allows: the menu shows how many are
+  left). **Redo** (Ctrl+Y) puts back what Undo took.
 - **Edit > Clear** empties the picture. **Invert** turns ink pixels to paper and paper pixels to ink.
 - **Edit > Select** gives you the selection tool (the first tool in the
   column): drag out an area (it snaps to whole 8 x 8 blocks). **Cut**
@@ -97,6 +100,7 @@ mouse.
 ## Limits
 
 - One ink colour a picture; one paper colour for each 8 x 8 block.
-- No undo.
+- Undo goes back up to 16 changes, as memory allows (the Edit menu
+  shows how many are left); New and Open forget them.
 - The Open box lists the GEOS files (`.cvt`) of a folder. A file that is
   not a Paint picture is refused when you open it.

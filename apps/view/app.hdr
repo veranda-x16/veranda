@@ -9,5 +9,4 @@ api         = 5
 icon        = icon.pbm
 tile        = tile.txt
 icon3       = icon.txt
-documents   = BMP
 overlays    = banked

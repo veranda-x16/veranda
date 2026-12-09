@@ -1,0 +1,27 @@
+# Veranda 1.0.8: what is new since 1.0.7.
+# One "- " line a point; the part before the first "; " goes into
+# Veranda Update's short list (UPDATE.LST). Plain words, no testing claims.
+- The network programs no longer take a serial MIDI card for the network card; they use the modem's port you chose, else $9FE0 (the factory's), else the first one found that answers, and remember it
+- About this X16 shows which serial port is the modem and lists the others as serial cards; Choose modem picks the modem's port for every network program, and Ask the modem tries the next port
+- Veranda Term: the card's address chosen in Settings (A or P) becomes the modem's port for every network program; P goes to the next card found, $9FE0 first
+- Programs from other developers can carry their own small icon for the list and the small icons view; vpack.py --icon16 adds one, else one is made from the colour icon
+- The SDK is easier to start with; a C template with a window, menus, drawing and the Open and Save dialog, newapp.py, vpack.py --check and a quick start guide (sdk/docs/QUICKSTART.md)
+- VeraBASIC applications made with Make application can have their own colour and small icons; ICON DATA lines or the icon editor's files (APP ICON, APP ICON16), and PICTURE$ reads such rows
+- Pixel Editor, a new program in Programming; draws icons, sprites and tiles, puts icons straight into a program, and saves VERA data with its palette, C arrays or BASIC DATA lines
+- VeraBASIC programs can be compiled; vbasic.py compile and app --compiled add native code for integer assignments, IF, loops and GOTO, up to seven times as fast, the rest interpreted
+- VeraBASIC on a 512 KB X16 checks, runs, saves and makes applications of programs up to about 16 KB of text; from about 5 KB it said "Line 0: Program too big"
+- Veranda Asm, a new program in Programming; assembles 65C02 source in ca65's syntax into a Veranda program or a .prg, lists every error with its line and runs what it made (example: hello.s)
+- veranda-icon.py, in the SDK, makes a program's three icons from any picture; PNG, JPEG, GIF, BMP or WebP in Veranda's colours, with a preview, or a small window run without arguments
+- VeraBASIC programs: closing a window that lies over another (an About box) gives back the window under it as it was, and drawing into a window under another no longer paints over the one on top
+- VeraBASIC: after Make application, Save program, Check or Format the pointer stays where it was instead of jumping to the menu bar; the Open and Save boxes' filter button reads BASIC
+- The desktop's list, and the Open and Save boxes, put a name before a longer name it begins: Primes before Primes compiled
+- vbasic.py compile --report gives each interpreted statement's file and line, the statement and why it is interpreted
+- The SDK's C and assembly templates make one program file, named from app.hdr, without a second copy called app.cvt
+- Pixel Editor: quick clicks on the tile map all count; a menu closes at once when you move to the next; the Open and Save boxes show seven rows of the list
+- Veranda Asm's example Hello has Veranda's menu bar with the clock, its colours and a proper title band
+- Pixel Editor: a tile map editor; maps up to 256 x 256 cells (128 x 128 at 512 KB), fill, lines, blocks, copy and paste, flips, palette rows, metatiles and a collision layer exported with the map
+- Pixel Editor: sprites get an onion skin, named animations (walk, idle and others) and a hitbox; saved in a .ani file and in the C and BASIC exports
+- Pixel Editor: Try it (F5) runs the map as a real VERA tile layer with the sprite as a real VERA sprite; arrow keys or the joystick, stopped by solid cells, G for gravity, Esc goes back
+- Pixel Editor: a tile set or a sprite opened takes its own palette row (row 0, or the row its file gives); its tiles show their own colours and new map cells get the right row
+- Pixel Editor: Try it moves the picture and the sprite together between screen frames, so the map no longer looks torn part way down while it scrolls
+- Pixel Editor: Export as C and Export as BASIC offer the document's own name, hero.c for hero.spr, instead of data.c

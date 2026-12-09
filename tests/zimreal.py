@@ -10,6 +10,8 @@ user's card).
         [--loop MS] [--write MS] [--connect MS] [--net MS] [--jitter MS]
         [--stallp P --stall MS [--stallall]] [--rxcap N] [--seed N]
         [--mlog FILE]   (the emulated modem's log= lines, for the checkers)
+        [--first-id N] [--attclose N,N...] [--cutmark TEXT --cutstall MS]
+        [--hosts NAME=IP,...]   (V630-V636: gate net's review sessions)
 
 Modelled on Zimodem's source (zcommand.ino 4.0.x: readSerialStream,
 doTransmitCommand, sendNextPacket, doHangupCommand; serout.ino), not on
@@ -34,6 +36,21 @@ its manual:
   deletes (current becomes the first connection if it was that one),
   ATH0 the current one, ATH all; a client's node stays after its NO
   CARRIER until ATH;
+- (V630) the ids count from 1 at power-on (WiFiNextClientId) and are never
+  reset: --first-id starts them where a modem that has made that many
+  connections is (254: past 255 soon; 1000);
+- (V631) ATZ and AT&F: the saved profile and the factory one (echo on,
+  flow control off: no packets for an XON) as doResetCommand and
+  doFactoryReset leave the modem; a command line is run from the "at" in
+  it, anywhere (doSerialCommand), so a payload read as command lines
+  (ATT's ERROR) runs whatever "at" it holds;
+- (gates' knobs) --attclose: an ATT<n> with that n finds its connection
+  closed by the other side just then (its FIN came between the X16's
+  last pull and the ATT: ERROR, and the payload run as commands), once
+  each; --cutmark: the packet whose payload holds TEXT stops before it
+  on the line for --cutstall ms (the loop held: a TLS record, the Wi-Fi),
+  then the rest comes; --hosts: names resolved to these addresses (two
+  servers on one port);
 - the line paced at the rate (ATB), so the serial buffer fills as the
   firmware's does; the 4 KB buffer (TBUF) goes to the UART's 128 bytes
   only from the loop (serialOutDeque): while the loop is held (a command
@@ -84,6 +101,8 @@ class Node:
         self.connected = True           # isConnected()
         self.was = True                 # wasConnected
         self.eof_read = False
+        self.pnum = 1                   # (V677) nextPacketNum (WiFiClientNode's: from 1)
+        self.last = [None, None]        # lastPacket[1], [2]: (num, bytes)
 
 
 class Zim:
@@ -105,11 +124,16 @@ class Zim:
         self.quiet = False
         self.flow = 0
         self.psize = 127
+        self.bintype = 0
+        self.lastpid = 0
         self.conns = []
         self.current = None
         self.nextc = None
         self.xon = False
-        self.next_id = 1
+        self.next_id = a.first_id
+        self.attclose = [int(x) for x in a.attclose.split(',')] if a.attclose else []
+        self.cutmark = a.cutmark.encode('latin-1') if a.cutmark else None
+        self.hosts = dict(x.split('=', 1) for x in a.hosts.split(',')) if a.hosts else {}
         self.nbuf = bytearray()
         self.busy_until = 0.0
         self.then = None                # what a command does when its time is up
@@ -243,11 +267,26 @@ class Zim:
                 self.xon = False
                 self.count('packets')
 
+                num = c.pnum
+                c.pnum = (c.pnum + 1) & 255
+                c.last = [(num, d), c.last[0]]
+                self.lastpid = c.id
+
                 def emit():
-                    self.prints('[ %d %d %d ]\r\n' % (c.id, n, crc8(d)))
-                    self.put(d)
-                    self.L('packet %d %d' % (c.id, n))
-                if (c.secure or self.a.stallall) and self.rnd.random() < self.a.stallp:
+                    self.header(c.id, num, n, crc8(d))
+                    self.put(self.line_damage(c.id, d))
+                    self.L('packet %d %d #%d' % (c.id, n, num))
+                if self.cutmark and self.cutmark in d:
+                    # (the line stops in this packet, before the mark, for --cutstall ms)
+                    k = d.index(self.cutmark)
+                    self.cutmark = None
+                    self.header(c.id, num, n, crc8(d))
+                    self.put(d[:k])
+                    self.deque()
+                    self.L('CUT packet %d %d at %d' % (c.id, n, k))
+                    self.M('CUT %d %d %d' % (c.id, n, k))
+                    self.wait(self.a.cutstall, lambda: self.put(d[k:]))
+                elif (c.secure or self.a.stallall) and self.rnd.random() < self.a.stallp:
                     # (WiFiClientSecure's read waiting for a whole TLS record:
                     # the loop held, TBUF not drained: a packet before this
                     # one stops half way on the line)
@@ -271,6 +310,52 @@ class Zim:
             self.xon = False
             self.prints('[ %d 0 0 ]\r\n' % (self.conns[0].id if self.conns else 0))
             self.count('empties')
+
+    def header(self, cid, num, n, crc):
+        # (V677) ATS45=4 (BTYPE_NORMAL_PLUS): the packet's number too
+        if self.bintype == 4:
+            self.prints('[ %d %d %d %d ]\r\n' % (cid, num, n, crc))
+        else:
+            self.prints('[ %d %d %d ]\r\n' % (cid, n, crc))
+
+    def line_damage(self, cid, d):
+        # (V677, --corrupt, --lose) what the X16 receives of a packet: a byte
+        # changed (noise), or a byte lost (its UART's receive FIFO overrun)
+        if len(d) > 8 and self.a.corrupt and self.rnd.random() < self.a.corrupt:
+            k = self.rnd.randrange(len(d))
+            self.L('CORRUPT packet %d byte %d' % (cid, k))
+            self.M('DAMAGE %d corrupt' % cid)
+            self.count('corrupt')
+            return d[:k] + bytes([d[k] ^ 0x20]) + d[k + 1:]
+        if len(d) > 8 and self.a.lose and self.rnd.random() < self.a.lose:
+            k = self.rnd.randrange(len(d))
+            self.L('LOSE packet %d byte %d' % (cid, k))
+            self.M('DAMAGE %d lose' % cid)
+            self.count('lose')
+            return d[:k] + d[k + 1:]
+        return d
+
+    def resend(self, v, zeros):
+        # (V677) ATL<id> (doLastPacket, reSendLastPacket): the connection's last
+        # packet again (a 0 before the id: the one before it), as it was
+        # (its number, its CRC); no OK after it
+        if v == 0:
+            v = self.lastpid
+        k = [n for n in self.conns if n.id == v]
+        if not k:
+            self.response('ERROR')
+            return
+        c = k[0]
+        w = min(zeros, 1)
+        p = c.last[w]
+        self.count('resends')
+        self.M('RESEND %d' % c.id)
+        if p is None:
+            self.header(c.id, 0, 0, 0)
+            return
+        self.L('RESEND packet %d %d #%d' % (c.id, len(p[1]), p[0]))
+        self.header(c.id, p[0], len(p[1]), crc8(p[1]))
+        self.put(p[1])
 
     # ---- commands ---------------------------------------------------------
     def wait(self, ms, then):
@@ -313,6 +398,8 @@ class Zim:
                 else:
                     self.flow = v
             elif c == '&':
+                if i < len(s) and u[i] == 'F':
+                    self.reset('AT&F')
                 i += 1
                 if i < len(s) and s[i] == '"':
                     j = s.find('"', i + 1)
@@ -328,17 +415,29 @@ class Zim:
                 v = num()
                 if r == 40 and v:
                     self.psize = v
+                if r == 45:
+                    self.bintype = v
             elif c == 'B':
                 v = num()
                 self.response('OK')
                 self.pace_flush()
                 self.baud = v or self.baud
                 return
+            elif c == 'L':
+                j = i
+                while i < len(s) and s[i] == '0':
+                    i += 1
+                zeros = i - j
+                v = num() or 0
+                if v == 0:
+                    zeros = 0
+                self.resend(v, zeros)
+                return
             elif c == 'I':
                 num()
                 self.prints('\r\nZIMODEM ESP32 FIRMWARE V4.0.2 (zimreal)\r\n')
             elif c == 'Z':
-                pass
+                self.reset('ATZ')
             elif c == 'C':
                 sec = False
                 while i < len(s) and s[i].isalpha():
@@ -360,6 +459,11 @@ class Zim:
                 self.current = k[0]
             elif c == 'T':
                 v = num()
+                if v in self.attclose and self.current is not None:
+                    self.attclose.remove(v)
+                    self.current.connected = False
+                    self.L('ATT%d: connection %d closed by the other side just now' % (v, self.current.id))
+                    self.M('ATTCLOSE %d %d' % (self.current.id, v))
                 if self.current is None or self.current not in self.conns or not self.current.connected:
                     self.L('ATT%s: no connection: ERROR, its bytes not read' % v)
                     self.count('att_error')
@@ -402,6 +506,17 @@ class Zim:
                 return
         self.response('OK')
 
+    def reset(self, what):
+        # (doResetCommand, doFactoryReset: the profile Veranda sends undone)
+        self.echo = True
+        self.flow = 0
+        self.verbose = True
+        self.quiet = False
+        self.psize = 127
+        self.bintype = 0
+        self.L('%s: echo on, flow control off' % what)
+        self.M('RESET %s' % what)
+
     def pace_flush(self):
         while self.out or self.hw:
             self.deque()
@@ -410,6 +525,7 @@ class Zim:
 
     def connect(self, t):
         host, _, port = t.rpartition(':')
+        host = self.hosts.get(host, host)
         try:
             so = socket.create_connection((host, int(port)), timeout=5)
             so.setblocking(False)
@@ -512,6 +628,13 @@ def main():
     p.add_argument('--seed', type=int, default=213)
     p.add_argument('--rxcap', type=int, default=0, help='the serial receive buffer (0: no limit)')
     p.add_argument('--mlog', help='the emulated modem\'s log= lines here')
+    p.add_argument('--first-id', type=int, default=1, help='the first connection\'s id (WiFiNextClientId + 1)')
+    p.add_argument('--attclose', help='ATT<n> with these n: the connection closed just then (n,n,...)')
+    p.add_argument('--cutmark', help='the packet holding this text stops before it on the line')
+    p.add_argument('--cutstall', type=float, default=4000.0, help='for this many ms')
+    p.add_argument('--hosts', help='name=address,... (a host table)')
+    p.add_argument('--corrupt', type=float, default=0.0, help='(V677) a packet with a byte changed on the line, this often')
+    p.add_argument('--lose', type=float, default=0.0, help='(V677) a packet with a byte lost on the line, this often')
     a = p.parse_args()
     ls = socket.socket()
     ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -549,6 +672,12 @@ def main():
             time.sleep(0.0005)
     except (ConnectionResetError, BrokenPipeError):
         pass
+    # (V633) what the X16 sent last, before its line closed (net_stop's ATH), still read
+    for _ in range(200):
+        if not z.sin and z.then is None:
+            break
+        z.loop()
+        time.sleep(0.002)
     z.L('END %r' % z.stats)
 
 

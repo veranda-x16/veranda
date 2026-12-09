@@ -19,6 +19,36 @@
 #define IDEKW_EXTERN
 #include "idekw.h"
 
+/* (V673) XNAME (upper case, its suffix) a keyword? x_ok: AI help's lint
+   (B_AIT's ailint.c) asks here, where the table is */
+void kw_is(void)
+{
+    int lo = 0, hi = KW_NWORDS - 1, m, c;
+    x_ok = 0;
+    while (lo <= hi) {
+        m = (lo + hi) >> 1;
+        c = strcmp(XNAME, kw_wtxt + kw_woff[m]);
+        if (!c) {
+            x_ok = 1;
+            return;
+        }
+        if (c < 0)
+            hi = m - 1;
+        else
+            lo = m + 1;
+    }
+}
+
+/* a breakpoint on the line? (V600: here, not in LOW) */
+unsigned char __fastcall__ bp_has(unsigned int line)
+{
+    unsigned char i;
+    for (i = 0; i < bp_n; ++i)
+        if (bp_line[i] == line)
+            return 1;
+    return 0;
+}
+
 #define K_PLAIN 0
 #define K_WORD  1               /* a keyword: bold */
 #define K_STR   2

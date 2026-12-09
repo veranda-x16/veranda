@@ -7,13 +7,13 @@ larger than usual.
 
 ![Colour Paint](img/cpaint.png)
 
-Colour Paint comes with [Paint](Paint.md); both are in `/VERANDA/APPS`.
+Colour Paint comes with [Paint](Paint.md); both are in `/VERANDA/APPS/Graphics`.
 Use Paint for large black and white pictures with patterns, and Colour
 Paint for small pictures in colour.
 
 ## Start it
 
-- Double-click **Colour Paint** in `/VERANDA/APPS`.
+- Double-click **Colour Paint** in `/VERANDA/APPS/Graphics`.
 - Double-click a Colour Paint picture: Colour Paint opens it.
 
 Colour Paint needs 21 free RAM banks. Close other programs first if it
@@ -85,10 +85,12 @@ The palette is saved with the picture.
 |---|---|
 | Colour Paint | About Colour Paint, Desk accessory... |
 | File | New (Ctrl N), Open... (Ctrl O), Save (Ctrl S), Save as..., Export for Paint..., Export as BMP..., Print... (Ctrl P), Quit (Ctrl Q) |
-| Edit | Undo (Ctrl Z), Cut (Ctrl X), Copy (Ctrl C), Paste (Ctrl V) |
+| Edit | Undo (Ctrl Z), Redo (Ctrl Y), Cut (Ctrl X), Copy (Ctrl C), Paste (Ctrl V) |
 | View | Whole picture (Ctrl W), Palette... |
 
-- **Edit > Undo** takes back the last change. Undo again puts it back.
+- **Edit > Undo** takes back the last change, and again the one before
+  (up to 16, as memory allows: the menu shows how many are left).
+  **Redo** puts back what Undo took.
 - **Cut** and **Copy** keep the selected area, with its colours. Cut
   leaves colour 0 behind. **Paste** shows the area floating under the
   pointer; click to put it down.
@@ -119,7 +121,8 @@ The palette is saved with the picture.
 ## Limits
 
 - One size of picture: 320 x 240.
-- One step of undo.
+- A change to the whole picture (a fill of all of it) cannot be undone
+  when memory is short; it clears the steps kept before it.
 - The text tool has one font, the system font.
 - [View](View.md) does not show Colour Paint pictures. Export them as
   BMP files to view them.

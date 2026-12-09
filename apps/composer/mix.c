@@ -261,11 +261,8 @@ void mix_release(void) { drag_t = 0xFF; }
 /* the note lights while the song plays */
 void mix_tick(void)
 {
-    unsigned char t, c, n[NT];
-    memset(n, 0, NT);
-    for (c = 0; c < 8; ++c)
-        if (v_note[c] != 0xFF && n[v_trk[c] & 7] < 4)
-            ++n[v_trk[c] & 7];
+    unsigned char t, n[NT];
+    eng_lights(n);                      /* (V660: the FM channels and the PSG voices) */
     for (t = 0; t < NT; ++t)
         if (n[t] != lights[t])
             light(t, n[t]);

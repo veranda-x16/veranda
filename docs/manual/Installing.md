@@ -7,7 +7,8 @@
 - The X16's SD card, formatted FAT32 (as it comes).
 - A mouse. Most of Veranda needs one.
 - The **Veranda package**: a folder with `VERANDA`, `DOCUMENTS` and `PC`
-  in it. You can build one from the source with `tools/mkdist.sh` (see
+  in it: the SD-card zip of a release (`veranda-<version>-sdcard.zip`),
+  or one you build from the source with `tools/mkdist.sh` (see
   [For developers](For-developers.md)).
 - For the network programs: TexElec's Serial & ESP32 Network Card. See
   [Network setup](Network-setup.md).
@@ -19,15 +20,32 @@ level** of the card:
 
 | Folder | What is in it |
 |---|---|
-| `/VERANDA` | the system: `VERANDA.PRG`, `AUTOBOOT.X16` (the same program, for `BOOT`), `VERANDA.SYS`, `RBOOT`, `SHELL.cvt` (the desktop), Veranda Setup, `RESCUE` (see [Veranda Update](Veranda-Update.md#if-veranda-does-not-start-after-an-update)), `README.txt`, `UPDATE.LST` |
-| `/VERANDA/APPS` | the programs and desk accessories |
+| `/VERANDA` | the system: `VERANDA.PRG`, `AUTOBOOT.X16` (the same program, for `BOOT`), `VERANDA.SYS`, `RBOOT`, `SHELL.cvt` (the desktop), Veranda Setup, `RESCUE` (see [Veranda Update](Veranda-Update.md#if-veranda-does-not-start-after-an-update)), `README.txt`, `UPDATE.LST`, `SHOP.LST` (the list of the optional programs) |
+| `/VERANDA/APPS` | the programs, in a folder for each kind (see [Files and folders](Files-and-folders.md#the-programs-folders)) |
 | `/VERANDA/FONTS` | the fonts: Gate Sans, Gate Mono 10 and 12 |
 | `/VERANDA/WALLPAPERS` | desktop pictures: Dusk, Still Water, Low Hills and Sunroom Tiles |
 | `/VERANDA/DICT` | Veranda Write's spelling code; its dictionaries go here too when you get them (Tools > Get dictionaries) |
 | `/VERANDA/TEMPLATES` | Veranda Write's templates, English (`EN`) and Polish (`PL`) |
 | `/VERANDA/HELP` | VeraBASIC's help, this manual in text form, the VeraBASIC reference card (PDF) |
-| `/DOCUMENTS` | your files. The desktop opens here and programs save here. The package puts the VeraBASIC examples here. |
-| `/PC` | small Python programs that run **on a PC**, not on the X16: helpers for Veranda Claude, Ask, Gemini and Update |
+| `/DOCUMENTS` | your files. The desktop opens here and programs save here. VeraBASIC and Veranda Composer put their examples here when you install them. |
+| `/PC` | small Python programs that run **on a PC**, not on the X16: Veranda Update's PC source; Veranda Claude, Ask and Gemini bring their helpers here |
+
+## The optional programs
+
+A release's package has the desktop and the everyday programs. The
+bigger and more specialised ones are **optional**: the games, the music
+and video players and Veranda Composer, Veranda Chat, Claude, Ask,
+Gemini and Gopher, and VeraBASIC. Install the ones you want with
+[Veranda Shop](Shop.md) (in `/VERANDA/APPS`), over the Wi-Fi modem.
+Without the modem, copy the folders of the release's
+`veranda-<version>-shop-programs.zip` to the card's top as well: it has
+all of them.
+
+A card that already has them (a card from before the Shop) keeps them:
+Veranda Update never deletes a program, and it brings the optional
+programs the card has up to date with the rest.
+
+## Veranda's own folder
 
 Veranda makes one more folder by itself: `/VERANDA/.SYSTEM`. It is
 hidden. It keeps your settings, alarms, the clipboard, the Note File,
@@ -46,8 +64,21 @@ type:
 `BOOT` runs `AUTOBOOT.X16` in that folder. You can also type
 `LOAD"VERANDA.PRG"` and then `RUN`.
 
-Veranda plays a short sound and shows the desktop, with a window on
-`/DOCUMENTS`.
+To have Veranda start by itself every time you switch the X16 on, set
+**At power on** to **Veranda** in [Preferences](Preferences.md#start-veranda-when-the-x16-is-switched-on).
+To turn the computer off, use **Veranda > Shut down...** on the desktop
+(see [The desktop](The-desktop.md#shut-down)).
+
+While it starts, Veranda shows a calm sage-green screen with the word
+"Veranda" and a thin bar under it that fills as the system, the desktop
+and its icons are read from the card. When the bar is full the desktop
+appears at once, Veranda plays a short sound, and a window shows
+`/DOCUMENTS`. The same screen shows after **Restart** and when you go
+back to Veranda from BASIC.
+
+If the screen goes back to BASIC with `VERANDA.SYS NOT FOUND`, the card
+has no `VERANDA.SYS` in the folder you started from; with `NOT OF ONE
+BUILD`, see [Veranda Update](Veranda-Update.md#if-veranda-does-not-start-after-an-update).
 
 ## The first start
 
@@ -86,6 +117,9 @@ card:
 Programs (`.PRG`) and your own folders stay where they are. **Nothing
 is deleted.** The list of what moved where is in
 `/VERANDA/.SYSTEM/LAYOUT.LOG`.
+
+A card with all its programs right in `/VERANDA/APPS` (before 1.0.6):
+see [Files and folders](Files-and-folders.md#the-programs-folders).
 
 To update a card that already has the new folders, you can also use
 [Veranda Update](Veranda-Update.md).

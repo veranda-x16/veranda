@@ -18,8 +18,11 @@
 .export k_EnterDeskTop
 .import SysLoad, AlarmCheck, prBlock, prMode
 .export AudioOff, AudioReset, GoC, Hooks, Silence
-.import IrqEntry, BrkEntry
-.import gA, gT, FarGo, E_ToBasic
+.import IrqEntry, BrkEntry, Splash, SplCol
+.import gA, gT, FarGo, E_ToBasic, kDesk
+.ifdef BENCH
+.import BMark
+.endif
 
 KEYHDL = $032E                  ; the ROM's key number hook
 
@@ -32,6 +35,9 @@ k_Init:
 	bne @boot
 	jmp ResumeInit
 @boot:
+.ifdef BENCH
+	stz $9EFF               ; (V560: the bench shell's step)
+.endif
 	jsr EmuCheck
 	; the system variables ($0400-$07FF) and GEOS's zero page ($22-$3E)
 	LoadW kPtr, $0400
@@ -66,6 +72,11 @@ k_Init:
 	lda #0
 	jsr k_load
 	bcs @none
+	lda #MODE_640x480       ; (V620) the start screen gone, as before it:
+	jsr k_SetVideoMode      ; the screens cleared, splash 0, the colours,
+	lda #MODE_640x480       ; the system font, the pointer in the middle
+	sec
+	jsr SysInit
 	ldx #$FF
 	txs
 	jmp $0801
@@ -78,19 +89,28 @@ k_Init:
 	bne @1
 	jsr LogStr
 	jsr LogNL
-@1:	LoadW r0, 0
+@1:
+NoDesk:	LoadW r0, 0
 	jmp k_ToBASIC
 
 ; start-up (after TEST.PRG, which the gates use): AUTOSTART, or the shell
 ; (from bank F since V82: room there for long names)
 Boot:	lda #<Auto
 	ldx #>Auto
-	jsr Low
-	stz r0L
-	FARCALL k_GetFile
+	jsr LowGet
 ; the shell, from the system folder /VERANDA (or the root without one; the
 ; shell goes back to its own folder: SysPrefs DESK_GET, V63), or BASIC
 k_EnterDeskTop:
+.ifdef BENCH
+	lda #'E'                ; (V560: the speed bench's test kernel)
+	jsr BMark
+.endif
+	LoadB kDesk, $80        ; (V561: the desktop's load, bank F's DkHit)
+	stz pointerShape        ; (V667) the pointer whole again from here to
+	php                     ; the desktop: the arrow, its shapes' pictures,
+	sei                     ; sprite 0's address, size and palette offset,
+	FARCALL PointerInit     ; entries 17-20, sprites 1-7 off (what the
+	plp                     ; program left there showed until AppReset)
 	lda #<SysDir
 	ldx #>SysDir
 	jsr Low
@@ -102,16 +122,17 @@ k_EnterDeskTop:
 	FARCALL k_ChDir
 @1:	lda #<Desk              ; (DECISIONS V46) another desktop, if there is one
 	ldx #>Desk
-	jsr Low
-	stz r0L
-	FARCALL k_GetFile
+	jsr LowGet
 	lda #<Shell
 	ldx #>Shell
-	jsr Low
+	jsr LowGet
+	bra NoDesk
+; GetFile, no options, of the name at a/x (V561: one for the three, for
+; kDesk's 5 bytes); it comes back only when the program did not start
+LowGet:	jsr Low
 	stz r0L
 	FARCALL k_GetFile
-	LoadW r0, 0
-	jmp k_ToBASIC
+	rts
 ; the name at a/x (in this bank, which bank F cannot see) copied below
 ; $A000, to fileHeader's last 64 bytes (GetFile reads it before it fills
 ; fileHeader); r0 and r6 point to it
@@ -226,12 +247,20 @@ SysInit:
 	LoadB curDrive, 8
 	plp
 	pla
-	bcs @keep
-	jsr k_SetVideoMode
-	bra @m
-@keep:	jsr ModeRegs
-@m:	jsr DefColors
-	jsr FxCheck
+	bcs @keep               ; (V620) c clear: both screens cleared before
+	jsr ModeClear           ; they show (the start screen's text phase, or
+	pha                     ; BASIC's, stays meanwhile; a kept); (V626)
+	jsr SplCol              ; the start screen's colours before the bitmap
+	pla                     ; shows, and kept (DefColors: splash)
+	clc
+@keep:	php
+	jsr ModeRegs
+	jsr DefColors
+	plp
+	bcs @m
+	jsr Splash              ; (V620) the start screen (Init, ResumeInit)
+@m:
+	FARCALL FxCheck         ; (V620: bank T's, for room)
 	; the keyboard: ISO mode, the Alt shortcut hook
 	lda #$0F
 	jsr k_chrout
@@ -283,7 +312,10 @@ k_SetVideoMode:
 	ldx graphMode
 	inx
 	stx deskMode
-@c:	jmp ModeClear
+	bit splash              ; (V620) the desktop's first start: the start
+	bmi @r                  ; screen stays until it is drawn
+@c:	stz splash              ; (another mode, another program: it goes)
+	jmp ModeClear
 @r:	rts
 
 ; the mode's variables and VERA's registers, the screens as they are
@@ -349,8 +381,8 @@ ModeClear:
 	stz VERA_CTRL
 	stz VERA_ADDR_L
 	stz VERA_ADDR_M
-	lda #VERA_INC1
-	sta VERA_ADDR_H
+	ldx #VERA_INC1          ; (V620: a kept, SysInit)
+	stx VERA_ADDR_H
 	.assert VRAM_BG + 38400 - VRAM_FG = 75 * 1024, error, "both screens: 75 KB"
 	ldy #75                 ; 75 x 1024 bytes
 	ldx #0
@@ -415,14 +447,19 @@ DefColors:
 	iny
 	cpy #32
 	bne @p
+	bit splash              ; (V626) the start screen: entries 0 and 1 stay
+	bmi @r                  ; its sage and ink (SysInit, SysLoad, AppReset)
 	MoveW prBlock, r0       ; (V56: the settings' paper and ink; white and
 	MoveW prBlock + 2, r1   ; black unless the control panel changed them)
 	bra k_SetColors
+@r:	rts
 
-; ToBASIC (V165: bank C's, kernel/c/basic.s)
-k_ToBASIC:                      ; (V165: in bank C, kernel/c/basic.s)
-	ldy #<E_ToBasic
-	jmp GoC
+; ToBASIC (V350: bank W's, kernel/w/basic.s; V165-V349 bank C's)
+k_ToBASIC:
+	sta gA
+	LoadB gT, <E_ToBasic
+	lda #BANK_W
+	jmp FarGo
 
 ; GoC: FARCALL bank C's entry y (3 x its index; a as given) without a
 ; resident stub (V165: the core is full; bank C's entries have none)
@@ -529,35 +566,6 @@ ModeVars:
 	rts
 
 ;---------------------------------------------------------------
-; FxCheck: kFx bit 7 if VERA has FX cache writes (firmware 0.3.1 or later:
-; DCSEL 63 reads "V", major, minor, patch); never with -D NOFX
-;---------------------------------------------------------------
-FxCheck:
-	stz kFx
-.ifndef NOFX
-	lda #63 << 1
-	sta VERA_CTRL
-	lda VERA_VERSION
-	cmp #'V'
-	bne @no
-	lda VERA_VERSION+1      ; major
-	bne @yes
-	lda VERA_VERSION+2      ; minor
-	cmp #3
-	bcc @no
-	bne @yes
-	lda VERA_VERSION+3      ; patch
-	beq @no
-@yes:	lda #2 << 1             ; FX off, the multiplier off
-	sta VERA_CTRL
-	stz VERA_FX_CTRL
-	stz VERA_FX_MULT
-	LoadB kFx, $80
-@no:	stz VERA_CTRL
-.endif
-	rts
-
-;---------------------------------------------------------------
 ; Silence (DECISIONS V267; AppReset, CrashInit): the notes a program left
 ; sounding stop with it. The PSG's voices 0-13 volume 0 (14 and 15 are
 ; Veranda's own sounds, V65: left to them); the YM2151's eight channels
@@ -648,13 +656,14 @@ AppReset:
 	dex
 	txa
 @m:	jsr k_SetVideoMode     ; (the colour map hidden)
-	jsr DefColors
-	LoadB mouseOn, SET_MSE_ON
+	jsr DefColors           ; (V620: at the desktop's first start the start
+	LoadB mouseOn, SET_MSE_ON       ; screen's colours stay: splash)
 	rts
 
 ; the sound of a program's start (V69): the start-up chime for the first
-; after boot (or BASIC), SND_APP for an application but the desktop
-; (SHELL or DESKTOP, V46: a return to it is quiet); isDesk $80 for the
+; after boot (or BASIC), SND_APP for an application, SND_QUIT for the
+; desktop (SHELL or DESKTOP, V46: a return to it is quiet in the standard
+; sounds, which have no SND_QUIT; V530: the Robot scheme's); isDesk $80 for the
 ; desktop (V83: the switcher does not put it aside)
 AppSound:
 	stz isDesk
@@ -686,12 +695,13 @@ AppSound:
 @app:	lda #SND_STARTUP
 	bit sndBoot
 	bmi @p
-	bit isDesk
-	bmi @r
+	lda #SND_QUIT           ; (V530: the desktop back; the standard
+	bit isDesk              ; sounds have none: still quiet there)
+	bmi @p
 	lda #SND_APP
 @p:	sta kSndReq
 	stz sndBoot
-@r:	rts
+	rts
 
 ; GEOS's start-up state without the video mode (AppReset; a desk
 ; accessory's start)
@@ -714,6 +724,8 @@ StateReset:
 	stz intFirstVector
 	stz asideVector         ; (V91)
 	stz asideVector+1
+	stz appUnsaved          ; (V381: its work not saved, as the program says)
+	stz sndOwner            ; (V532: the sound chips not the program's)
 	stz faultData
 	stz pressFlag
 	stz pointerShape        ; (V51: the arrow)

@@ -83,6 +83,7 @@ def make(d, app):
     for i in range(60):
         open(os.path.join(d, 'Many', 'f%02d.txt' % i), 'w').write('file %d\n' % i)
     open(os.path.join(d, 'Note.txt'), 'w').write('a note\n')
+    open(os.path.join(d, 'Note book.txt'), 'w').write('a longer name\n')     # (V783: after Note.txt)
     open(os.path.join(d, 'Junk.txt'), 'w').write('junk\n')
     open(os.path.join(d, 'Big.bin'), 'wb').write(bytes((i * 7) & 255 for i in range(20000)))
     open(os.path.join(d, 'Pic.bmp'), 'wb').write(bmp(64, 32))
@@ -270,15 +271,15 @@ def check(d, console, img=None):
         if name in DATES and date != DATES[name]:
             fail('row %s: date %s, want %s' % (name, date, DATES[name]))
     key = lambda r: (0 if r[3] == 'folder' else 1)                     # noqa: E731
-    if names != [r[0] for r in sorted(rows, key=lambda r: (key(r), r[0].lower()))]:
+    if names != [r[0] for r in sorted(rows, key=lambda r: (key(r), S.name_key(r[0])))]:
         fail('by name: %s' % names)
     sz = lists['SIZE']
     if [r[0] for r in sz] != [r[0] for r in sorted(sz, key=lambda r: (key(r), -int(r[1]) if r[1] != '-' else 0,
-                                                                   r[0].lower()))]:
+                                                                   S.name_key(r[0])))]:
         fail('by size: %s' % [r[0] for r in sz])
     dt = lists['DATE']
     if [r[0] for r in dt] != [r[0] for r in sorted(dt, key=lambda r: (key(r), [-ord(c) for c in r[2]],
-                                                                   r[0].lower()))]:
+                                                                   S.name_key(r[0])))]:
         fail('by date: %s' % [r[0] for r in dt])
     print('ok    the list (%d rows): sizes and dates as the files have them (%s); by name, by size (the largest '
           'first), by date (the newest first), folders first' % (len(rows), ', '.join(

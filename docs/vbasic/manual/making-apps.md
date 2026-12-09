@@ -13,8 +13,8 @@ An application made by VeraBASIC is *VeraBASIC Run* with the program
 inside it. Its file holds Run's own records (the runtime, about 88 KB on
 the card) and after them the program's four records, the same ones a
 program document holds (docs/vbasic/FORMAT.md, section 7.3). Its info
-block (the class, the author, the description, the extensions it opens)
-and its tile come from the program's `{APP}` lines. When it starts it
+block (the class, the author, the description, the extensions it opens),
+its icons and its tile come from the program's `{APP}` lines. When it starts it
 finds the program in its own records and runs it at once: there is no
 *Open program...* in its first menu, the menu is named after the
 application, and its window is titled with its name.
@@ -24,7 +24,7 @@ application, and its window is titled with its name.
 | made by | you, the editor | *File > Save program...*, `vbasic.py build` | *File > Make application...*, `vbasic.py app` |
 | opens with | VeraBASIC (the editor) | VeraBASIC Run | itself |
 | needs | VeraBASIC | VeraBASIC Run on the card | nothing |
-| its tile | the shell's for text | VeraBASIC's icon | its own (`{APP}` `{TILE}`) |
+| its icon | the shell's for text | VeraBASIC's icon | its own (`{ICON}` `DATA`, `{APP}` `{ICON}`; `{APP}` `{TILE}` for Look 2) |
 | size | the text | the tokens | the tokens and the runtime, about 90 KB |
 
 The application carries the version of the token format it was made
@@ -54,6 +54,8 @@ PRINT "The APP lines do nothing when the program runs."
 | `DESCRIPTION d$` | 95 characters, shown by the shell's *Info* | none |
 | `DOCUMENTS e$, ...` | up to four file extensions of 1-4 letters or digits: a double click on such a file starts the application with it (V48) | none |
 | `TILE colour` | the tile's paper: a colour of Look 2 (`SKY`, `ORANGE`, `DUSK` ...) | VeraBASIC Run's (green) |
+| `ICON f$` | the colour icon: a file of 32 rows of 32 in the program's folder (below) | VeraBASIC Run's |
+| `ICON16 f$` | the small icon: a file of 16 rows of 16 | made from the icon |
 | `STAY` | the switcher never puts it aside: Alt+Tab asks to quit it instead | off |
 | `CLASSIC` | the first menu is not named after the program | off |
 
@@ -95,6 +97,33 @@ Leave the outermost two pixels empty: the frame is drawn over them. A
 tile is easiest to draw in a PC editor with a fixed font; the rows
 must be exactly 32 characters, and there must be 32 of them.
 
+## The icons
+
+Sunroom, Veranda's own look, shows a program by its colour icons: 32 x 32
+in the icon view and the dock, 16 x 16 in the list. A made application
+has VeraBASIC Run's unless the program gives its own, as rows of text
+(the icon editor's form): `.` none, `K` the ink, `a` to `o` the icons'
+colours 1 to 15. `{ICON}` `DATA` lines give 32 rows of 32, then if you
+like 16 rows of 16 for the small icon. Or files next to the program
+hold them, read when the application is made:
+
+```basic
+APP NAME "Tea Timer", CLASS "TeaTimer"
+APP ICON "teaicon.txt"
+APP ICON16 "teasmall.txt"
+```
+
+A file has exactly 32 rows of 32 (`ICON16`'s: 16 of 16); blank lines,
+`#` comments and the icon editor's `icon` and `for` lines are skipped.
+Without a small icon, one is made from the icon, as the shell makes
+its own: each 2 x 2 block becomes one pixel, ink when two of it are, none
+when three are, else its commonest colour. *Tea Timer* in the examples
+draws both.
+
+`{ICON}` `DATA` does nothing when the program runs. `{PICTURE$}` reads
+such rows too (the colours as a dither of the ink), so the program can
+show its own icon with `{BITMAP}`.
+
 ## Documents
 
 `{APP}` `{DOCUMENTS}` names the extensions the application opens. A
@@ -124,16 +153,17 @@ In the editor, **File > Make application...**:
 
 1. The program is checked, as **Check** does (Ctrl+K); an error stops it
    there, with the line shown red.
-2. The `{APP}` lines are read; an error in them is shown with its line.
+2. The `{APP}` lines are read, and the icon files they name; an error
+   in them is shown with its line.
 3. The Save dialog opens in `/VERANDA/APPS` with the application's name.
    Choose another folder if you want it elsewhere; a name without
    `.cvt` gets it. An application of that name already there is replaced
    after a question.
-4. VeraBASIC Run's file is read from `/VERANDA/APPS` (or the card's top
+4. VeraBASIC Run's file is read from `/VERANDA/APPS/Programming` (else `/VERANDA/APPS`, or the card's top
    folder) and the application written: the status bar says *Written:
    Bird Watch.cvt*.
 
-The shell shows it with its tile the next time the folder is shown; a
+The shell shows it with its icon (its tile in Look 2) the next time the folder is shown; a
 double click starts it, Alt+Tab puts it aside and the dock brings it
 back, and its own Quit (a handler that ends with `{END}`) quits it.
 
@@ -152,10 +182,17 @@ python3 -I -B tools/vbasic.py list "Bird Watch.cvt"
 build); `-o` defaults to the name from `APP NAME`. `list` shows the
 program inside an application, as it does a document's.
 
+## Compiled applications
+
+On the PC, `vbasic.py app --compiled` adds native code for integer
+sums, {IF}, the loops and {GOTO}; the rest is interpreted, errors
+included. Details: docs/vbasic/COMPILE.md.
+
 ## Bird Watch, the application
 
 `/DOCUMENTS/VeraBASIC Examples/Bird Watch.bas` is the tutorial's
-seventh step with its `{APP}` lines, a tile of a bird on `SKY`, `.brd`
+seventh step with its `{APP}` lines, a tile of a bird on `SKY`, its
+colour icon (`APP ICON "birdicon.txt"`, the file beside it), `.brd`
 documents (a count of birds, read with `{DOCUMENT$}` at the start and
 written by *File > Save the count*, into `/DOCUMENTS/Sightings.brd` when it was started without one) and *File > Put aside* (`{ASIDE}`,
 as Alt+Tab). The package ships it made, as `/VERANDA/APPS/Bird

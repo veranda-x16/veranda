@@ -10,13 +10,14 @@ TEST_SRC ?= ../../tests/fonted_play.c ../../tests/sdk_play.s
 
 all: $(OUT)/FontEd.cvt
 
-# (V148) the alert icon (the SDK's vralert.h) from the colour icon; the C stack 1 KB
-# (its deepest use is a few dozen bytes: the room for Sunroom's chrome)
+# (V148) the alert icon (the SDK's vralert.h) from the colour icon; the C stack 512 bytes
+# (its deepest use is a few dozen bytes: the room for Sunroom's chrome, and since
+# V640 for saving through vr_commit and asking before Quit)
 $(OUT)/alerticon.c: icon.txt
 	python3 -I -B $(SDK)/tools/vicon.py --alert icon.txt $@
 
 $(OUT)/fonted.bin: fonted.c app.hdr $(OUT)/alerticon.c
-	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c.cfg -Wl -D,__STACKSIZE__=0x400 -m $(OUT)/fonted.map -o $@ fonted.c $(OUT)/alerticon.c $(EXTRA) $(SDK)/lib/veranda.lib
+	$(CC65) $(CFLAGS) -C $(SDK)/cfg/app-c.cfg -Wl -D,__STACKSIZE__=0x200 -m $(OUT)/fonted.map -o $@ fonted.c $(OUT)/alerticon.c $(EXTRA) $(SDK)/lib/veranda.lib
 
 $(OUT)/FontEd.cvt: $(OUT)/fonted.bin icon.pbm tile.txt
 	python3 -I -B $(SDK)/tools/vpack.py --load 0x0801 -o $@ app.hdr $(OUT)/fonted.bin

@@ -17,7 +17,7 @@ If `/VERANDA/APPS` still has `Commander Write`, you can delete it.
 
 ## Start it
 
-- Double-click **Veranda Write** in `/VERANDA/APPS` (the **Apps**
+- Double-click **Veranda Write** in `/VERANDA/APPS/Office` (the **Apps**
   place in the sidebar).
 - Or double-click a `.cwr` document: Veranda Write opens it.
 

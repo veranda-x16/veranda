@@ -21,7 +21,10 @@ unsigned char lg_ap, lg_hcut, t_ok;     /* (V131) the secret's part (0: none); t
 unsigned long t_exp;
 char r_txt[52];
 unsigned char rqm, rqa;                 /* (V199) a request (rq.c) */
-unsigned int rq_sn;
+unsigned int rq_sn, rq_sa;              /* (V600) the request's system prompt: rq_sb's bank at rq_sa */
+unsigned char rq_sb, rq_auto, rqgo, rq_pb;    /* (V671, V672, V676) */
+unsigned int rq_pn, rq_p2, rq_um;
+const char rq_lit[] = "{\"role\":\"user\",\"content\":\"\0\\n\\n\0\"}]";    /* (V676: rq.c's rq_msg) */
 
 unsigned int klen, slen;
 char sg_code[8], sg_addr[HOSTMAX + 8];

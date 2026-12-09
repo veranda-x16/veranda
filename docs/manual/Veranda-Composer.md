@@ -1,18 +1,19 @@
 # Veranda Composer
 
 Veranda Composer is a **music sketchpad** for the X16: eight tracks on the
-YM2151 sound chip, a **piano roll** and a **step drum machine** with
+YM2151 sound chip and VERA's **PSG**, a **piano roll** and a **step drum machine** with
 velocity on every note, a **Tone** panel of knobs, a **Sounds** browser of
 pictured instruments, and **Samples**: short recordings played through
 VERA's PCM channel next to the FM music. The music keeps playing while you
 edit, open menus and boxes. A **Mixer** shows every track's fader at once.
 Songs are saved as `.VCS` files and can be exported as **ZSM** files for
-MIDI Player and games. Version 0.5.
+MIDI Player and games, or as **MIDI** files; MIDI files can be imported.
+Version 0.6.
 MIT licence.
 
 ![Veranda Composer's piano roll: the keys at the left, notes drawn in the track's colour, the velocity lane below](img/veranda-composer.png)
 
-It is in `/VERANDA/APPS` as `Veranda Composer.cvt`. Demo songs are in
+It is in `/VERANDA/APPS/Music and Video` as `Veranda Composer.cvt`. Demo songs are in
 `/DOCUMENTS/Composer Songs`: the music of **BLAST GRID**, converted for
 Composer (Music from BLAST GRID by Marcin Spoczynski; what each song
 leaves out of the game's own playback is in `LOSSES.TXT` there).
@@ -20,7 +21,7 @@ leaves out of the game's own playback is in `LOSSES.TXT` there).
 ## Start it
 
 - Double-click a `.VCS` file: Composer opens the song.
-- Or double-click **Veranda Composer** in `/VERANDA/APPS`: it starts with
+- Or double-click **Veranda Composer** in its folder: it starts with
   a new song of eight tracks (Drums, Bass, Keys, Lead, Pad, Strings, Arp
   and Bells), two bars of 4/4 at 120 BPM in A minor.
 - **File > New** first asks what to start from (see Files).
@@ -64,8 +65,10 @@ Right move along it.
 
 - **Click** a region to select it (its title strip turns dark).
   **Double-click** it to edit its notes (Notes or Drums open at it).
-- **Drag** it along its lane to move it, notes and all. **Shift and a
-  drag** makes a **linked copy**: change a note in one and the other
+- **Drag** it along its lane to move it, notes and all, or onto another
+  track's lane to move it there (a track of the same kind: notes to notes,
+  drums to drums; Composer beeps otherwise; undo takes two steps). **Shift and a
+  drag** makes a **linked copy** (on another track, a plain one): change a note in one and the other
   follows (an `=` in the title shows a linked region). Drag its **right
   edge** to make it shorter or longer; notes past a shorter end go.
 - **Double-click** an empty place on the chosen track for a new region of
@@ -87,8 +90,11 @@ the sound over its patch, which stays as it was, so a sound can always be
 brought back by setting the knobs to 0. **Octave** - and + moves the whole
 track; **Velocity Feel** plays notes as loud as they are written, **Flat**
 plays them all alike. **Try it** is a keyboard to play the sound: click a
-key, or type A to K (W E T Y U for the black keys). A drum track has
-Volume and Pan.
+key, or type A to K (W E T Y U for the black keys; S here plays D, not
+Solo). A drum track has
+Volume and Pan. On a **PSG** track, **Width** (in place of Bright) sets
+the pulse's width, **Attack** and **Release** the volume's rise and fade,
+and **Wave** (in place of Vibrato) picks pulse, saw, triangle or noise.
 
 ## Notes (the piano roll)
 
@@ -160,6 +166,12 @@ A drum track's notes as steps.
   hatched); **Cuts off**: the row's **choke group** (none, 1, 2 or 3): a
   hit cuts off the other rows of its group still sounding, as a closed
   hat cuts an open one (a new song's two hats are in group 1).
+- **A range of steps**: press on the beat numbers above the steps and
+  drag along them; **Shift and a click** there widens it; **Ctrl+A** takes
+  the bar, **Esc** none. **Ctrl+C** copies the range's steps (every row,
+  with their velocities, repeats and flams), **Ctrl+X** cuts them,
+  **Delete** clears them, **Ctrl+V** puts the copy at the range's first
+  step (in any bar).
 
 ## Sounds
 
@@ -172,11 +184,18 @@ track's sound, **Undo** to the one before the last change. The knobs
 under the tiles are Tone's Bright, Attack and Release. The keyboard below
 plays the sound across three and a half octaves.
 
+**PSG** (next to Samples) lists eight sounds for VERA's PSG: Square lead,
+Thin pulse, Saw bass, Triangle pad, Chip arp, Soft bell, Noise hat and
+Noise snare. A PSG track plays one PSG voice a note, beside the eight FM
+voices: 14, or 16 when Veranda's sounds are off in Settings (the other
+two are the system sounds').
+
 ## Samples
 
 Short sounds of your own, played through VERA PCM with the FM music: two
 at once, mixed by Composer at 12,207 Hz, 8 bits. A song has 16 **slots**
-and 64 KB for them (taken from RAM only when the song has a sample).
+and 64 KB for them when it has a sample (maybe less at 512 KB: see the
+Samples view).
 
 - **Import...** a WAV (8 or 16 bits, mono or stereo, any rate from 4 to
   48 kHz) or a ZCM file into the slot shown (or the first empty one).
@@ -264,7 +283,7 @@ second.
 ## Files
 
 **File** menu: New (Ctrl+N), Open... (Ctrl+O), Save (Ctrl+S), Save As...,
-Revert, Export ZSM.... Before changes would be lost, Composer asks whether to save
+Revert, Import MIDI..., Export MIDI..., Export ZSM.... Before changes would be lost, Composer asks whether to save
 them.
 
 **New** shows four **templates**; click one:
@@ -326,6 +345,21 @@ What does not carry over:
   when Composer plays.
 - A very busy frame (more than 255 changes at once) loses some of them;
   the status line says so.
+- PSG tracks go in as PSG writes; the file names the PSG voices it uses.
+
+### MIDI
+
+**File > Export MIDI...** writes a Standard MIDI File (type 1, 96 ticks
+a beat): a track for each of Composer's, with its name, a General MIDI
+instrument (a PSG sound's nearest), its volume, pan and notes; the drums
+on channel 10. A drum step's repeats and flam become one hit.
+
+**File > Import MIDI...** reads a MIDI file (type 0 or 1) into a new
+song: each channel a track (channel 10 the drum kit), with its first
+instrument, volume and pan; the first tempo and 3/4 or 4/4; notes on a
+1/32 grid. A box then says how many notes were left out and why (channels
+past eight tracks, past bar 128, past 1,000 in a track, drums the kit
+lacks, more than 32 held, two on one step).
 
 ## While it runs
 
@@ -335,4 +369,4 @@ What does not carry over:
 
 ## Coming later
 
-Planned: PSG instruments, MIDI export.
+Planned: drum kits that mix PSG noise and FM, vibrato on PSG sounds.

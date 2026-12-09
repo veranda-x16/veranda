@@ -806,7 +806,7 @@ static void m_desk(void)
     r5 = (unsigned int)daname;
     r7L = DESK_ACC;
     r10 = 0;
-    vr_cd(VR_APPS);                     /* (with the applications: V71) */
+    vr_desk();                     /* (with the applications: V71; V491 their Office folder) */
     r = DoDlgBox((void *)&filebox);
     if (r == DBGETFILES) {
         vr_cdback();
@@ -1162,9 +1162,12 @@ int main(void)
 #ifdef TERM_TEST
     test_start();
 #endif
-    if (!cfg.backend && !ser_at(cfg.port)) {
+    /* (V713) the modem's address saved for every program (Term's own
+       A and P save it too) before TERM.CFG's; TERM.CFG's while a UART
+       answers there; else the probe's */
+    if (!cfg.backend) {
         b = ser_probe();
-        if (b)
+        if (b && (ser_how == SER_SAVED || !ser_at(cfg.port)))
             cfg.port = b;
     }
     nouart = ser_start();
@@ -1174,6 +1177,7 @@ int main(void)
     MAPBANK(ovl);
     theme_load();
     theme_menus();                      /* the menu bar (V74; black and white: the ANSI colours) */
+    uiLook |= LOOK_OWNKEYS;             /* (V520) a terminal: every Ctrl key goes to the far end */
     DoMenu((void *)&mbar, 0);
     title(ttl);                         /* (in the bar: after DoMenu) */
     keyVector = VR_FN(key);

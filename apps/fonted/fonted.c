@@ -40,6 +40,7 @@
 #include <theme.h>
 #include <vrwin.h>
 #include <vralert.h>
+#include <vrsave.h>
 
 #define RAM_BANK (*(volatile unsigned char *)0x00)
 
@@ -66,7 +67,8 @@
 static unsigned char font[FBUF];
 static unsigned char head[762];         /* the file's entry, signature, info block, record table */
 static unsigned char loaded;            /* a font is in memory */
-static unsigned char dirty;
+#define dirty appUnsaved            /* (V643: bit 7, the desktop's Shut down asks, V381) */
+static unsigned char kept;              /* (V640) save: vr_commit's error (the font in ~FONT.TMP) */
 static unsigned char size, ch = 'A' - 32;
 static unsigned int ws;                 /* bytes a row */
 static unsigned char nc = 96;           /* glyphs: 96, or 192 in an extended record
@@ -471,7 +473,8 @@ static unsigned char save(void)
     static unsigned char nt[254];
     unsigned int len, k, blocks = 1;
     unsigned long off;
-    static char tmp[48];
+    static char tmp[] = "~FONT.TMP";      /* (V640: a short name: the rename command holds both) */
+    kept = 0;
     make_path(".cvt");
     in = FOpen(path, 'r');
     if (dosStatus >= 20 || in < 2 || in > 9)
@@ -506,8 +509,6 @@ static unsigned char save(void)
         }
     put16(head + 28, blocks + 2);
     e = 0;
-    make_path(".tmp");
-    strcpy(tmp, path);
     out = FOpen(tmp, 'w');
     if (dosStatus >= 20 || out < 2 || out > 9) {
         FClose(in);
@@ -539,14 +540,17 @@ static unsigned char save(void)
     }
 done:
     FClose(in);
-    FClose(out);
+    if (FClose(out) && !e)
+        e = DOS_ERROR;
     if (e) {
         FDelete(tmp);
         return e;
     }
-    make_path(".cvt");
-    FDelete(path);
-    FRename(tmp, path);
+    if ((kept = vr_commit(tmp, path)) != 0) {   /* (V640: the old file kept till the new one has its name) */
+        if (kept == VC_LONG)
+            FDelete(tmp);
+        return DOS_ERROR;
+    }
     memcpy(head + 508, nt, 254);
     FontFlush(fname);
     dirty = 0;
@@ -642,10 +646,31 @@ static void redraw(void)
     preview();
 }
 
+static unsigned char cmd_save(void);
+
+/* (V643) the changes saved or dropped first: 1 go on, 0 stop */
+static unsigned char keep(void)
+{
+    unsigned char r;
+    if (!loaded || !dirty)
+        return 1;
+    LogText("FONTED ASK SAVE");
+    r = vr_alert(VA_YNC, "Save the changes to the font?", fname);
+    if (r == NO)
+        return 1;
+    return r == YES && !cmd_save();
+}
+
+static void quit(void)
+{
+    if (keep())
+        EnterDeskTop();
+}
+
 static void cmd_open(void)
 {
     unsigned char e;
-    if (FontPick(&pick) != OK)
+    if (!keep() || FontPick(&pick) != OK)
         return;
     UseFont(FONT_UI);
     if (!strcmp(pick.name, "System") || !strcmp(pick.name, "Veranda UI")) {
@@ -663,13 +688,21 @@ static void cmd_open(void)
     redraw();
 }
 
-static void cmd_save(void)
+/* 0: saved */
+static unsigned char cmd_save(void)
 {
+    unsigned char e;
     if (!loaded)
-        return;
-    if (save())
-        message("The font could not be saved.", "The file in the fonts folder is as it was.");
+        return 1;
+    if ((e = save()) != 0) {
+        LogText("FONTED SAVE FAILED");
+        if (kept)
+            message("The font was not saved: it is kept in ~FONT.TMP.", kept == VC_BAK ? "The file before is now " VR_BAK "." : "The file in the fonts folder is as it was.");
+        else
+            message("The font could not be saved.", "The file in the fonts folder is as it was.");
+    }
     title();
+    return e;
 }
 
 static void cmd_size(void)
@@ -693,7 +726,7 @@ static void cmd_size(void)
         message("That size does not fit.", "Choose a smaller point size.");
         return;
     }
-    dirty = 1;
+    dirty = 0x80;
     LogText("FONTED NEW SIZE");
     redraw();
 }
@@ -717,7 +750,7 @@ static void cmd_width(signed char d)
         for (c = ch + 1; c <= nc; ++c)
             set_idx(c, idx(c) - 1);
     }
-    dirty = 1;
+    dirty = 0x80;
     title();
     grid();
     figures();
@@ -729,7 +762,7 @@ static void cmd_base(signed char d)
     if (!loaded || (d < 0 && !BASE) || (d > 0 && BASE + 1 >= HT))
         return;
     BASE += d;
-    dirty = 1;
+    dirty = 0x80;
     title();
     grid();
     figures();
@@ -759,7 +792,7 @@ static void paint_at(unsigned int x, unsigned int y)
     if (px(idx(ch) + cx, cy) != pval) {
         set_px(idx(ch) + cx, cy, pval);
         cell(cx, cy);
-        dirty = 1;
+        dirty = 0x80;
     }
 }
 
@@ -776,7 +809,7 @@ static void press(void)
         return;
     }
     if (vr_win_hit(&win, x, y) == VW_XCLOSE) {
-        EnterDeskTop();
+        quit();
         return;
     }
     if (y >= BY && y < BY + BH) {
@@ -788,7 +821,7 @@ static void press(void)
                 case 0: cmd_open(); break;
                 case 1: cmd_save(); break;
                 case 2: cmd_size(); break;
-                case 3: EnterDeskTop(); break;
+                case 3: quit(); break;
                 case 4: cmd_width(-1); break;
                 case 5: cmd_width(1); break;
                 case 6: cmd_base(-1); break;
@@ -810,6 +843,18 @@ static void press(void)
         painting = 1;
         lastx = lasty = 255;
         paint_at(x, y);
+    }
+}
+
+/* (V520) the common keys: Ctrl O, S and Q as the toolbar's Open, Save, Quit */
+static void key(void)
+{
+    if ((keyDataMods & (2 | KEYM_ARROW)) != 2)
+        return;
+    switch (keyData) {
+    case 'o' - 96: cmd_open(); break;
+    case 's' - 96: cmd_save(); break;
+    case 'q' - 96: quit();
     }
 }
 
@@ -837,6 +882,7 @@ int main(void)
     dispBufferOn = ST_WR_FORE;
     draw_all();
     otherPressVec = VR_FN(press);
+    keyVector = VR_FN(key);
     appMain = VR_FN(poll);
     LogText("FONTED RUNNING");
 #ifdef FONTED_TEST

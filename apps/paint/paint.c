@@ -56,6 +56,7 @@
 #include <theme.h>
 #include <vrwin.h>
 #include <vrchoose.h>
+#include <vrsave.h>
 #include <vrpic.h>
 #include "paint.h"
 
@@ -79,7 +80,7 @@ static struct fontpick tfont = { "System", 9, 0 };
 static char docname[LONG_MAX + 1];
 static char namebuf[LONG_MAX + 1];
 static unsigned char ovbank;            /* overlay 1: the Open and Save dialog */
-unsigned char ov2bank, ov3bank, ov4bank;        /* 2 the column, 3 its art, 4 the newer tools */
+unsigned char ov2bank, ov3bank, ov4bank, ov5bank;       /* 2 the column, 3 its art, 4 the newer tools, 5 undo */
 unsigned char band[BANDSZ];
 char stbuf[12];                         /* the status's text (chrome.c) */
 
@@ -155,6 +156,7 @@ void __fastcall__ colour(unsigned int x0, unsigned int y0, unsigned int x1, unsi
     b = clampx(x1) >> 3;
     c = clampy(y0) >> 3;
     d = clampy(y1) >> 3;
+    OV5(u_col(c, d));                   /* (V523: a stroke's colours kept first) */
     ColorRect(a, b - a + 1, c, d - c + 1, col);
 }
 
@@ -299,10 +301,14 @@ static unsigned char ask(const char *prompt)
 /* the file's header block (SaveFile reads it before any band is packed:
    it shares packed's room) */
 #define hdr packed
+static unsigned char head[9] = { 'V', 'P', 'N', 'T', 3, CBYTES, BANDH, BANDS, 1 };
+
+/* (V523) the info block: overlay 5 (main RAM's room); SaveFile reads hdr */
+#pragma code-name (push, "OVERLAY5")
+#pragma rodata-name (push, "OVL5RO")
 static const char dclass[] = "Paint Image V1.0";
 static const char pclass[] = "Paint       V1.0";
 static const char ddesc[] = "A picture from Paint.";
-static unsigned char head[9] = { 'V', 'P', 'N', 'T', 3, CBYTES, BANDH, BANDS, 1 };
 
 static void make_hdr(void)
 {
@@ -331,6 +337,33 @@ static void make_hdr(void)
     memcpy(hdr + O_GHP_FNAME, pclass, sizeof pclass);
     memcpy(hdr + O_GHINFO_TXT, ddesc, sizeof ddesc);
 }
+#pragma code-name (pop)
+#pragma rodata-name (pop)
+
+/* (V641) the picture is built whole as ~PAINT.cvt (SaveFile makes an
+   empty record file at once: before, that was the document itself), its
+   entry given the document's name, then vr_commit makes it the document:
+   the old picture stays whole until the new one has its name. kept:
+   vr_commit's error (the picture in ~PAINT.cvt). vrsave.h's routines are
+   in overlay 5 (the Makefile: main RAM's room), called through OV5. */
+static char ptmp[] = "~PAINT", pfile[] = "~PAINT.cvt";
+#define cvtname ((char *)packed)        /* (the name and ".cvt": the bands' buffer is free by then) */
+static unsigned char kept;
+
+#pragma code-name (push, "OVERLAY5")
+/* ~PAINT.cvt, written whole, becomes the document: 0 or DOS_ERROR (kept) */
+static unsigned char commit(void)
+{
+    strcpy(cvtname, docname);
+    strcat(cvtname, ".cvt");
+    vr_cvt_name(pfile, docname);
+    if ((kept = vr_commit(pfile, cvtname)) == 0)
+        return 0;
+    if (kept == VC_LONG)
+        FDelete(pfile);
+    return DOS_ERROR;
+}
+#pragma code-name (pop)
 
 static unsigned char save_doc(void)
 {
@@ -338,17 +371,27 @@ static unsigned char save_doc(void)
     unsigned int n;
     unsigned int y;
 #ifdef PAINT_TEST
-    paint_test_snapmap(test_saves == 0 ? "SAVED.MAP" : test_saves == 1 ? "SAVED2.MAP" : "SAVED3.MAP");
-    paint_test_snap(test_saves == 0 ? "SAVED.RAW" : test_saves == 1 ? "SAVED2.RAW" : "SAVED3.RAW");
+#ifdef PAINT_INK
+    unsigned char fail = test_saves == 1;   /* (V641: the ink session's second save: as if the card were full) */
+#else
+    unsigned char fail = 0;
+#endif
+    if (!fail) {
+        paint_test_snapmap(test_saves == 0 ? "SAVED.MAP" : test_saves == 1 ? "SAVED2.MAP" : "SAVED3.MAP");
+        paint_test_snap(test_saves == 0 ? "SAVED.RAW" : test_saves == 1 ? "SAVED2.RAW" : "SAVED3.RAW");
+    }
     ++test_saves;
 #endif
-    make_hdr();
+    kept = 0;
+    OV5(make_hdr());
+    hdr[0] = (unsigned int)ptmp & 255;
+    hdr[1] = (unsigned int)ptmp >> 8;
     e = SaveFile(hdr, 0);
     if (e)
-        return e;
-    e = OpenRecordFile(docname);
+        goto gone;
+    e = OpenRecordFile(ptmp);
     if (e)
-        return e;
+        goto gone;
     head[8] = ink;                      /* (version 3: 9 bytes) */
     if ((e = AppendRecord()) || (e = WriteRecord((void *)head, head[4] == 3 ? 9 : 8)))
         goto out;
@@ -360,6 +403,12 @@ static unsigned char save_doc(void)
         OV2(n = pack());                /* (PackBits: chrome.c's overlay has the room) */
         if ((e = AppendRecord()) || (e = WriteRecord(packed, n)))
             break;
+#ifdef PAINT_TEST
+        if (fail && b == 5) {
+            e = INSUFF_SPACE;
+            break;
+        }
+#endif
     }
     /* version 2: the colour map, two records */
     for (b = 0; !e && head[4] >= 2 && b < 2; ++b) {
@@ -374,7 +423,15 @@ static unsigned char save_doc(void)
     dispBufferOn = BOTH;
 out:
     r = CloseRecordFile();
-    return e ? e : r;
+    if (!e)
+        e = r;
+    if (e) {
+gone:
+        FDelete(pfile);
+        return e;
+    }
+    OV5(e = commit());
+    return e;
 }
 
 static unsigned char open_doc(void)
@@ -446,11 +503,11 @@ struct menu7 { unsigned char top, bottom; unsigned int left, right; unsigned cha
 struct menu3 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[3]; };
 struct menu2 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[2]; };
 struct menu4 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[4]; };
-struct menu6 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[6]; };
+struct menu8 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[8]; };
 
 static void m_new(void), m_open(void), m_save(void), m_saveas(void), m_export(void), m_print(void), m_quit(void);
 static void m_clear(void), m_invert(void), m_about(void), m_desk(void), m_ink(void), m_font(void);
-static void m_select(void), m_cut(void), m_copy(void), m_paste(void);
+static void m_select(void), m_cut(void), m_copy(void), m_paste(void), m_undo(void), m_redo(void);
 
 /* the menus in the Veranda look (DECISIONS V74, V79): the first one is
    Paint's own (about, the desk accessories). Sunroom's lists (V147): an
@@ -464,8 +521,10 @@ static struct menu7 mfile = { 14, 14 + 7 * IH, 0, 0, VERTICAL | 7, {
     { "\x1f" "Save\tCtrl S", MENU_ACTION, m_save }, { "Save as...", MENU_ACTION, m_saveas },
     { "\x1f" "Export...", MENU_ACTION, m_export }, { "Print...\tCtrl P", MENU_ACTION, m_print },
     { "\x1f" "Quit\tCtrl Q", MENU_ACTION, m_quit } } };
-static struct menu6 medit = { 14, 14 + 6 * IH, 0, 0, VERTICAL | 6, {
-    { "Clear", MENU_ACTION, m_clear }, { "Invert", MENU_ACTION, m_invert },
+char utext[24] = "Undo (16 left)\tCtrl Z", rtext[24] = "Redo (16 left)\tCtrl Y";     /* (V523: undo.c's u_text) */
+static struct menu8 medit = { 14, 14 + 8 * IH, 0, 0, VERTICAL | 8, {
+    { utext, MENU_ACTION, m_undo }, { rtext, MENU_ACTION, m_redo },
+    { "\x1f" "Clear", MENU_ACTION, m_clear }, { "Invert", MENU_ACTION, m_invert },
     { "\x1f" "Select", MENU_ACTION, m_select }, { "\x1f" "Cut\tCtrl X", MENU_ACTION, m_cut },
     { "Copy\tCtrl C", MENU_ACTION, m_copy }, { "Paste\tCtrl V", MENU_ACTION, m_paste } } };
 static struct menu2 mopts = { 14, 14 + 2 * IH, 0, 0, VERTICAL | 2, {
@@ -476,9 +535,12 @@ static struct menu4 mbar = { 0, 14, 0, 0, HORIZONTAL | UN_CONSTRAINED | 4, {
 static const char *const barnames[4] = { "Paint", "File", "Edit", "Options" };
 static unsigned int barend;             /* where the bar's items end (the title after them) */
 
+/* (V523) at the start only: in overlay 5 (main RAM's room) */
+#pragma code-name (push, "OVERLAY5")
+#pragma rodata-name (push, "OVL5RO")
 /* the menus' widths from the UI font (theme_menus: their font) */
 static struct item *const items[4] = { mpaint.i, mfile.i, medit.i, mopts.i };
-static const unsigned char nitems[4] = { 2, 7, 6, 2 };
+static const unsigned char nitems[4] = { 2, 7, 8, 2 };
 
 static void layout(void)
 {
@@ -499,6 +561,8 @@ static void layout(void)
     barend = vr_bar_end(barnames, 4);
     mbar.right = barend;                /* (the kernel's bar: its items' end) */
 }
+#pragma code-name (pop)
+#pragma rodata-name (pop)
 
 /* the window's title: the picture's name in the menu bar (the picture
    fills the screen under it: vrwin.h, V79) */
@@ -513,13 +577,19 @@ static void menus_off(void)
     title();                            /* (GotoFirstMenu draws the bar again) */
 }
 
+static unsigned char go_on(void);
+
 static void m_new(void)
 {
     menus_off();
+    if (!go_on())
+        return;
     clear_area();
     set_ink(1);
+    OV5(u_reset());                     /* (V523) */
     docname[0] = 0;
     namebuf[0] = 0;
+    appUnsaved = 0;                     /* (V500: nothing to save) */
 #ifdef PAINT_TEST
     paint_test_snap("CLEAR.RAW");
     paint_test_snapmap("CLEAR.MAP");
@@ -531,14 +601,21 @@ static void m_new(void)
 static void do_save(void)
 {
     unsigned char e = save_doc();
-    if (e)
-        error(e);
-    else
+    if (e) {
+        LogText("PAINT SAVE FAILED");
+        dispBufferOn = BOTH;
+        message(kept ? "Not saved: the picture is in ~PAINT." : "The picture was not saved.",
+                kept == VC_BAK ? "The file before is " VR_BAK "." : "The file before is as it was.");
+    } else {
+        appUnsaved = 0;                 /* (V500: saved) */
         title();
         LogText("PAINT SAVED");
+    }
 }
 
-/* namebuf without ".cvt" (a GEOS name, long or not: longNames) */
+/* namebuf without ".cvt" (a GEOS name, long or not: longNames; V641: in
+   overlay 5, for main RAM's room) */
+#pragma code-name (push, "OVERLAY5")
 static void nocvt(void)
 {
     unsigned char l = strlen(namebuf);
@@ -546,6 +623,7 @@ static void nocvt(void)
         && (namebuf[l - 1] | 0x20) == 't')
         namebuf[l - 4] = 0;
 }
+#pragma code-name (pop)
 
 /* the Open and Save dialog (vrchoose.h), in overlay 1: the name into
    namebuf; 0: cancelled or empty */
@@ -560,18 +638,46 @@ static unsigned char file_dlg(unsigned char mode, const char *ttl)
     RAMBANK = b;
     if (!r)
         return 0;
-    nocvt();
+    OV5(nocvt());
     return namebuf[0] != 0;
 }
 
 static void m_saveas(void)
 {
+    unsigned char r;
     menus_off();
     strcpy(namebuf, docname);
-    if (!file_dlg(VRF_SAVE, "Save the picture"))
-        return;
+    for (;;) {
+        if (!file_dlg(VRF_SAVE, "Save the picture"))
+            return;
+        if (FindFile(namebuf))
+            break;
+        LogText("PAINT REPLACE?");      /* (V645: onto a file that is there only when asked) */
+        OV5(r = vr_ask_replace(namebuf));
+        if (r == YES)
+            break;
+    }
     strcpy(docname, namebuf);
     do_save();
+}
+
+/* (V642) the changes saved or dropped first: 1 go on, 0 stop */
+static unsigned char go_on(void)
+{
+    unsigned char r;
+    if (!(appUnsaved & 0x80))
+        return 1;
+    LogText("PAINT ASK SAVE");
+    OV5(r = vr_ask_save(docname));
+    if (r == NO)
+        return 1;
+    if (r != YES)
+        return 0;
+    if (docname[0])
+        do_save();
+    else
+        m_saveas();
+    return !(appUnsaved & 0x80);
 }
 
 static void m_save(void)
@@ -592,7 +698,7 @@ static void test_drafts(void)
     strcpy(docname, "Draft 1");
     for (i = 0; i < 5; ++i) {
         docname[6] = '1' + i;
-        make_hdr();
+        OV5(make_hdr());
         SaveFile(hdr, 0);
     }
     /* and "Zebra", an empty picture in version 1's format (no colours) */
@@ -610,6 +716,8 @@ static void opened(void);
 static void m_open(void)
 {
     menus_off();
+    if (!go_on())
+        return;
     namebuf[0] = 0;
     if (!file_dlg(VRF_OPEN, "Open a picture")) {
 #ifdef PAINT_TEST
@@ -631,10 +739,12 @@ static void opened(void)
 {
     unsigned char e;
     e = open_doc();
+    OV5(u_reset());                     /* (V523: the history is the picture before's) */
     if (e) {
         error(e);
         docname[0] = 0;
     } else {
+        appUnsaved = 0;                 /* (V500: as on the card) */
         title();
         LogText("PAINT OPENED");
         LogText(docname);
@@ -797,20 +907,32 @@ static void m_print(void)
 static void m_quit(void)
 {
     menus_off();
-    EnterDeskTop();
+    if (go_on())
+        EnterDeskTop();
+}
+
+/* (V523) a change starts: screen rows t .. b kept for undo before it
+   draws (undo.c) */
+static void keep(int t, int b)
+{
+    OV5(u_new(t, b));
 }
 
 static void m_clear(void)
 {
     menus_off();
+    keep(CY, CB);
     clear_area();
+    appUnsaved = 0x80;                  /* (V500) */
 }
 
 static void m_invert(void)
 {
     menus_off();
+    keep(CY, CB);
     dispBufferOn = BOTH;
     WInvertRectangle(CX, CY, CR_, CB);
+    appUnsaved = 0x80;                  /* (V500) */
     LogText("PAINT INVERTED");
 }
 
@@ -848,7 +970,7 @@ static void m_desk(void)
     r5 = (unsigned int)namebuf;
     r7L = DESK_ACC;
     r10 = 0;
-    vr_cd(VR_APPS);                     /* (with the applications: V71) */
+    vr_desk();                     /* (with the applications: V71; V491 their Office folder) */
     r = DoDlgBox((void *)&filebox);
     vr_cdback();
     if (r == DBGETFILES) {
@@ -862,7 +984,7 @@ static void m_desk(void)
     paint_test_snapmap("PRE.MAP");
     paint_test_clock_reset();
 #endif
-    vr_cd(VR_APPS);
+    vr_desk();
     r = GetFile(namebuf, 0, 0, 0, 0);
 #ifdef PAINT_TEST
     paint_test_clock_log("back");       /* from RstrAppl (calc_test_clock_reset) */
@@ -957,6 +1079,7 @@ static void text_done(void)
     keyVector = VR_FN(keys);
     texting = 0;
     if (text[0]) {
+        appUnsaved = 0x80;              /* (V500) */
         if (tfont.handle)               /* (GetString's y: the text's top) */
             colour(x0, y0, x0 + itemw(text), y0 + curHeight - 1);
         else
@@ -973,11 +1096,21 @@ static void text_end(void)
     }
 }
 
+static unsigned int ht, hb;              /* (V523) a stroke's rows so far */
+
 static void start(unsigned int x, unsigned int y)
 {
     x0 = lx = x;
     y0 = ly = y;
+    ht = hb = y;
     dispBufferOn = BOTH;
+    if (tool >= T_PENCIL && tool != T_TEXT) {
+        OV5(u_open());                  /* (V523: a stroke's or a shape's record: end_drag) */
+        if (tool <= T_ERASER)
+            dispBufferOn = ST_WR_FORE;  /* (a stroke on the foreground, its rows kept at the release) */
+    }
+    if (tool != T_SELECT && tool != T_TEXT)
+        appUnsaved = 0x80;              /* (V500: the desktop's Shut down asks, V381) */
     switch (tool) {
     case T_PENCIL:
         WDrawPoint(DRAW_INK, x, y);
@@ -996,6 +1129,7 @@ static void start(unsigned int x, unsigned int y)
 #ifdef PAINT_TEST
         paint_test_clock_reset();
 #endif
+        keep(CY, CB);
         OV4(fill_at(x, y));
 #ifdef PAINT_TEST
         paint_test_clock_log("fill");
@@ -1012,6 +1146,7 @@ static void start(unsigned int x, unsigned int y)
         y0 = y;
         text[0] = 0;
         texting = 1;
+        keep(y - 16, y + curHeight + 16);
         keyVector = VR_FN(text_done);
         WGetString(text, 40, x, y, 0, 0);
         return;
@@ -1058,6 +1193,7 @@ static void finish(void)
 }
 
 /* appMain: follow the pointer while the button is down; the status */
+static void end_drag(void);
 #ifdef PAINT_TEST
 static void poll2(void);
 static char tname[] = "drag a";
@@ -1073,11 +1209,25 @@ static void poll(void)
         tname[5] = 'a' + tool;
         paint_test_clock_log(tname);
     }
+    if (dragging && (mouseData & 0x80)) {
+        poll2();                        /* (the pointer where the button went up) */
+        end_drag();
+    }
 }
 
 static void poll2(void)
 #else
+static void poll2(void);
 static void poll(void)
+{
+    poll2();
+    if (dragging && (mouseData & 0x80)) {       /* (V523: the button went up meanwhile) */
+        poll2();                        /* (the pointer where it did) */
+        end_drag();
+    }
+}
+
+static void poll2(void)
 #endif
 {
     unsigned int x, y;
@@ -1103,11 +1253,15 @@ static void poll(void)
     }
     x = clampx(x);
     y = clampy(y);
+    if (y < ht)
+        ht = y;
+    if (y > hb)
+        hb = y;
+    dispBufferOn = tool >= T_PENCIL && tool <= T_ERASER ? ST_WR_FORE : BOTH;   /* (V523: a stroke) */
     if (tool == T_SPRAY)                /* (while the button is down, moved or not) */
         OV4(spray_at(x, y));
     if (x == lx && y == ly)
         return;
-    dispBufferOn = BOTH;
     switch (tool) {
     case T_PENCIL:
         WDrawLine(DRAW_INK, lx, ly, x, y);
@@ -1127,6 +1281,8 @@ static void poll(void)
         ly = y;
         band_box(x, y);
         band_show();
+        if (tool != T_SELECT)           /* (V523: a shape's rows kept as its box grows) */
+            OV5(u_cap(rt, rb));
         OV2(chrome_status(x, y));
         return;
     }
@@ -1250,10 +1406,12 @@ static void m_cut(void)
 #ifdef PAINT_TEST
     paint_test_snap("PRECUT.RAW");
 #endif
+    keep(st, sb);
     SetPattern(0);
     WRectangle(sl, st, sr, sb);
     ColorRect(sl >> 3, (sr - sl + 1) >> 3, st >> 3, (sb - st + 1) >> 3, 0);
     sel = 0;
+    appUnsaved = 0x80;                  /* (V500) */
     LogText("PAINT CUT");
 #ifdef PAINT_TEST
     paint_test_snapmap("CUT.MAP");
@@ -1329,6 +1487,7 @@ static void float_at(unsigned int x, unsigned int y)
 static void float_drop(void)
 {
     unsigned char cx, cy, c, old = RAMBANK;
+    keep(fy, fy + fh - 1);
     float_draw(BOTH);
     for (cy = 0; fcol && cy < (fh + 7) >> 3 && (fy >> 3) + cy < MROW + MH; ++cy)
         for (cx = 0; cx < fw && (fx >> 3) + cx < 80; ++cx) {
@@ -1338,6 +1497,7 @@ static void float_drop(void)
             ColorRect((fx >> 3) + cx, 1, (fy >> 3) + cy, 1, c & 15);
         }
     floating = 0;
+    appUnsaved = 0x80;                  /* (V500) */
     LogText("PAINT PASTED");
 #ifdef PAINT_TEST
     paint_test_snapmap("PASTE.MAP");
@@ -1382,16 +1542,70 @@ static void m_paste(void)
     LogText("PAINT FLOATING");
 }
 
+/* (V523) Edit > Undo, Redo: undo.c's history (the selection's frame and a
+   floating paste go first) */
+static void undo_redo(unsigned char redo)
+{
+    unsigned char r;
+    menus_off();
+    text_end();
+    sel_hide();
+    if (floating) {
+        float_hide();
+        floating = 0;
+    }
+    OV5(r = redo ? u_redo() : u_undo());
+    if (r) {
+        appUnsaved = 0x80;
+        LogText(redo ? "PAINT REDONE" : "PAINT UNDONE");
+#ifdef PAINT_TEST
+        {                               /* (gate paint: each step's picture and colours) */
+            static char un[] = "UNDO1.RAW", rn[] = "REDO1.RAW", um[] = "UNDO1.MAP", rm[] = "REDO1.MAP";
+            if (redo) {
+                paint_test_snap(rn);
+                paint_test_snapmap(rm);
+                ++rn[4];
+                ++rm[4];
+            } else {
+                paint_test_snap(un);
+                paint_test_snapmap(um);
+                ++un[4];
+                ++um[4];
+            }
+        }
+#endif
+    }
+}
+
+static void m_undo(void)
+{
+    undo_redo(0);
+}
+
+static void m_redo(void)
+{
+    undo_redo(1);
+}
+
+/* a drag ends (the button up): the shape drawn */
+static void end_drag(void)
+{
+    if (tool >= T_LINE && tool != T_TEXT)
+        OV5(u_cap(rt, rb));             /* (V523: a shape's box, before it is drawn) */
+    finish();
+    if (tool >= T_PENCIL && tool <= T_ERASER)
+        OV5(u_pix(ht - 10, hb + 10));   /* (V523: a stroke's rows as they were kept, its drawing to
+                                           the back screen; the spray's 9 around, the eraser's 7 below) */
+}
+
 /* otherPressVec: presses and releases off the menus */
 static void press(void)
 {
     unsigned int x = mouseXPos, y = mouseYPosW;
     unsigned char k;
     if (mouseData & 0x80) {             /* a release */
-        if (dragging) {
-            poll();
-            finish();
-        }
+        if (dragging)
+            poll();                     /* (the last point; it ends the drag: end_drag) */
         return;
     }
     text_end();
@@ -1430,10 +1644,12 @@ static void press(void)
 static void keys(void)
 {
     unsigned char k = keyData;
-    if (!(keyDataMods & 2))
-        return;
+    if (!(keyDataMods & 2) || (keyDataMods & KEYM_ARROW))
+        return;                         /* (V520: Ctrl + an arrow is no letter: Up, Down are P, Q's codes) */
     k &= 0x1F;                          /* (Ctrl + a letter: 1-26, either case) */
     switch (k) {
+    case 'Z' & 0x1F: m_undo(); break;
+    case 'Y' & 0x1F: m_redo(); break;
     case 'N' & 0x1F: m_new(); break;
     case 'O' & 0x1F: m_open(); break;
     case 'S' & 0x1F: m_save(); break;
@@ -1457,9 +1673,11 @@ int main(void)
     ov3bank = r1L;
     LoadOverlay(4, 0);
     ov4bank = r1L;
+    LoadOverlay(5, 0);
+    ov5bank = r1L;
     vr_home(opts);                      /* Open and Save: /DOCUMENTS first (V71) */
     OV2(chrome_init());                 /* tile mode, the screen, the column */
-    layout();
+    OV5((u_init(), layout(), u_reset()));       /* (V523) undo's banks, the menus' widths and texts */
     theme_load();
     theme_menus();                      /* the menu bar (V74; black and white: Paint's palette is its pictures') */
     DoMenu((void *)&mbar, 0);
@@ -1470,7 +1688,7 @@ int main(void)
     LogText("PAINT RUNNING");
     if ((opts & ST_LD_DATA) && dataLongName[0]) {     /* (a document: its whole name, V82) */
         strcpy(namebuf, (char *)dataLongName);
-        nocvt();
+        OV5(nocvt());
         strcpy(docname, namebuf);
         opened();
     }

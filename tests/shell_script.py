@@ -123,7 +123,8 @@ def textw(t):
 # limits rounded up to a card; a sub menu opens under its item, 16 lines
 # an item from line 16. MENUS: (key, the bar's text, its items' keys)
 MENUS = [
-    ('geos', 'Veranda', ['about', 'desk accessory', 'help']),
+    ('geos', 'Veranda', ['about', 'programs', 'recent programs', 'recent documents', 'desk accessory', 'help',
+                         'shutdown']),   # (V380: Shut down...; V510, V511: Programs, the recent items)
     ('file', 'File', ['open', 'duplicate', 'rename', 'delete', 'info', 'view', 'copy', 'move', 'put', 'print',
                       'find', 'mods']),
     ('view', 'View', ['icon', 'small', 'name', 'size', 'date', 'type', 'refresh', 'up']),
@@ -265,8 +266,14 @@ def dock_item(i, n, w=640, h=480):
 
 
 def listing(dirs, files):
-    """the shell's order: folders, then files, each by name (case ignored)"""
-    return sorted(dirs, key=str.lower) + sorted(files, key=str.lower)
+    """the shell's order: folders, then files, each by name (case ignored;
+    '.' just below a space, V783: "Note.txt" before "Note book.txt")"""
+    return sorted(dirs, key=name_key) + sorted(files, key=name_key)
+
+
+def name_key(n):
+    """a name's place in the shell's order (sort.s cmpl)"""
+    return n.lower().replace('.', '\x1f')
 
 
 def write(out, parts):

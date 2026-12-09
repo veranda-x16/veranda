@@ -3,6 +3,10 @@
 Applications for Veranda, the X16 desktop with the GEOS API, in C (cc65)
 or assembly (ca65).
 
+**New here?** [QUICKSTART.md](QUICKSTART.md) goes from installing cc65
+to your own program on the card: `tools/newapp.py "My App"` starts one
+from the C template and builds it.
+
 ## Layout
 
 | Folder | Contents |
@@ -11,26 +15,31 @@ or assembly (ca65).
 | `cfg/` | `app.cfg` (assembly), `app-c.cfg` (C), `app-c-ovl.cfg` (C with overlays that run in RAM banks, API 2) |
 | `lib/` | `veranda.lib`: the C bindings (one object a call), the C start-up, the interrupt trampoline, the clipboard (`scrap.h`), the file chooser (`vrchoose.h`), the font picker (`fontpick.h`, `FontPick`: from C, or from assembly with the struct's address in a/x), the colour theme (`theme.h`), the folders (`vrpath.h`), the network (`vrnet.h`, `vrser.h`) |
 | `src/` | the clipboard's C sources, the Open and Save dialog's, the window chrome's and the tile's (`vrtile.c`), for a program that compiles them into an overlay of its own |
-| `tools/` | `vpack.py` (an application file), `vicon.py` (an icon), `vcard.py` (an SD card image), `vrun` (the emulator), `vram2png.py` |
+| `tools/` | `vpack.py` (an application file; `--check` checks one in plain words), `newapp.py` (a new program from `template/c`), `mkicons3.py` (the colour icons: `check`), `vicon.py` (an icon), `vcard.py` (an SD card image), `vrun` (the emulator), `vram2png.py` |
 | `bin/` | `VERANDA.PRG`, `VERANDA.SYS`: the system |
-| `template/` | `c/` and `asm/`: copy one to start |
+| `template/` | `c/` (a window, a menu bar, drawing, the Open and Save dialog, its icons: `newapp.py` copies it) and `asm/` (a minimal one): copy one to start |
 
 You need cc65 (`cl65`, `ca65`, `ld65`, `ar65`; `CC65_HOME` set), Python 3,
 and x16emu with its ROM for `vrun` (`EMU`, `ROM` name them).
 
 ## Building
 
-In a copy of a template, with `SDK` the SDK's folder (the templates
-default to `../..`):
+In a copy of a template, with `VSDK` the SDK's folder (`SDK` also
+works; the templates default to `../..`, and the C template in a
+Veranda checkout's `sdk/template/c` to its `build/sdk`):
 
-    make            # the application: "<name>.cvt"
+    make            # the application: "<name>.cvt" (the C template: checked too)
     make run        # in the emulator
     make test       # headless: passes if the program logs its line
 
 `app.hdr` describes the application (name, class, version, author,
-description, video mode, API level; `tools/vpack.py` lists the keys) and
-`icon.pbm` is its 24x21 icon. The result is a GEOS file in CVT format: put
-it on the SD card (or in the emulator's HostFS folder) as it is.
+description, video mode, API level, its icons; `tools/vpack.py` lists the
+keys): `icon.pbm` is its 24x21 icon, `icon.txt` and `small.txt` its
+colour icons (QUICKSTART.md, section 7). The result is a GEOS file in CVT
+format: put it on the SD card (or in the emulator's HostFS folder) as it
+is. `vpack.py --check <file.cvt>` says what Veranda will find in it:
+errors (what Veranda refuses), warnings and notes; it exits with 1 on an
+error.
 
 ## Memory
 

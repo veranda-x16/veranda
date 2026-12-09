@@ -99,7 +99,8 @@ void look3_menus(void *bar)
    Ctrl 2, an arrow key KEYM_ARROW), the item ($80 + menu * 16 + item) */
 #pragma rodata-name (push, "OVL6RO")
 static const unsigned char keys[] = {
-    KEY_F1, 0, 0x82,                    /* Veranda: Help */
+    KEY_F1, 0, 0x85,                    /* Veranda: Help (V510: item 5) */
+    KEY_F4, 4, 0x86,                    /* (V380) Veranda: Shut down (Alt F4) */
     'o' - 96, 2, 0x90, 'd' - 96, 2, 0x91, KEY_DELETE, 0, 0x93, 8, 2, 0x93,
     'i' - 96, 2, 0x94, 'p' - 96, 2, 0x99, 'f' - 96, 2, 0x9A,
     'r' - 96, 2, 0xA6, KEY_UP, 2 | KEYM_ARROW, 0xA7,
@@ -112,7 +113,7 @@ static const unsigned char keys[] = {
 unsigned char look3_key(void)
 {
     const unsigned char *p;
-    unsigned char k = keyData, m = keyDataMods & (3 | KEYM_ARROW);
+    unsigned char k = keyData, m = keyDataMods & (7 | KEYM_ARROW);
     if (drag == D_ICON || drag == D_DESKDRAG || drag == D_DOCKDRAG) {
         drag = D_NONE;                  /* (V193) a key during an icon's drag: dropped nowhere, */
         XCALL(bIc2, ghost_off, FV)();   /* its ghost gone; Esc no more */

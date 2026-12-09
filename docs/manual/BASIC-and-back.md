@@ -93,8 +93,12 @@ Things to know:
 
 ## Quit Veranda completely
 
-**Options > Quit Veranda** frees everything: BASIC gets all of its
-memory, as at power-on. To start Veranda again:
+**Options > Quit Veranda** (Ctrl+Q) frees everything: BASIC gets all
+of its memory, as at power-on. It asks first, "Quit Veranda to BASIC?":
+OK quits, Cancel stays on the desktop. **Veranda > Shut down...** with **Exit to
+BASIC?** does the same, closes the programs you put aside first (see
+[Shut down](The-desktop.md#shut-down)) and shows the lines below. To
+start Veranda again:
 
     DOS"CD:VERANDA"
     BOOT

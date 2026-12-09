@@ -85,6 +85,7 @@ k_ExportRect:
 	and #$80
 	beq @0
 	lda VERA_DC_VIDEO       ; (DCSEL 0) the map is shown: layer 1 on
+	ora screenSaver         ; (V350: as the program has it)
 	and #$20
 	beq @0
 	ldx #$80

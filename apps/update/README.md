@@ -194,6 +194,16 @@ Plain text (`tools/mkmanifest.py`):
     ...
     end 61
 
+(V483) `opt <size> <crc32> <kind> <min> <asset> <path>`: a file of one
+of Veranda Shop's optional programs (apps/shop; its catalogue
+`VERANDA/SHOP.LST`). Check compares it as a file line when the card has
+it, and skips it when the card has not: Update brings the optional
+programs a card has up to date, never adds one and never deletes one
+(the Shop installs and removes them). An opt line is never in the pack
+(no z line after it), and `end` counts the file lines alone, so a
+Veranda Update from before V483 skips the opt lines (a word it does not
+know) and reads the rest as before.
+
 `file <size> <crc32> <kind> <min> <asset> <path>`: kind `system`, `app`,
 `font`, `help`, `wallpaper`, `pc` or `doc-sample`; min the oldest build
 date the file may go over (`-`: any); the asset is named by the CRC-32
@@ -208,17 +218,19 @@ know).
     make test SDK=../../build/sdk      # the test build (gate update)
 
 Main RAM holds `main.c` (the menus, the overlays' wrappers, the pack's
-`sink_z`), `http.c` (HTTP/1.1 on vrnet: redirects, Content-Length,
-chunked; V210: Range, keep-alive), `crc.s` (CRC-32, table-driven, about
+`sink_z`), the SDK's `src/net/vrhttp.c` (V481: this program's http.c until then,
+shared with Veranda Shop; HTTP/1.1 on vrnet: redirects, Content-Length,
+chunked; V210: Range, keep-alive), the SDK's `src/pic/crc32.s` (CRC-32, table-driven, about
 50 cycles a byte; its table in a RAM bank), vrnet (with `vrahead.c`: one
 XON ahead) and sysui; overlay 1 (appBank) `job.c` (Check, Update);
 overlay 2 `man.c` and `ui.c` (the list, the window, the settings since
 V198); overlay 3 `swap.c` (the swap and its start; V280); overlay 4
-(V210) `inflate.s` and `pick.c` (the dictionaries to get, the card's
+(V210) the SDK's `src/pic/inflate.s` (V300: the shared decoders') and `pick.c` (the dictionaries to get, the card's
 room); overlay 5 (V280) `undo.c` (the question after a swap or an undo
 cut short, Undo); overlay 6 (V289) `cfg.c` (the settings, a program's
 request, the speed). Overlays 3 and 5 each have their own copy of the
-card's file calls (`files.inc`). The test build's log lines (`UPLOG`)
+card's file calls (`files.inc`, its first part the SDK's `src/net/vrcard.inc` since
+V481). The test build's log lines (`UPLOG`)
 are not in a release build. The C stack is 512 bytes (V210; gate update
 measures its deepest at under 100). RAM banks: the overlays' 6, 4 of
 its own (the list's 2, a text's, the CRC table's), vrnet's 2 while the

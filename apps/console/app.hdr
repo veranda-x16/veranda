@@ -1,0 +1,15 @@
+# Veranda Console (DECISIONS V400-V409): VeraBASIC's runtime with a
+# console in front: BASIC lines run at once, MS-DOS and X16 DOS commands.
+# Its documents: .BAT scripts (a double click runs one).
+name        = Veranda Console
+class       = VerandaCons
+version     = 1.0
+author      = Veranda
+description = A console: VeraBASIC lines at once, DIR, CD, COPY and the X16's DOS commands.
+mode        = 640x480
+api         = 6
+icon        = icon.pbm
+icon3       = icon.txt
+tile        = tile.txt
+overlays    = banked
+documents   = BAT

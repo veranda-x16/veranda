@@ -8,7 +8,7 @@ FAT32, as on any PC.
 | Folder | What is in it |
 |---|---|
 | `/DOCUMENTS` | **your files.** The desktop opens here. Programs save here first. |
-| `/VERANDA/APPS` | the programs and desk accessories |
+| `/VERANDA/APPS` | the programs, in a folder for each kind (below) |
 | `/VERANDA` | the system |
 | `/VERANDA/.SYSTEM` | hidden: settings, saved servers, bookmarks, the trash, chats' settings |
 | `/VERANDA/FONTS`, `/VERANDA/WALLPAPERS`, `/VERANDA/HELP` | fonts, desktop pictures, help |
@@ -16,6 +16,29 @@ FAT32, as on any PC.
 **Disk > Documents** opens `/DOCUMENTS` again. The sidebar's places go
 to Veranda (`/VERANDA`), Apps (`/VERANDA/APPS`), Documents and Mods
 (your music folder, see below).
+
+## The programs' folders
+
+| Folder in `/VERANDA/APPS` | Programs |
+|---|---|
+| **Office** | Veranda Write, Veranda Edit, View, Veranda PDF, Veranda Calc, and the desk accessories: Calculator, Note Pad, Calendar, Dex, Photo Manager, Text Manager |
+| **Internet** | Veranda Web, Veranda FTP, Veranda Gopher, Veranda Gemini, Wikipedia, Veranda Chat, Term, Veranda Maps |
+| **AI** | Veranda Claude, Veranda Ask |
+| **Graphics** | Paint, Colour Paint, Veranda Pictures, FontEd |
+| **Music and Video** | Veranda Composer, MOD Player, MIDI Player, SID Player, VIDKIT Player, Veranda Radio |
+| **Games** | Lighthouse Pinball, Harbour Walls, Solitaire, geoChess |
+| **Programming** | VeraBASIC, VeraBASIC Run, Veranda Console, Bird Watch |
+| **Tools** | Disk Tools, Archive, About this X16, Veranda Shop |
+
+Veranda Update and Preferences stay in `/VERANDA/APPS`. Your own programs can go
+there or in any folder: Veranda finds a program among them all.
+
+On a card from before 1.0.6, the first start after the update runs
+Veranda Setup once: it makes the folders and moves Veranda's programs
+into them (an old copy a folder already has goes to
+`/VERANDA/.SYSTEM/OLD`; your own files stay; the dock's pins follow).
+What moved is in `/VERANDA/.SYSTEM/FOLDERS.LOG`. That update can no
+longer be undone with Veranda Update's Undo.
 
 ## Long names
 

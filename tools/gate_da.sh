@@ -306,6 +306,12 @@ ok "a screenshot with Preferences' Theme page over the shell, Graphite previewed
 # beside the desktop (it did not since V197: NO_BANKS), saves Graphite,
 # closes, the shell takes it
 APPS=${APPS:-$(ls -td "$HOME"/Projects/veranda-dist/pkg-*/VERANDA/APPS 2>/dev/null | head -1)}
+if [ -d "$APPS/Office" ]; then          # (V490) the category folders: their programs side by side here
+	rm -rf "$OUT/apps-flat"
+	mkdir -p "$OUT/apps-flat"
+	find "$APPS" -name '*.cvt' -exec cp {} "$OUT/apps-flat/" \;
+	APPS=$(cd "$OUT/apps-flat" && pwd)
+fi
 if [ -d "$APPS" ]; then
 	G=$OUT/run/package
 	rm -rf "$G"

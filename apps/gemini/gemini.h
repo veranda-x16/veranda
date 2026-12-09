@@ -292,7 +292,7 @@ void k_doc(void);                       /* (ui_start) the start document's line 
 void k_start(void);                     /* it into abuf: u_ret its length */
 void k_setlang(void);                   /* (File > Settings...) the language */
 
-/*--------------------------------------------------------------- pictures (V125): pic.c, pngplan.c (overlay 4), png.c, pngcore.s (overlay 5) */
+/*--------------------------------------------------------------- pictures (V125): pic.c, pngplan.c (overlay 4), the SDK's png.c, pngcore.s with pngtile.s (overlay 5; V300: png.h) */
 extern unsigned char viewing;           /* the viewer: 0 off, 1 drawing, 2 shown */
 extern unsigned char retkey;            /* (ui.c) follow: from Return */
 extern unsigned char pic_redo, pic_big, png_frames;     /* (main.c) aside came; over the limit; png_step_v's */
@@ -314,12 +314,12 @@ void g_quit(void);                      /* (V196) Quit: the picture left, the co
 extern unsigned char pic_pv;            /* (V196) viewing as the main loop's last pass saw it */
 void png_open_v(void);                  /* (overlay 5) u_ret = png_open() */
 void png_step_v(void);                  /* (overlay 5) u_ret = png_step(png_frames) */
+void png_start_v(void);                 /* (overlay 5, picglue.c: V300) png_start, or a JPEG's jpg_start and jinit */
 void jpg_open_v(void);                  /* (overlay 6, V192) u_ret = jpg_open() */
 void jpg_start(void);                   /* (overlay 6) after png_plan */
 void jinit(void);                       /* (overlay 7) */
 void jpg_step_v(void);                  /* (overlay 7) u_ret = jstep(png_frames) */
 extern unsigned int jw, jh;             /* (jpghdr.c, main RAM) the JPEG's size */
-void png_start(void);
 /* (ui.c's boxes, here for overlay 1's room) */
 void u_where(void);                     /* go not Gemini (u_ret): where it leads */
 void u_input(void);                     /* a 1x: asked, go's query; u_ret 1 fetch, 2 msg */

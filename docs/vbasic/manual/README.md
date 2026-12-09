@@ -28,7 +28,7 @@ renamed keyword breaks the build, not the manual.
 | [5. The editor](editor.md) | the window and its status bar, colours, typing and Return's indentation, files with long names, Check and F8, Run and Stop, the error jumps, Format, F1 and the help viewer | **5** |
 | [6. Debugging](debugging.md) | breakpoints and `{STOP}`, the pane: the call stack, the variables (an array's elements, a value changed), watches; Step, Step over, Step out; the program's screen kept; `{TRON}` and the trace pane; the error messages | **6** |
 | [4. Events and the program model](events.md) | the main lines and the handlers, the queue, what an event knows, errors in handlers, put aside, a program's end | **7** |
-| [7. Making applications](making-apps.md) | what an application is, the `{APP}` lines, tiles, documents and `{DOCUMENT$}`, *File > Make application...* and `vbasic.py app`, Bird Watch | **7** |
+| [7. Making applications](making-apps.md) | what an application is, the `{APP}` lines, tiles, documents and `{DOCUMENT$}`, *File > Make application...* and `vbasic.py app`, compiled applications, Bird Watch | **7** |
 | [8. Coming from V2 BASIC](from-v2.md) | `vbasic.py import`, what differs, speed | **7** |
 | [The language reference](reference.md) | every keyword and constant: syntax, text, example, the kernel calls | **0: generated** |
 | [Appendix B: tokens](tokens.md) | the token list | **0: generated** |

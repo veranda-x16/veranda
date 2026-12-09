@@ -7,7 +7,7 @@ formatting: Veranda runs from this card.
 
 ## Start it
 
-Double-click **Disk Tools** in `/VERANDA/APPS`. The four tabs in the
+Double-click **Disk Tools** in `/VERANDA/APPS/Tools`. The four tabs in the
 toolbar (or the keys **1** to **4**, **Tab** for the next, or the Tools
 menu, which shows the keys) show its four pages. **Ctrl+Q** quits.
 

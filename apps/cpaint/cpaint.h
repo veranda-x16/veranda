@@ -59,10 +59,12 @@ extern unsigned char rowbuf[320];
 
 /* cpaint.c */
 extern unsigned int pal[256];
-extern unsigned char dirty;
+#define dirty appUnsaved            /* (V500: the picture changed since saved, bit 7: the desktop's Shut down asks, V381; the kernel clears it at a start) */
 void screen_out(unsigned int l, unsigned char t, unsigned int r, unsigned char b);
 void show(int l, int t, int r, int b);  /* picture box to the view */
 void keep_box(int l, int t, int r, int b);      /* undo's copy */
+extern int ul, ut, ur, ub;              /* undo's box (ul > ur: nothing pending) */
+extern char utext[24], rtext[24];       /* (V523) the Edit menu's Undo and Redo items */
 void message(const char *a, const char *b);
 void error(unsigned char e);
 void title(void);
@@ -107,5 +109,15 @@ unsigned char __fastcall__ rec_write(unsigned int n);
 unsigned char x7_paint(void);
 unsigned char x7_bmp(void);
 unsigned char x7_print(void);
+
+/* hist.c (overlay 7: V523) undo's history in RAM banks of its own */
+void h_init(void);
+void h_push(void);                      /* the pending change (undo's copy) into the history */
+unsigned char h_undo(void);             /* 1 done, 0 nothing, 2 no history: exchange undo's copy */
+unsigned char h_redo(void);
+void h_clear(void);
+void h_changed(void);                   /* a change shown (dl .. db): its extent; the texts */
+void h_text(void);
+unsigned char h_banks(void);
 
 #endif

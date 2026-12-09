@@ -14,7 +14,7 @@
 .include "kernel.inc"
 
 .export k_FindFile, k_GetFHdrInfo, k_LdFile, k_SaveFile, k_DeleteFile, k_RenameFile
-.export k_FindFTypes, k_CalcBlksFree, k_OpenDisk, k_SetDevice, k_GetPtrCurDkNm
+.export k_FindFTypes, k_OpenDisk, k_GetPtrCurDkNm
 .export CvtName, CvtOpen, CvtClose, CvtSeek, CvtRead, CvtWrite, CvtEntryName, CvtHeader
 .export CvtSig, cvtBuf, Zeros, CvtDone, CvtRaw, DocMap, KeepTo, recTab, Ren2, KtoBuf
 .import DosOpen, DosClose, DosCmd, Scratch, nameLen, k_DirOpen, k_DirNext, Status
@@ -722,24 +722,11 @@ Sl:	sta kPtr
 	sta kPtr+1
 	rts
 
-; the free space: unknown on FAT32 through CMDR-DOS: the most
-k_CalcBlksFree:
-	LoadW r4, $FFFF
-	LoadW r3, $FFFF
-	ldx #0
-	rts
-
+; (V619: CalcBlksFree and SetDevice in bank C's kernel/c/disk.s, for
+; bank F's room)
 k_OpenDisk:
 	ldx #0
 	rts
-
-; only device 8
-k_SetDevice:
-	ldx #0
-	cmp #8
-	beq @r
-	ldx #DEV_NOT_FOUND
-@r:	rts
 
 ; zero page x = the volume's name
 k_GetPtrCurDkNm:

@@ -47,10 +47,11 @@ static unsigned char crctab[256];
 static unsigned char stage[256];        /* a packet's payload */
 static char line[48];
 static unsigned char llen, trunc;
-static unsigned char pst, pid, pcrc, hascrc;
+static unsigned char pst, pcrc, hascrc;
+static unsigned int pid;                /* (V630: the modem's ids pass 255) */
 static unsigned int pwant, plen;
 static unsigned char rawp, rawn;        /* crow's bytes not taken yet */
-static unsigned char cid;               /* the modem's channel */
+static unsigned int cid;                /* the modem's channel (V630: an int: Zimodem counts from power-on) */
 static unsigned char setup_i, tries, lastempty, flip, ended;
 static unsigned int idle_t;
 
@@ -65,8 +66,8 @@ static char cmd[56];
 static unsigned char cmdl, cmdp, sendn, sendp;
 
 static const char *const profile[] = {
-    "ATE0V1X1Q0&M&D", "ATS40=254S45=0S0=0", "ATF3", "ATH0"
-};
+    "ATE0V1X1Q0&M&D", "ATS40=254S45=0S0=0", "ATF3", "ATH"
+};      /* (V633: ATH, every channel; Zimodem's ATH0 is the current one only) */
 
 static void start(unsigned char o, unsigned int t)
 {
@@ -138,9 +139,9 @@ void o_tcp_start(unsigned char nocard)
 /*---------------------------------------------------------------
   what the modem says
  ---------------------------------------------------------------*/
-static unsigned char lnum(unsigned char i)
+static unsigned int lnum(unsigned char i)
 {
-    unsigned char v = 0;
+    unsigned int v = 0;
     while (line[i] == ' ')
         ++i;
     while (line[i] >= '0' && line[i] <= '9')
@@ -174,7 +175,7 @@ static void cmd_done(unsigned char ok)
 
 static void on_line(void)
 {
-    unsigned char i;
+    unsigned int i;
     if (!strcmp(line, "OK")) {
         if (op == OP_SEND) {
             if (cmdp < cmdl || sendp < sendn)

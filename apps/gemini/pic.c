@@ -130,7 +130,7 @@ static unsigned char start(void)
         return u_ret;
     png_plan();
     prows();
-    ov5(png_start);
+    ov5(png_start_v);
     viewing = 1;                        /* (1 drawing, 2 shown) */
     mouseOn &= ~SET_MENUON;             /* (no menus while the back screen is the decoder's) */
 #ifdef GEMINI_TEST
