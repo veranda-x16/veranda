@@ -50,6 +50,9 @@ _vt_ab:	.res 1			; the names' attributes, 16 bytes each
 _vt_pb:	.res 1			; the procedures (record 0's form)
 _vt_cb:	.res 1			; the uses to check at the end (2 banks)
 _vt_lb:	.res 1			; the lines the end's pass needs
+vt_mem:	.res 1			; (V733) banks short: bit 0 record 1's run shorter than its
+				; estimate, bit 1 and it was full (Not enough memory, not
+				; Program too big), bit 7 the uses in one bank (1,280 checked)
 _vt_size: .res 8		; the records' sizes, 0-3
 _vt_err: .res 1			; 0 or an error: _vt_erl its line, _vt_msg the text
 _vt_erl: .res 2
@@ -62,7 +65,9 @@ _vt_lines: .res 2		; source lines read
 ; _vt_after are left out (F8: the next error after the one shown)
 _vt_inmem: .res 1
 _vt_after: .res 2
-.export _vt_inmem, _vt_after
+_vt_srct: .res 8		; (V733) the text's banks, 8 KB each: the editor's gap
+				; buffer's (cmd_export), or _vt_src's run in order
+.export _vt_inmem, _vt_after, _vt_srct
 .endif
 vt_off:	.res 2			; the line record's offset in record 1
 vt_src:	.res 2			; its source line
@@ -302,6 +307,7 @@ fh:	.res 2			; a 16-bit helper
 kidx:	.res 9 * 26		; the keyword index (lengths 2-10)
 rpos:	.res 1			; the source's block in rbuf: the next byte, the end
 rend:	.res 1
+rsi:	.res 1			; (V733, the editor) the text's 8 KB being read: _vt_srct's
 
 .segment "OVERLAY2"
 REF_LINE = 1
@@ -333,7 +339,20 @@ tok_main:
 	sta vt_lexok
 	stz vt_le
 	stz vt_pe
+.ifdef VB_IDE
+	stz rsi			; (V733) the text's banks: _vt_srct (the editor's
+	lda _vt_src		; own, where its text is), or a run's in order
+	beq @t			; (the console's, a file's)
+	ldx #0
+@tl:	sta _vt_srct,x
+	inc a
+	inx
+	cpx #8
+	bne @tl
+@t:	lda _vt_srct
+.else
 	lda _vt_src
+.endif
 	sta rsb
 	stz rsp
 	lda #$A0
@@ -379,7 +398,11 @@ tok_main:
 	lda vt_off+1
 	adc #0
 	sta _vt_size+3
-	lda vt_lexok
+	lda _vt_src		; (V733) the text read: its banks back before the
+	beq @s0			; end's work and record 0's run
+	jsr BankFree
+	stz _vt_src
+@s0:	lda vt_lexok
 	beq @lerr
 	PROF 7
 	lda #<P3::prep_finish
@@ -388,7 +411,8 @@ tok_main:
 	jsr bcall
 	PROF 5
 	rts
-@big:	lda #VE_PROGBIG
+@big:	jsr r1short
+	lda #VE_PROGBIG
 	sta vt_le
 	lda vt_src
 	sta vt_le+1
@@ -515,7 +539,14 @@ refill:	lda rleft
 	bcc @n3
 	lda #$A0
 	sta rsp+1
+.ifdef VB_IDE
+	inc rsi			; (V733) the next 8 KB's bank
+	ldx rsi
+	lda _vt_srct,x
+	sta rsb
+.else
 	inc rsb
+.endif
 @n3:	dec rleft+1
 	bra @n4
 @n2:	lda rleft
@@ -695,9 +726,19 @@ do_line:
 @r:	rts
 @range:	lda #VE_LNRANGE
 	jmp lexfail0
-@big:	lda #VE_PROGBIG
+@big:	jsr r1short
+	lda #VE_PROGBIG
 	sta vt_e
 @lerr:	jmp dl_lerr
+; (V733) record 1 full: with fewer banks than its estimate (the RAM banks
+; short) compile says Not enough memory, not Program too big
+r1short:
+	lda vt_mem
+	lsr a
+	bcc @r
+	lda #2
+	tsb vt_mem
+@r:	rts
 dl_lerr:	; keep the first lexing error by line
 .ifdef VB_IDE
 	lda _vt_after+1         ; (the editor's F8: lines up to _vt_after left out)

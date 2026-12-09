@@ -205,18 +205,19 @@ void ic3_stput(void)
    file and its first 508 bytes (the directory entry, the signature with
    the tile block and the I3 offset, the info block: docs/APPFORMAT.md);
    FindFile, GetFHdrInfo, the tile block's read and the colour icon's
-   each opened it (four opens, about 110 ms a program at 8 MHz). 0: not a
-   GEOS file; 1 done, 3 its own tile used */
+   each opened it (four opens, about 110 ms a program at 8 MHz); (V715)
+   its own small icon too (ic3H, the file open: sort.s's ic3_own16 from
+   ic3_file). 0: not a GEOS file; 1 done, 3 its own tile used */
 typedef unsigned char (*FIC3R)(unsigned char, unsigned char, const char *);
 
 unsigned char dir_info(unsigned char w, unsigned char n, unsigned char nt)
 {
-    unsigned char h, r = 0, t;
+    unsigned char r = 0, t;
     unsigned long o;
-    h = FOpen((void *)E.name, 'r');
-    if (h < 2 || h > 9)
+    ic3H = FOpen((void *)E.name, 'r');
+    if (ic3H < 2 || ic3H > 9)
         return 0;
-    if (FRead(h, buf, 508) != 508)
+    if (FRead(ic3H, buf, 508) != 508)
         goto done;
     r = 1;
     fileHeader[0] = 0;                  /* (as GetFHdrInfo: CvtHeader) */
@@ -240,12 +241,12 @@ unsigned char dir_info(unsigned char w, unsigned char n, unsigned char nt)
     if (XCALL(bLook3, ic3_file, FIC3R)(w, n, E.name) && o) {      /* (it reads buf: the offset first) */
         memcpy(k3buf, (void *)(fileHeader + 77), 12);
         if (stB && stFind() == 0xFF) {
-            if (!FSeek(h, (unsigned int)o, (unsigned int)(o >> 16)) && FRead(h, buf, IC_LEN) == IC_LEN)
+            if (!FSeek(ic3H, (unsigned int)o, (unsigned int)(o >> 16)) && FRead(ic3H, buf, IC_LEN) == IC_LEN)
                 ic3_stput();
         }
     }
 done:
-    FClose(h);
+    FClose(ic3H);
     return r;
 }
 

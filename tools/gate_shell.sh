@@ -632,9 +632,10 @@ done
 [ "$(field "$TL/AppTile.cvt" tile)" = "orange, 135 ink pixels" ] && [ "$(field "$TL/AppTile.cvt" flags)" = 2 ] \
 	|| fail "vpack: AppTile.cvt's tile: $(field "$TL/AppTile.cvt" tile), flags $(field "$TL/AppTile.cvt" flags)"
 [ -z "$(field "$TL/AppWrite.cvt" tile)" ] || fail "vpack: AppWrite.cvt has a tile"
-[ "$(field "$TL/AppIcon.cvt" icon3)" = "15 tiles, 172 ink pixels" ] && [ "$(field "$TL/AppIcon.cvt" flags)" = 8 ] \
-	|| fail "vpack: AppIcon.cvt's colour icon: $(field "$TL/AppIcon.cvt" icon3), flags $(field "$TL/AppIcon.cvt" flags)"
-ok "vpack.py: AppTile.cvt with Paint's tile (orange; flags bit 1), AppWrite.cvt without one, AppIcon.cvt with Paint's colour icon (V133: flags bit 3, 15 tiles)"
+[ "$(field "$TL/AppIcon.cvt" icon3)" = "15 tiles, 172 ink pixels" ] && [ "$(field "$TL/AppIcon.cvt" flags)" = 40 ] \
+	&& [ -n "$(field "$TL/AppIcon.cvt" icon16)" ] \
+	|| fail "vpack: AppIcon.cvt's colour icon: $(field "$TL/AppIcon.cvt" icon3), flags $(field "$TL/AppIcon.cvt" flags), small $(field "$TL/AppIcon.cvt" icon16)"
+ok "vpack.py: AppTile.cvt with Paint's tile (orange; flags bit 1), AppWrite.cvt without one, AppIcon.cvt with Paint's colour icon (V133: flags bit 3, 15 tiles) and (V715: flags bit 5) a small one reduced from it ($(field "$TL/AppIcon.cvt" icon16))"
 cp "$C" build/VERANDA.SYS build/VERANDA.PRG "$A/AppTwo.cvt" "$TL/"
 echo "a note" > "$TL/Note.txt"
 # (V156) Veranda Write's documents: Page.cvt of geoWrite's class (Write Image V2.1, as

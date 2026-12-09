@@ -122,7 +122,7 @@ session() {
 }
 export -f session
 export OUT TOP U PY EMU R49
-PROGS=(hello colours sketch fonts keys sounds timers scroll menus windows counting busy bird1 bird2 bird3 bird4 bird5 bird6 bird7)
+PROGS=(hello colours sketch fonts keys sounds timers scroll menus windows overlap counting busy bird1 bird2 bird3 bird4 bird5 bird6 bird7)
 { for n in "${PROGS[@]}"; do echo "$n"; done; echo "menuopen bird7"; } | xargs -P "$JOBS" -L 1 bash -c 'session $0 $1'
 ok "${#PROGS[@]} programs' sessions and menuopen run (R49, the host folder, $JOBS at a time)"
 

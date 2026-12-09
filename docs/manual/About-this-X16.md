@@ -19,10 +19,17 @@ Double-click **About this X16** in `/VERANDA/APPS/Tools`.
   the programs put aside with Alt+Tab, each with its banks; this
   program's; the rest in use; the free banks.
 - **The SD card**: its name, the size, the free space.
-- **The network card**: the serial port where TexElec's card is (`$9FE0`
-  from the factory), or none. Nothing is sent to the modem until you
-  click **Ask the modem**. Then it sends `AT` and `ATI` only and shows
-  the firmware's line (Zimodem's version). **Esc** stops it.
+- **The network card**: the serial port every network program takes
+  for the modem, and why: saved (your choice), `$9FE0` (the factory's
+  address), or "the modem?" (only the first one found). Every other
+  serial port found is listed after it as "a serial card" (a serial
+  MIDI card has the same chip). Nothing is sent until you click **Ask
+  the modem**. Then it sends `AT` and `ATI` only and shows the
+  firmware's line (Zimodem's version); if the port was only the first
+  found and stays silent, it asks the next one, and saves the one that
+  answers. **Esc** stops it.
+- **Choose modem** saves the next serial port as the modem for every
+  network program; after the last one, "automatic" again.
 - **The clock**: the date and time, and the time since the last reset.
 
 The clock, the memory and the time since reset are updated every

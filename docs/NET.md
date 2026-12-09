@@ -47,7 +47,7 @@ static void tick(void)
 int main(void)
 {
     s = -1;
-    if (net_start(0, 576) != NET_OK)    /* the UART found, 57600 baud */
+    if (net_start(0, 576) != NET_OK)    /* the modem's UART, 57600 baud */
         return 0;
     appMain = VR_FN(tick);
     return 0;
@@ -61,7 +61,7 @@ connection the modem holds).
 
 | Call | What it does |
 |---|---|
-| `net_start(port, baud100)` | The UART at `$9F00 + port` (`0`: the first one found, `$9F60-$9FF0` by `$10`), two RAM banks, the interrupt routine. Returns `NET_OK`, `NET_ENOCARD` (no UART) or `NET_ENOBANKS`. The rest happens in `net_poll`: the modem's rate is found and moved to `baud100` x 100 (`0`: 576, 57600 baud), then its profile is sent. |
+| `net_start(port, baud100)` | The UART at `$9F00 + port` (`0`: the modem's, as below: "Which UART is the modem"), two RAM banks, the interrupt routine. Returns `NET_OK`, `NET_ENOCARD` (no UART) or `NET_ENOBANKS`. The rest happens in `net_poll`: the modem's rate is found and moved to `baud100` x 100 (`0`: 576, 57600 baud), then its profile is sent. |
 | `net_state()` | `NET_SYNC` (looking for the modem's rate), `NET_SETUP` (its profile), `NET_READY`, `NET_FAULT` (`net_error()` says why), `NET_OFF`. |
 | `net_poll()` | One step. Call it on every pass of `appMain`. |
 | `net_ahead_on()` | (V210) From now on, the next XON goes as soon as a packet's header comes in (one XON ahead), so the next packet follows on the line with no gap. Links `vrahead.c` (about 200 bytes); a program that never calls it is as before. See "Speed" below. |
@@ -228,12 +228,42 @@ the sockets' buffers (the CRC table, a packet, 4 x 1 KB to read,
 4 x 256 bytes to write, the host names). `intFirstVector` is vrnet's
 while it runs. Statistics are in `net_stats`.
 
+## Which UART is the modem
+
+A serial MIDI card has the same 16C550 as TexElec's card, and its
+scratch register answers the same test, so "the first UART found" is
+not always the modem (DECISIONS V710: a MIDI card below the modem's
+address was taken for it by every network program). `ser_probe()`
+(`vrprobe.s`) takes, in turn:
+
+1. the address the user chose: `MODEM.CFG` in `/VERANDA/.SYSTEM`, one
+   line, the address in four hexadecimal digits (`9F80`); a value below
+   `9F60` (`ser_save(0)` writes `9F00`) means none. Used if a UART
+   answers there. About this X16's Choose modem and Term's settings (A,
+   P) write it (`ser_save`);
+2. `$9FE0`, TexElec's factory address, if a UART answers there;
+3. the first UART at `$9F60-$9FF0` by `$10`; `ser_next(lo)` gives the
+   ones after it in the same order (`$9FE0` first, then the rest from
+   `$9F60`).
+
+`ser_how` says which (`SER_SAVED`, `SER_FACTORY`, `SER_SCAN`, `SER_NONE`).
+The probe sends nothing. With `net_start(0, ...)` and step 3, vrnet asks
+the modem as always (`AT` at the five rates, `ser_sync`); when nothing
+answers it moves on to the next UART (`ser_next`) and, when one
+answers, saves it in `MODEM.CFG`, so the next program goes straight
+there (V711). The rates are the modem's (divisors 8 to 96 for the
+card's 14.7456 MHz); a MIDI card's crystal (16 MHz in the emulator's
+card) gives 31250 baud at divisor 32, which none of them is, so the
+three bytes `AT` CR reach it at another rate, never as MIDI at its own.
+With `$9FE0` answering, nothing else is tried.
+
 ## The serial driver alone
 
 `vrser.h` is the driver itself (Veranda Term uses it directly): the
 UART polled from VERA's line interrupt into a ring in a RAM bank, the
-script back-end for tests, `ser_sync` (the modem's rate), the probe. Its
-header shows the calls in order.
+script back-end for tests, `ser_sync` (the modem's rate), the probe
+(above). Its header shows the calls in order. Its main-line half,
+`vrserc.s`, is assembly since V710 (it was `vrserc.c`), for room.
 
 ## Testing without the card
 
@@ -243,6 +273,11 @@ connections from the host; `-uartclock 14.7456` for the card's crystal.
 Options: `baud=` the rate it starts at, `cts`, `stall=<port>` (a host
 that never answers), `ctimeout=` (the modem's own connect timeout),
 `log=<file>` (every command it got). `tools/gate_net.sh` is the gate.
+The emulator's serial MIDI card, `-midicard 9F60 -sf2 <SoundFont>`,
+puts the same UART below the modem (`-uart 9F80 modem`): the gate's
+`midi` session and gate about's `midi` and `midife` (V710-V712); its
+console says "improper divisor" when a byte is written at a rate other
+than MIDI's (and drops it).
 
 That modem answers at once and its loop is never held. (V213)
 `tests/zimreal.py` is a closer one: Zimodem's own `readSerialStream`,

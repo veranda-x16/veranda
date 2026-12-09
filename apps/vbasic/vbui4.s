@@ -164,8 +164,15 @@ s_button:
 ;---------------------------------------------------------------
 ; icons, tiles, pictures, sprites, the clipboard
 ;---------------------------------------------------------------
-; ICON id, x, y, picture$, procedure | ICON OFF id
-s_icon:	lda vsp
+; ICON id, x, y, picture$, procedure | ICON OFF id (ICON DATA: Make
+; application's, V730)
+s_icon:	lda #TK_DATA
+	jsr tacc
+	bcc @i
+	PCALL skip_stmt
+	clc
+	rts
+@i:	lda vsp
 	pha
 	lda #<TX_OFF
 	jsr tword
@@ -187,7 +194,9 @@ s_icon:	lda vsp
 	jsr xap
 	pla
 	jsr xa_done
-	G8 d_icon
+	lda curw                ; (V780: the top window's on the foreground alone)
+	sta _vx_cw
+	G8 wz_icon
 	clc
 	rts
 ; ICONS CLEAR
@@ -216,7 +225,7 @@ s_tile:	lda #TK_DATA
 	.byte "n,n,s[n", 0
 	.addr d_tile
 s_bitmap:
-	jsr xspec8
+	jsr xspec8d
 	.byte "n,n,s", 0
 	.addr d_bitmap
 ; PICTURE$(file$) | PICTURE$(DATA)

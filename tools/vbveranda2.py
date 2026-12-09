@@ -27,6 +27,23 @@ MAXFILES = 3
 FILE_NOT_FOUND, INCOMPATIBLE, FILE_EXISTS, TOO_MANY_FILES, DOS_ERROR = 5, 14, 15, 16, 20
 PSTR, PROWS = 16, 160           # a picture's rows: 16 bytes, 160 of them at most (vbfile.s)
 SRAW = 512                      # a sprite's picture unpacked: 512 bytes at most (vbdlg.s)
+# (V731) a picture's characters: "#" and "." and a Look 3 icon's "K", "a"-"o"
+# (vbfile.s pxink: a colour dithered as tools/vicon.py alert_bits)
+PIC_CHARS = b'#.Kabcdefghijklmno'
+PIC_DITH = [16, 16, 14, 8, 16, 11, 5, 16, 16, 9, 11, 16, 11, 16, 8]
+PIC_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+
+
+def pic_ink(c, x, y):
+    """a picture's character c at column x, row y: the ink?"""
+    if c in b'#K':
+        return True
+    e = c - ord('a')
+    if not 0 <= e < 15:
+        return False
+    if e == 2:                  # "c": the drop shadow, a checker
+        return (x + y) & 1 == 0
+    return PIC_BAYER[(y & 3) * 4 + (x & 3)] >= PIC_DITH[e]
 FOLDERS = {1: '/DOCUMENTS', 2: '/VERANDA/APPS', 3: '/VERANDA/FONTS', 4: '/VERANDA', 5: '/VERANDA/.SYSTEM'}
 
 
@@ -503,6 +520,9 @@ class Veranda2Mixin:
         return s[0], s[1]
 
     def s_icon(self, nn):
+        if self.code[self.ip] == TK_DATA:      # (ICON DATA: Make application's, V730)
+            self.skip_stmt()
+            return
         items = []
         if self.x_word('OFF'):
             self.x_num(items)
@@ -647,7 +667,7 @@ class Veranda2Mixin:
                 raise self.kerr(FILE_NOT_FOUND)
             for ln in re.split(rb'\r\n?|\n', open(p, 'rb').read()):
                 ln = ln[:128]
-                if ln and not ln.strip(b'#.') and len(rows) < PROWS:
+                if ln and not ln.strip(PIC_CHARS) and len(rows) < PROWS:
                     rows.append(ln)
             if not rows:
                 raise self.Err(59)
@@ -664,10 +684,10 @@ class Veranda2Mixin:
             rows = [self.ditem()[:w] for _ in range(h)]
         wc = (w + 7) // 8
         raw = bytearray()
-        for r in rows:
+        for y, r in enumerate(rows):
             b = bytearray(wc)
             for i, c in enumerate(r[:w]):
-                if c == ord('#'):
+                if pic_ink(c, i, y):
                     b[i // 8] |= 0x80 >> (i % 8)
             raw += b
         out = bytes([wc, len(rows)]) + compact(bytes(raw))

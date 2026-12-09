@@ -11,9 +11,10 @@ Veranda.
 
 ![The Veranda desktop](img/desktop-icons.png)
 
-New in Veranda 1.0.6: Veranda Shop, Veranda Web, Console, Pictures and
-PDF, Shut down, a screen saver, folders for the programs, the same keys
-in every program and more. See [What's new](Whats-new.md).
+New in Veranda 1.0.8: Pixel Editor (icons, sprites, tiles, tile maps)
+and Veranda Asm on the X16, compiled VeraBASIC programs, an easier SDK,
+and a MIDI card no longer taken for the modem. In 1.0.7: many fixes and
+Quit Veranda asks first. See [What's new](Whats-new.md).
 
 ## Start here
 
@@ -45,7 +46,7 @@ in every program and more. See [What's new](Whats-new.md).
 | System | [Preferences](Preferences.md), [Disk Tools](Disk-Tools.md), [About this X16](About-this-X16.md), [Veranda Update](Veranda-Update.md), [Veranda Shop](Shop.md) (the optional programs), [Archive](Archive.md) (C64 GEOS disk images), [FontEd](FontEd.md) |
 | Music and video | [MOD Player](MOD-Player.md), [MIDI Player](MIDI-Player.md) (MIDI and ZSM), [Veranda Radio](Radio.md) (chip music, ZSM and MIDI from the web), [Veranda Composer](Veranda-Composer.md) (loops on the YM2151), [SID Player](SID-Player.md), [VIDKIT Player](VIDKIT-Player.md) (SPV video, WAV and ZCM audio) |
 | Games | [Solitaire](Solitaire.md), [Lighthouse Pinball](Lighthouse-Pinball.md), [Harbour Walls](Harbour-Walls.md), [geoChess](geoChess.md) |
-| Programming | [VeraBASIC](VeraBASIC.md), [Veranda Console](Console.md) (BASIC at once, DOS commands) |
+| Programming | [VeraBASIC](VeraBASIC.md), [Veranda Console](Console.md) (BASIC at once, DOS commands), [Veranda Asm](Veranda-Asm.md) (65C02 assembly into Veranda programs) |
 
 The programs of the last three rows (and Veranda Chat, Claude, Ask,
 Gemini and Gopher) are **optional**: a release's main package leaves
@@ -83,7 +84,7 @@ Veranda can go online through TexElec's Serial & ESP32 Network Card
 
 ## About this manual
 
-This manual describes **Veranda 1.0.6**, with the
+This manual describes **Veranda 1.0.8**, with the
 **Sunroom** look (the default style).
 
 Veranda is MIT-licensed. Copyright (c) 2026 Marcin Spoczynski.

@@ -8,13 +8,35 @@ build it, or change it, start here.
 - **VeraBASIC** is the easiest way: a BASIC with Veranda's windows,
   menus and files. See [the VeraBASIC manual](../vbasic/manual/README.md)
   and its [tutorial](../vbasic/manual/tutorial.md).
-- **The SDK** (C with cc65, or assembly):
+- **The SDK** (C with cc65, or assembly): start with the
+  [quick start](../../sdk/docs/QUICKSTART.md): `make sdk`, then
+  `python3 build/sdk/tools/newapp.py "My App"` makes and builds a new
+  program from the C template (a window, a menu bar with About and
+  Quit, drawing, the Open and Save dialog, its icons). Then
   [sdk/docs/README.md](../../sdk/docs/README.md) and the programming
   guide [sdk/docs/GUIDE.md](../../sdk/docs/GUIDE.md).
+- **Checking a program file**: `vpack.py --check "My App.cvt"` says in
+  plain words what Veranda will find in it (errors, warnings, notes).
+- **On the X16 itself**: [Veranda Asm](Veranda-Asm.md) assembles
+  65C02 source in ca65's syntax into a Veranda program, with the API
+  built in.
 - **The API**: every call, variable and constant in
   [docs/API.md](../API.md), generated from `api/veranda.api`.
 - **The file and application format** (`.cvt` files, the info block,
   tiles, colour icons, overlays): [docs/APPFORMAT.md](../APPFORMAT.md).
+- **Your program's icons**: `vpack.py -o out.cvt --icon3 icon.txt
+  --icon16 small.txt prog.cvt` adds a 32 x 32 colour icon and a
+  16 x 16 one for the list and small icons. Without `--icon16` the
+  small one is made from the colour icon. On the X16 itself,
+  [Pixel Editor](Pixel-Editor.md) draws these icons and puts them into
+  a program's `.cvt` the same way.
+- **Icons from a picture**: `veranda-icon.py logo.png` (in the SDK's
+  tools; Python with Pillow) makes all three icons from a PNG, JPEG,
+  GIF, BMP or WebP, with a preview; `--apply prog.cvt` puts them in.
+  Without arguments it opens a small window.
+- **Sprites and tiles**: [Pixel Editor](Pixel-Editor.md) saves raw VERA
+  data, palettes and tile maps, and exports them as C arrays or BASIC
+  DATA lines: the formats are in [docs/PIXELFMT.md](../PIXELFMT.md).
 - **The network** for programs (`vrnet`: TCP through the Wi-Fi modem):
   [docs/NET.md](../NET.md).
 - **AI help on a program's text** (ask Veranda Ask to rewrite,

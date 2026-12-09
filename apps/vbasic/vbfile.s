@@ -65,6 +65,7 @@ fgh:	.res 1                  ; PICTURE$(file$): the file, its bytes read ahead
 fgn:	.res 1
 fgp:	.res 1
 fgbuf:	.res 64
+pdt:	.res 1                  ; (pxink)
 praw:	.res PSTR * PROWS       ; a picture's rows
 
 .segment "OVERLAY9"
@@ -1081,7 +1082,8 @@ f9_document:
 ; BitmapUp reads it: repeats of 3-127, runs of up to 91 bytes as they are;
 ; tools/vbveranda2.py compact packs the same bytes)
 ;---------------------------------------------------------------
-; PICTURE$(file$) (t3 1) | PICTURE$(DATA): rows of "#" and "."
+; PICTURE$(file$) (t3 1) | PICTURE$(DATA): rows of "#" and "." (V731:
+; "K" and "a"-"o" too, pxink)
 f9_picture:
 	jsr pclear
 	lda t3
@@ -1155,8 +1157,8 @@ setrow:	lda pqb
 	cpy plim
 	beq @r
 	lda sbufa,y
-	cmp #'#'
-	bne @n
+	jsr pxink
+	bcc @n
 	tya
 	lsr a
 	lsr a
@@ -1176,8 +1178,65 @@ setrow:	lda pqb
 @r:	rts
 bits:	.byte $80, $40, $20, $10, $08, $04, $02, $01
 
+; (V731) the character a, column y of row pqb: carry set for the ink: "#"
+; and "K"; a colour of a Veranda Look 3 icon ("a"-"o", an icon file of
+; the icon editor) dithered as the SDK's alert icons (tools/vicon.py
+; alert_bits: its brightness against the 4 x 4 Bayer matrix; "c", the
+; drop shadow, a checker); else none
+pxink:	cmp #'#'
+	beq @y
+	cmp #'K'
+	beq @y
+	sec
+	sbc #'a'
+	cmp #15
+	bcs @no
+	tax
+	cpx #2
+	beq @sh
+	lda pqb
+	and #3
+	asl a
+	asl a
+	sta pdt
+	tya
+	and #3
+	ora pdt
+	phx
+	tax
+	lda pbayer,x
+	plx
+	cmp pdith,x             ; (its matrix entry at least the colour's)
+	rts
+@sh:	tya
+	clc
+	adc pqb
+	lsr a
+	bcs @no
+@y:	sec
+	rts
+@no:	clc
+	rts
+; a row's character: carry clear for "#", ".", "K", "a"-"o"
+pxok:	cmp #'#'
+	beq @ok
+	cmp #'.'
+	beq @ok
+	cmp #'K'
+	beq @ok
+	sec
+	sbc #'a'
+	cmp #15
+	rts
+@ok:	clc
+	rts
+; the colours' least matrix entry for the ink (16: never)
+pdith:	.byte 16, 16, 14, 8, 16, 11, 5, 16, 16, 9, 11, 16, 11, 16, 8
+pbayer:	.byte 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5
+
 ; PICTURE$(file$): every line of only "#" and "." a row (tile.txt's
-; "colour" line left out); the width the longest
+; "colour" line left out), (V731) or "K" and "a"-"o" too (a Look 3 icon
+; file: its "icon" and "for" lines left out); the width the longest
 pfile:	LoadW r0, sbufb
 	lda #'r'
 	jsr FOpen
@@ -1215,16 +1274,14 @@ pfile:	LoadW r0, sbufb
 	beq @bad
 	jmp pack
 @bad:	ERR E_PICT
-; the line in sbufa (t0): a row if it is only "#" and "."
+; the line in sbufa (t0): a row if it is only "#", ".", "K", "a"-"o"
 prow1:	ldx t0
 	beq @r
 	ldy #0
 @c:	lda sbufa,y
-	cmp #'#'
-	beq @n
-	cmp #'.'
-	bne @no
-@n:	iny
+	jsr pxok
+	bcs @no
+	iny
 	cpy t0
 	bne @c
 	lda pqb

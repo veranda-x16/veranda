@@ -14,9 +14,10 @@ The network programs: [Term](Term.md), [Veranda FTP](Veranda-FTP.md),
 
 - The card's serial port for the ESP32 is at address **`$9FE0`** from
   the factory. Its DIP switches can move it to another 16-byte range
-  from `$9F60` to `$9FF0`. The network programs look for it in all ten
-  places, from `$9F60` up. Term uses its own setting (`$9FE0` at first;
-  Settings, key P, looks for the card).
+  from `$9F60` to `$9FF0`. The network programs use the port chosen in
+  About this X16 or Term, else `$9FE0`, else the first found (the next
+  while the modem is silent). With a MIDI card (the same chip), choose
+  the modem's port.
 - The card's crystal is 14.7456 MHz. This is Term's default.
 - Veranda finds the modem's speed by itself: it says `AT` at 115200,
   57600, 38400, 19200 and 9600 baud until the modem answers.

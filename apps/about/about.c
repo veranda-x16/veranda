@@ -14,12 +14,17 @@
    the programs aside, this program's, the rest (fonts, the desktop's
    picture lent), free. The SD card: its name and free space as the DOS
    lists them, its partition's size from its sectors (sysui's card.c).
-   The network card: a 16C550 UART found where TexElec's card puts one
-   (vrser.h's ser_probe); nothing is sent to it unless "Ask the modem" is
-   chosen: then "AT" at the rates Zimodem may be at, and "ATI" at the one
-   that answered, the firmware's lines shown (no ATB, no ATZ, no profile:
-   the modem is left as it was). The clock and the time since the last
-   reset (the KERNAL's jiffies).
+   The network card: the UART every network program takes for the modem
+   (vrser.h's ser_probe: the address chosen, else $9FE0, else the first
+   found; V712) and why, and every other UART at $9F60-$9FF0 (a serial
+   MIDI card has the same chip: "a serial card"); Choose modem saves the
+   next one as every program's modem, then none ("automatic"). Nothing is
+   sent to a UART unless "Ask the modem" is chosen: then "AT" at the rates
+   Zimodem may be at, and "ATI" at the one that answered, the firmware's
+   lines shown (no ATB, no ATZ, no profile: the modem is left as it was);
+   when the UART was only the first found and nothing answers, the next
+   UART is asked, and one that answers is saved (as vrnet does, V711).
+   The clock and the time since the last reset (the KERNAL's jiffies).
 
    The clock, the memory and the uptime are drawn again every second;
    Refresh reads everything again; Copy puts all of it on the clipboard
@@ -359,19 +364,59 @@ static void sdcard(void)
 
 /*---------------------------------------------------------------- the network card */
 unsigned char ab_uart;                  /* the UART's address - $9F00, 0 none */
+unsigned char ab_hunt;                  /* (V712) 1: the first found, the next asked if it is silent; 2: moved on; 3: that one answered */
+static unsigned char ab_how;
+static const char *const how[4] = { "", ": the modem (saved)", ": the modem (TexElec's factory address)", ": the modem? (the first found)" };
 
 static void uart(void)
 {
-    char *p;
-    ab_uart = ab_bank ? ab_uart : ser_probe();
+    char *p = val[L_UART];
+    unsigned char lo, n = 0;
+    if (!ab_bank) {
+        ab_uart = ser_probe();
+        ab_how = ser_how;
+        ab_hunt = ab_how == SER_SCAN;
+    }
     if (!ab_uart) {
-        strcpy(val[L_UART], "none found (no UART at $9F60-$9FF0)");
+        strcpy(p, "none found (no UART at $9F60-$9FF0)");
         return;
     }
-    p = val[L_UART];
-    strcpy(p, "a UART (16C550) at ");
-    ui_hex(p + strlen(p), 0x9F00 + ab_uart, 4);
-    strcat(p, ab_uart == 0xE0 ? ": TexElec's network card, its modem" : ": a serial or network card");
+    p = ui_hex(p, 0x9F00 + ab_uart, 4);
+    strcpy(p, how[ab_how]);
+    p += strlen(p);
+    /* the others (V712: a MIDI card's among them) */
+    for (lo = ser_next(0); lo; lo = ser_next(lo)) {
+        if (lo == ab_uart)
+            continue;
+        if (p > val[L_UART] + VLEN - 22)
+            break;
+        strcpy(p, n++ ? " " : "; ");
+        p = ui_hex(p + strlen(p), 0x9F00 + lo, 4);
+    }
+    if (n)
+        strcpy(p, n > 1 ? ": serial cards" : ": a serial card");
+}
+
+/* (V712) the next UART saved as every program's modem; after the last,
+   none (the probe's choice again) */
+void ab_choose(void)
+{
+    unsigned char s = ser_saved(), lo;
+    if (ab_bank)
+        return;
+    lo = ser_next(s);
+    if (!s || !ser_at(s))
+        lo = ser_next(0);
+    if (ser_save(lo)) {
+        ui_message("MODEM.CFG was not written.", "(/VERANDA/.SYSTEM)");
+        return;
+    }
+    uart();
+    draw_line(L_UART);
+    ui_status(lo ? "Saved: every program takes this UART for the modem" : "Automatic: the factory address, else the first found", 0);
+#ifdef AB_TEST
+    tlog(L_UART);
+#endif
 }
 
 /* the modem asked: "AT" at each rate until OK or ERROR, then "ATI" */
@@ -396,6 +441,17 @@ static void net_end(const char *why)
     if (why)
         strcpy(val[L_MODEM], why);
     draw_line(L_MODEM);
+    /* (V712) the UART that answered after the first found was silent:
+       every program's modem (saved with the UART off: no file while the
+       modem talks, the polls held up meanwhile lose its bytes) */
+    if (ab_hunt == 3) {
+        ser_save(ab_uart);
+        uart();
+        draw_line(L_UART);
+#ifdef AB_TEST
+        tlog(L_UART);
+#endif
+    }
     live();                             /* (its bank given back) */
 #ifdef AB_TEST
     tlog(L_MODEM);
@@ -455,6 +511,8 @@ static void net_line(void)
         return;
     if (ab_net == N_AT) {
         if (!strcmp(nl, "OK") || !strcmp(nl, "ERROR")) {
+            if (ab_hunt == 2)
+                ab_hunt = 3;            /* (V712) found: saved at the end */
             ab_net = N_INFO;
             strcpy(val[L_MODEM], "(no firmware line)");
             send("ATI\r");
@@ -494,8 +552,16 @@ static void net_tick(void)
     }
     if (ab_net == N_AT && ser_frames - t0 > 30) {
         if (++nrate == sizeof rates / sizeof rates[0]) {
-            net_end("no answer at 115200 to 9600 baud");
-            return;
+            /* (V712) only the first UART found: the next one asked */
+            if (ab_hunt && (c = ser_next(ab_uart)) != 0) {
+                ab_hunt = 2;
+                ab_uart = c;
+                ser_open(c, ser_div(SER_X14, rates[0]), 0);
+                nrate = 0;
+            } else {
+                net_end("no answer at 115200 to 9600 baud");
+                return;
+            }
         }
         at_try();
     } else if (ab_net == N_INFO && ser_frames - t0 > 120)
@@ -524,8 +590,8 @@ static void clock_(void)
 }
 
 /*---------------------------------------------------------------- the window */
-static const struct btn tools[] = { { 1, 10, "Refresh" }, { 12, 8, "Copy" }, { 21, 17, "Ask the modem" } };
-#define NTOOLS 3
+static const struct btn tools[] = { { 1, 10, "Refresh" }, { 12, 8, "Copy" }, { 21, 17, "Ask the modem" }, { 39, 16, "Choose modem" } };
+#define NTOOLS 4
 
 static void draw_all(void)
 {
@@ -606,7 +672,7 @@ unsigned int ab_copy(void)
 }
 
 /*---------------------------------------------------------------- menus */
-static void m_about(void), m_quit(void), m_copy(void), m_refresh(void), m_ask(void);
+static void m_about(void), m_quit(void), m_copy(void), m_refresh(void), m_ask(void), m_choose(void);
 
 struct item { const char *text; unsigned char type; void *p; };
 struct menu1 { unsigned char top, bottom; unsigned int left, right; unsigned char flags; struct item i[1]; };
@@ -618,12 +684,13 @@ static struct menu2 mapp = { 14, 14 + 2 * IH, 0, 0, VERTICAL | 2, {
     { "About this X16...", MENU_ACTION, m_about }, { "\x1f" "Quit\tCtrl Q", MENU_ACTION, m_quit } } };
 static struct menu1 medit = { 14, 14 + IH, 0, 0, VERTICAL | 1, {
     { "Copy all\tC", MENU_ACTION, m_copy } } };
-static struct menu2 mview = { 14, 14 + 2 * IH, 0, 0, VERTICAL | 2, {
-    { "Refresh\tR", MENU_ACTION, m_refresh }, { "\x1f" "Ask the modem (ATI)", MENU_ACTION, m_ask } } };
+static struct menu3 mview = { 14, 14 + 3 * IH, 0, 0, VERTICAL | 3, {
+    { "Refresh\tR", MENU_ACTION, m_refresh }, { "\x1f" "Ask the modem (ATI)", MENU_ACTION, m_ask },
+    { "Choose the modem's UART", MENU_ACTION, m_choose } } };
 static struct menu3 mbar = { 0, 14, 0, 0, HORIZONTAL | UN_CONSTRAINED | 3, {
     { "About this X16", SUB_MENU, &mapp }, { "Edit", SUB_MENU, &medit }, { "View", SUB_MENU, &mview } } };
 static const char *const barnames[3] = { "About this X16", "Edit", "View" };
-static const char *const longest[3] = { "About this X16...", "Copy all\tC", "Ask the modem (ATI)" };
+static const char *const longest[3] = { "About this X16...", "Copy all\tC", "Choose the modem's UART" };
 static unsigned int *const lefts[3] = { &mapp.left, &medit.left, &mview.left };
 static unsigned int *const rights[3] = { &mapp.right, &medit.right, &mview.right };
 unsigned int barx[3], barl[3];
@@ -644,6 +711,7 @@ static void m_quit(void) { GotoFirstMenu(); ab_quit(); }
 static void m_copy(void) { GotoFirstMenu(); ab_copy(); }
 static void m_refresh(void) { GotoFirstMenu(); ab_refresh(); }
 static void m_ask(void) { GotoFirstMenu(); ab_ask(); }
+static void m_choose(void) { GotoFirstMenu(); ab_choose(); }
 
 static void press(void)
 {
@@ -655,6 +723,7 @@ static void press(void)
         case 0: ab_refresh(); break;
         case 1: ab_copy(); break;
         case 2: ab_ask(); break;
+        case 3: ab_choose(); break;
         }
     }
 }

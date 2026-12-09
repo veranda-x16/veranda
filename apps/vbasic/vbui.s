@@ -343,12 +343,16 @@ xspec8:	ldx #1
 	bra xsp
 xspec9:	ldx #2
 	bra xsp
+xspecd:	ldx #$10                ; (V781) a drawing: clipped by the windows over it
+	bra xsp
+xspec8d: ldx #$11
+	bra xsp
 xfspec:	ldx #$80
 	bra xsp
 xfspec8: ldx #$81
 	bra xsp
 xfspec9: ldx #$82
-; x: bit 7 a function, bits 0-1 the overlay (7, 8, 9); a function's spec
+; x: bit 7 a function, bit 4 a drawing, bits 0-1 the overlay (7, 8, 9); a function's spec
 ; may start with '$' (its result a string: sbufa, t0) or '%' (24 bits:
 ; ac0-ac2)
 xsp:	pla                     ; the spec - 1
@@ -435,27 +439,33 @@ xsp:	pla                     ; the spec - 1
 	jsr xa_done
 	bra @g
 @f:	jsr xa_func
-@g:	lda mx                  ; the overlay's routine (7, 8: with WINDOW USE's clip)
-	sta r14
+@g:	lda mx                  ; the overlay's routine (7, 8: with WINDOW USE's clip,
+	sta r14                 ; through overlay 8's wz_run: V780, V781)
 	lda mx+1
 	sta r14+1
 	pla
 	pha
+	tax
+	and #$10
+	sta _vx_wl
+	txa
 	and #3
-	beq @o7
-	cmp #1
-	beq @o8
+	cmp #2
+	bcc @o78
 	lda #<g9run
 	ldx #>g9run
 	ldy _vx_ovl9
 	bra @go
-@o8:	lda #<g8run
-	ldx #>g8run
+@o78:	ldy _vx_ovl7
+	tax
+	beq @o7
 	ldy _vx_ovl8
-	bra @go
-@o7:	lda #<g7run
-	ldx #>g7run
-	ldy _vx_ovl7
+@o7:	sty _vx_wb
+	lda curw
+	sta _vx_cw
+	lda #<wz_run
+	ldx #>wz_run
+	ldy _vx_ovl8
 @go:	jsr bcall
 	pla
 	bmi @fr
@@ -1314,9 +1324,17 @@ s_window:
 	sta wtitle,x
 	sta sbufb,y
 @t2:	jsr ui_on
+	jsr wisopen             ; (V780: on top of the others)
+	lda #0
+	rol a
+	sta t1
+	lda mk
+	sta t0
+	G8 wz_open
 	lda mk
 	sta t0
 	G7 o1_win
+	G8 wz_idle
 	lda mk
 	clc
 	adc #OT_WOPEN
@@ -1359,8 +1377,17 @@ w_title:
 	bcc @r
 	lda mk
 	sta t0
-	G7 o1_wtitle
+	lda #<o1_wtitle
+	ldx #>o1_wtitle
+	jsr wchrome
 @r:	clc
+	rts
+; the chrome's routine a/x (overlay 7) for window t0, on its visible part
+; (V781: overlay 8's wz_chrome)
+wchrome:
+	sta r14
+	stx r14+1
+	G8 wz_chrome
 	rts
 ; carry set if window mk is open
 wisopen:
@@ -1382,7 +1409,9 @@ w_status:
 	jsr xa_done
 	jsr wopen
 	sta t0
-	G7 o1_wstatus
+	lda #<o1_wstatus
+	ldx #>o1_wstatus
+	jsr wchrome
 	clc
 	rts
 
@@ -1409,7 +1438,9 @@ wbf:	sta mj
 	jsr wtitle_b
 	lda mk
 	sta t0
-	G7 o1_wtitle
+	lda #<o1_wtitle
+	ldx #>o1_wtitle
+	jsr wchrome
 	clc
 	rts
 
@@ -1548,6 +1579,7 @@ x8:	stz mw+1
 	ldx mw+1
 	rts
 
+.ifdef VB_IDE
 ; WINDOW CLOSE #w: erased to the desk
 w_close:
 	lda t0
@@ -1648,6 +1680,61 @@ w_close:
 	jmp origin0
 @r:	clc
 	rts
+
+.else
+;WINDOW CLOSE #w: what it covered back (V780: overlay 8's wz_close; the
+; windows under it whose chrome comes again: drawn here, with their titles)
+w_close:
+	lda t0
+	sta lgsub
+	jsr xh
+	pla
+	jsr xa_done
+	jsr wopen
+	sta mk
+	sta t0
+	G8 wz_close             ; (x = wz_rep)
+	stx mi
+	lda mk
+	clc
+	adc #OT_WOPEN
+	sta t0
+	stz t1
+	O1CALL o1_set
+	ldx #0                  ; the chrome of the windows it uncovered
+@c:	lda mi
+	and wbit,x
+	beq @n
+	phx
+	txa
+	jsr wtitle_b
+	plx
+	phx
+	stx t0
+	lda #<o1_win
+	sta r14
+	lda #>o1_win
+	sta r14+1
+	G8 wz_hole
+	plx
+@n:	inx
+	cpx #4
+	bne @c
+	lda mi
+	beq @k
+	G8 wz_colours
+	G8 wz_idle
+@k:	lda mk
+	inc a
+	cmp curw
+	bne @r
+	stz curw
+	jmp origin0
+@r:	clc
+	rts
+wbit:	.byte 1, 2, 4, 8
+
+.endif
 
 ; SCREEN FULL [title$]
 s_screen:
@@ -2125,28 +2212,28 @@ vv:	ldx #0
 ;---------------------------------------------------------------
 ; the statements and functions run in overlay 7, their arguments
 ;---------------------------------------------------------------
-s_cls:	jsr xspec
+s_cls:	jsr xspecd
 	.byte 0
 	.addr g_cls
 s_pattern:
 	jsr xspec
 	.byte "n", 0
 	.addr g_pattern
-s_box:	jsr xspec
+s_box:	jsr xspecd
 	.byte "n,n,n,n", 0
 	.addr g_box
 s_frame:
-	jsr xspec
+	jsr xspecd
 	.byte "n,n,n,n", 0
 	.addr g_frame
 s_invert:
-	jsr xspec
+	jsr xspecd
 	.byte "n,n,n,n", 0
 	.addr g_invert
-s_line:	jsr xspec
+s_line:	jsr xspecd
 	.byte "n,n,n,n[n", 0
 	.addr g_line
-s_plot:	jsr xspec
+s_plot:	jsr xspecd
 	.byte "n,n[n", 0
 	.addr g_plot
 s_scroll:
@@ -2157,7 +2244,7 @@ s_pointer:
 	jsr xspec
 	.byte "n", 0
 	.addr g_pointer
-s_text:	jsr xspec
+s_text:	jsr xspecd
 	.byte "n,n,s", 0
 	.addr g_text
 s_style:

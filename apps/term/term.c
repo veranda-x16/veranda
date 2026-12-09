@@ -1162,9 +1162,12 @@ int main(void)
 #ifdef TERM_TEST
     test_start();
 #endif
-    if (!cfg.backend && !ser_at(cfg.port)) {
+    /* (V713) the modem's address saved for every program (Term's own
+       A and P save it too) before TERM.CFG's; TERM.CFG's while a UART
+       answers there; else the probe's */
+    if (!cfg.backend) {
         b = ser_probe();
-        if (b)
+        if (b && (ser_how == SER_SAVED || !ser_at(cfg.port)))
             cfg.port = b;
     }
     nouart = ser_start();

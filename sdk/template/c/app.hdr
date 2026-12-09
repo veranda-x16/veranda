@@ -1,9 +1,16 @@
-# Veranda application header (tools/vpack.py)
+# The program's header: what the desktop knows about it (tools/vpack.py
+# reads this file and lists every key; "vpack.py --check" checks the result)
 name        = Hello C
 class       = HelloC
 version     = 1.0
 author      = You
-description = A Veranda application in C.
+description = A Veranda program in C: a window, menus, dots and files.
 mode        = 640x480
-api         = 1
+# the Veranda it needs: 10 is the API level of the SDK this was made with
+api         = 10
+# the icons: black and white (24 x 21), colour (32 x 32), small (16 x 16)
 icon        = icon.pbm
+icon3       = icon.txt
+icon16      = small.txt
+# its tile on the Veranda Look 2 desktop
+tile        = tile.txt

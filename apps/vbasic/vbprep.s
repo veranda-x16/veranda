@@ -1005,9 +1005,13 @@ scan_names:
 chk_add:
 	sta pk2
 	phx
-	lda nchk+1
-	cmp #$0A		; (2 banks: 2730 uses)
-	bcs @r
+	lda #$0A		; (2 banks: 2730 uses; V733: one bank, 1,280,
+	bit vt_mem		; when the RAM banks are short)
+	bpl @c2
+	lda #$05
+@c2:	cmp nchk+1
+	beq @r
+	bcc @r
 	; 6 * nchk
 	lda nchk
 	asl a
@@ -2615,6 +2619,7 @@ compile:
 	stz _vt_cb
 	stz _vt_lb
 	stz _vt_r0b
+	stz vt_mem
 	lda #2
 	sta _vt_err
 .ifdef VB_IDE
@@ -2725,6 +2730,23 @@ compile:
 	bcc @n1
 @n8:	lda #8
 @n1:	sta cn
+	sta ck2			; (its estimate)
+	; (V733) the work's banks first, a bank each and one for the uses;
+	; then record 1's run, as long as the estimate or as long as the
+	; banks left allow (at 512 KB the editor leaves 11: DECISIONS V733);
+	; then the uses' second bank, if there is one
+	ldx #0
+@a0:	phx
+	lda #1
+	jsr BankAlloc
+	plx
+	sta _vt_r2b,x		; (_vt_r2b, r3b, nb, ab, pb, cb, lb: in this order)
+	.assert _vt_lb = _vt_r2b + 6 .and _vt_cb = _vt_r2b + 5, error, "vbtok.s: the work's banks in order"
+	cmp #0
+	jeq @nomem
+	inx
+	cpx #7
+	bne @a0
 @a1:	lda cn
 	jsr BankAlloc
 	cmp #0
@@ -2735,48 +2757,30 @@ compile:
 @a2:	sta _vt_r1b
 	lda cn
 	sta _vt_r1n
-	lda #1
+	cmp ck2
+	bcs @a3
+	inc vt_mem		; (bit 0: fewer than its estimate)
+@a3:	lda #2			; the uses: two banks (2,730), else the one (1,280)
 	jsr BankAlloc
-	sta _vt_r2b
 	cmp #0
-	jeq @nomem
-	lda #1
-	jsr BankAlloc
-	sta _vt_r3b
-	cmp #0
-	beq @nomem
-	lda #1
-	jsr BankAlloc
-	sta _vt_nb
-	cmp #0
-	beq @nomem
-	lda #1
-	jsr BankAlloc
-	sta _vt_ab
-	cmp #0
-	beq @nomem
-	lda #1
-	jsr BankAlloc
-	sta _vt_pb
-	cmp #0
-	beq @nomem
-	lda #2
-	jsr BankAlloc
+	beq @a4
+	pha
+	lda _vt_cb
+	jsr BankFree
+	pla
 	sta _vt_cb
-	cmp #0
-	beq @nomem
-	lda #1
-	jsr BankAlloc
-	sta _vt_lb
-	cmp #0
-	beq @nomem
-	TCLOCK tclk0
+	bra @a5
+@a4:	lda #$80
+	tsb vt_mem
+@a5:	TCLOCK tclk0
 	lda #<tok_main
 	ldx #>tok_main
 	ldy _vt_ovl2
 	jsr bcall
 	TCLOCK tclk1
-	bra @free
+	lda vt_mem		; record 1 full in a run cut short: memory
+	and #2
+	beq @free
 @nomem:	lda #3
 	sta _vt_err
 @free:	; the work's banks back; the records' runs kept (an error: back too)
@@ -2949,9 +2953,15 @@ bfree:	cmp #0
 @r:	rts
 
 finish:	jsr chk_all
+	lda _vt_cb		; (V733) the uses checked: their banks back now,
+	jsr bfree		; and the lines' after the locals, so that
+	stz _vt_cb		; record 0's run finds room
 	jsr builtins
 	jsr sym_all
 	jsr locals_all
+	lda _vt_lb
+	jsr bfree
+	stz _vt_lb
 	lda vt_pe
 	beq @ok
 	jmp perr_text
@@ -3623,12 +3633,9 @@ rec0:	stz fbuf		; its size (3 bytes)
 	jsr BankAlloc
 	cmp #0
 	bne @c
-	lda #VE_PROGBIG
-	sta vt_e
-	stz vt_e+1
-	stz vt_e+2
-	jsr perr2
-	jmp perr_text
+	lda #3			; (V733) no banks for it: Not enough memory
+	sta _vt_err		; (compile), not "Line 0: Program too big"
+	rts
 @c:	sta _vt_r0b
 	lda fbuf
 	sta _vt_size

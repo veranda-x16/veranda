@@ -64,7 +64,7 @@ void ide_frame(void);
 #define TK_FONT vb_font
 #define TK_IOBUF 512
 #define TK_UNDO_BANKS 2
-#define TK_TYPES "VeraBASIC:BAS"
+#define TK_TYPES "BASIC:BAS"     /* (V790: "VeraBASIC" did not fit the filter button) */
 #define TK_UNTITLED "Untitled.bas"
 #define TK_TMPNAME "~VBASIC.TMP"
 #define TK_LINE_LEN 81                  /* (V640: its title kept within it, bars.c) */
@@ -134,6 +134,7 @@ void __fastcall__ xcall(unsigned char bank, void (*f)(void));
 /* main RAM's (main.c, vb.s, vbtok.s) */
 extern char vb_docname[70];             /* main.c's docname: the run's title */
 extern unsigned char vt_inmem, vt_src, vt_err, vt_recb[4];
+extern unsigned char vt_srct[8];         /* (V733) the text's banks for the tokenizer (cmd_export) */
 extern unsigned int vt_srclen, vt_after, vt_erl, vt_size[4];
 extern char vt_msg[80];
 extern unsigned char vb_errno, vb_state;

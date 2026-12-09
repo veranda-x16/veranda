@@ -135,7 +135,7 @@ rr:	ldx #0
 	bra @l
 @r:	rts
 
-both:	lda #ST_WR_FORE | ST_WR_BACK
+both:	lda _vx_db              ; (V780: the foreground alone for the top window)
 	sta dispBufferOn
 	rts
 
@@ -1771,10 +1771,9 @@ o1_wptr:
 	tax
 	pla
 	rts
-o1_pre:	jsr clip_end
-	lda dispBufferOn
+o1_pre:	lda dispBufferOn        ; (V781: the clip is overlay 8's wz_chrome's)
 	sta o1disp
-	lda #ST_WR_FORE | ST_WR_BACK
+	lda _vx_db
 	sta dispBufferOn
 	rts
 o1_post:

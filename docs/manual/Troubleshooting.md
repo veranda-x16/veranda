@@ -7,6 +7,7 @@ What the programs say, and what to check:
 | Message | What to check |
 |---|---|
 | "There is no serial card" (Term), "no network card" | The card is seated in its slot. Its DIP switches put it in one of the ten places from `$9F60` to `$9FF0` (the factory's is `$9FE0`). In Term: Settings, **P** looks for it. |
+| A MIDI card taken for the modem | About this X16: **Choose modem**. |
 | "The modem does not answer" | The ESP32 runs Zimodem. Turn the X16 off and on (Zimodem keeps its speed until it is powered off). Try About this X16 > **Ask the modem**. |
 | "Could not connect (refused, or no such host)" | The host's name and port. The Wi-Fi: in Term type `ATI2` to see the modem's IP address. For Gemini, Claude, Ask and Update from GitHub: your Zimodem must know `ATCS` (see [Network setup](Network-setup.md#4-tls-does-your-modem-know-atcs)). |
 | "No answer in 15 seconds", a server that stops sending for 30 seconds | The network or the server is slow or down. Try again later. |

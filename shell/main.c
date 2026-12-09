@@ -68,6 +68,7 @@ struct pin P;
 unsigned char npins, deskDirty, testing, dockMin;
 unsigned char allBack;                     /* (V570) win.c */
 unsigned char pinH;                        /* (V571) dir.c, look3.c */
+unsigned char ic3H;                        /* (V715) look3b.c's dir_info: the listed file, open (sort.s's ic3_own16) */
 
 unsigned char script[2048];                /* SHELL.TST */
 unsigned char *part;

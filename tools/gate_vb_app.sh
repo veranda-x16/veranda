@@ -11,6 +11,14 @@
 #    birdwatch.bas): the info block and the tile from its APP lines, the
 #    program back by vbasic.py list; one with a newer record form, which
 #    vbasic.py list refuses ("Made by a newer VeraBASIC")
+#    (V730) and its colour icon (APP ICON: docs/vbasic/examples/birdicon.txt)
+#    with the small icon reduced from it; Tea Timer (ICON DATA, 32 and 16
+#    rows) and tests/vbasic/appicon/sums.bas (APP ICON, APP ICON16 files)
+#    made by the editor too (sessions tea, sums) and compared, byte for
+#    byte but the date; the shell's Apps with the three, the icon view and
+#    the list, pixel for pixel their own icons (tests/apps_icons.py);
+#    (V733) Big Tea, Tea Timer with 60 SUBs more (16 KB of text), made by
+#    the editor at 512 KB (session big) and compared the same way
 # 2. the session (tests/vbasic/app_script.py: SHELL.TST for the shell's
 #    double clicks, real mouse packets for the programs) under ROM R49 at
 #    512 KB, a card in Veranda's layout: VeraBASIC opened with Bird
@@ -82,8 +90,9 @@ RUN="$OUT/run/VBRun.cvt"
 BW=docs/vbasic/examples/birdwatch.bas
 $PY tools/vbasic.py app "$BW" --run "$RUN" -o "$OUT/pc/Bird Watch.cvt" || fail "vbasic.py app"
 $PY tools/vpack.py --list "$OUT/pc/Bird Watch.cvt" > "$OUT/pc/list.txt" || fail "vpack.py --list"
-for want in "class        BirdWatch   V1.0" "author       Veranda" "flags        3" "documents    BRD" \
-		"description  Counts the birds at the feeder." "tile         sky, 123 ink pixels"; do
+for want in "class        BirdWatch   V1.0" "author       Veranda" "flags        43" "documents    BRD" \
+		"description  Counts the birds at the feeder." "tile         sky, 123 ink pixels" \
+		"icon3        14 tiles, 129 ink pixels" "icon16       4 tiles, 72 ink pixels"; do
 	grep -q "^$want" "$OUT/pc/list.txt" || fail "the application's info block: no '$want' ($OUT/pc/list.txt)"
 done
 $PY tools/vbasic.py list "$OUT/pc/Bird Watch.cvt" > "$OUT/pc/back.bas" || fail "vbasic.py list (an application)"
@@ -101,8 +110,40 @@ d[3:19] = b'Newer'.ljust(16, b'\xa0')
 open(sys.argv[2], 'wb').write(d)
 EOF
 $PY tools/vbasic.py list "$OUT/pc/Newer.cvt" >/dev/null 2>"$OUT/pc/newer.txt" && fail "vbasic.py list read a newer application"
-ok "vbasic.py app: Bird Watch's info block (class, author, flags, BRD, description) and its tile (SKY) from its"
-ok "  APP lines; vbasic.py list gives the program back (its canonical form)"
+# (V730) Tea Timer: ICON DATA, 32 rows of 32 then 16 of 16; Sums: APP ICON
+# and APP ICON16, files next to it (CR LF, the icon editor's head lines)
+TT=docs/vbasic/examples/teatimer.bas
+SU=tests/vbasic/appicon/sums.bas
+$PY tools/vbasic.py app "$TT" --run "$RUN" -o "$OUT/pc/Tea Timer.cvt" || fail "vbasic.py app (Tea Timer)"
+$PY tools/vbasic.py app "$SU" --run "$RUN" -o "$OUT/pc/Sums.cvt" || fail "vbasic.py app (Sums)"
+for a in "Tea Timer:flags        43:icon3        12 tiles, 162 ink pixels:icon16       4 tiles, 66 ink pixels" \
+		"Sums:flags        43:icon3        15 tiles, 157 ink pixels:icon16       4 tiles, 67 ink pixels"; do
+	IFS=: read n w1 w2 w3 <<< "$a"
+	$PY tools/vpack.py --list "$OUT/pc/$n.cvt" > "$OUT/pc/list-$n.txt" || fail "vpack.py --list ($n)"
+	for want in "$w1" "$w2" "$w3"; do
+		grep -q "^$want" "$OUT/pc/list-$n.txt" || fail "$n: no '$want' ($OUT/pc/list-$n.txt)"
+	done
+done
+ok "vbasic.py app: Bird Watch's info block (class, author, flags, BRD, description), its tile (SKY) and (V730) its"
+ok "  colour icon (APP ICON, a file) and the small icon reduced from it, from its APP lines; vbasic.py list gives"
+ok "  the program back (its canonical form); Tea Timer's icons from ICON DATA (32 and 16 rows), Sums' from"
+ok "  APP ICON and APP ICON16 files"
+# (V733) Big Tea: Tea Timer and 60 SUBs more, 16 KB of text (the editor's
+# limit at 512 KB, DECISIONS V733; before it every program of about 5 KB
+# or more got "Line 0: Program too big" there)
+$PY - "$TT" "$OUT/pc/Big Tea.bas" <<'EOF' || fail "Big Tea.bas"
+import sys
+t = open(sys.argv[1]).read().replace('APP NAME "Tea Timer", CLASS "TeaTimer"', 'APP NAME "Big Tea", CLASS "BigTea"')
+assert 'APP NAME "Big Tea"' in t
+for i in range(1, 61):
+    t += ('\nSUB Extra%d(n)\n  total = 0\n  FOR k = 1 TO n\n    total = total + k * %d\n  NEXT k\n'
+          '  msg$ = "Extra %d: " + STR$(total)\n  IF total > 1000 THEN msg$ = msg$ + " (big)"\n'
+          '  WINDOW STATUS #1, msg$, TIME$\nEND SUB\n') % (i, i, i)
+assert 16000 <= len(t) <= 16600, len(t)
+open(sys.argv[2], 'w').write(t)
+EOF
+$PY tools/vbasic.py app "$OUT/pc/Big Tea.bas" --run "$RUN" -o "$OUT/pc/Big Tea.cvt" || fail "vbasic.py app (Big Tea)"
+BIGN=$(wc -c < "$OUT/pc/Big Tea.bas")
 
 # 2. the sessions: $1 name, $2 how (full|make|apps|newer), $3 sd|-
 card() {
@@ -113,6 +154,11 @@ card() {
 	cp "$OUT/ide/ide/VeraBASIC.cvt" "$C/VERANDA/APPS/"
 	cp "$RUN" "$C/VERANDA/APPS/VeraBASIC Run.cvt"
 	cp "$TOP/$BW" "$C/DOCUMENTS/Bird Watch.bas"
+	cp "$TOP/docs/vbasic/examples/birdicon.txt" "$C/DOCUMENTS/"
+	cp "$TOP/$TT" "$C/DOCUMENTS/Tea Timer.bas"
+	cp "$TOP/$SU" "$C/DOCUMENTS/Sums.bas"
+	cp "$TOP/tests/vbasic/appicon/sumsicon.txt" "$TOP/tests/vbasic/appicon/sumssmall.txt" "$C/DOCUMENTS/"
+	case "$C" in */s/big/card) cp "$OUT/pc/Big Tea.bas" "$C/DOCUMENTS/";; esac
 	printf '42\n' > "$C/DOCUMENTS/Garden.brd"
 }
 session() {
@@ -167,24 +213,29 @@ exit' > "$C/app.ms"
 		$PY "$TOP/tools/vcard.py" get "$d/sd/sd.img" "/DOCUMENTS/Sightings.brd" "$d/Sightings.brd" >/dev/null 2>&1 || true
 		rm -f "$d/sd/sd.img"
 	else
-		(cd "$C" && SDL_VIDEODRIVER=dummy timeout -s INT 400 "$EMU" -rom "$R49" -prg VERANDA.PRG -run \
+		(cd "$C" && SDL_VIDEODRIVER=dummy timeout -s INT 400 "$EMU" -rom "$R49" -ram 512 -prg VERANDA.PRG -run \
 			-warp -sound none -echo -dump V -mousescript mouse.txt > console.raw 2>&1) || true
 		tr '\r' '\n' < "$C/console.raw" > "$d/console.txt"
 		[ -f "$C/dump.bin" ] && cp "$C/dump.bin" "$d/"
-		[ -f "$C/VERANDA/APPS/Bird Watch.cvt" ] && cp "$C/VERANDA/APPS/Bird Watch.cvt" "$d/"
+		for a in "Bird Watch" "Tea Timer" Sums "Big Tea"; do
+			[ -f "$C/VERANDA/APPS/$a.cvt" ] && cp "$C/VERANDA/APPS/$a.cvt" "$d/"
+		done
 		[ -f "$C/DOCUMENTS/Sightings.brd" ] && cp "$C/DOCUMENTS/Sightings.brd" "$d/"
 		cp "$C/DOCUMENTS/Garden.brd" "$d/"
 	fi
 	return 0
 }
 export -f session card
-export OUT TOP EMU R49 PY RUN BW
+export OUT TOP EMU R49 PY RUN BW TT SU
 {
 	echo "full full -"
 	echo "make make -"
 	echo "apps apps -"
 	echo "newer newer -"
 	echo "help help -"
+	echo "tea save:Tea\\ Timer.bas -"
+	echo "sums save:Sums.bas -"
+	echo "big save:Big\\ Tea.bas -"
 	[ "${VB_SD:-1}" != 0 ] && echo "fullsd full sd"
 } > "$OUT/sessions.txt"
 xargs -P 5 -L 1 bash -c 'session "$@"' _ < "$OUT/sessions.txt" || true
@@ -225,6 +276,51 @@ if [ "${VB_SD:-1}" != 0 ]; then
 	check_full fullsd
 	ok "the same session on an SD card image"
 fi
+# (V730) the editor's Tea Timer and Sums equal vbasic.py app's: the icons
+# from ICON DATA, from APP ICON and APP ICON16's files read on the card,
+# packed (and Bird Watch's above: reduced) by vbicon.s as by mkicons3.py
+for n in "Tea Timer:tea" "Sums:sums" "Big Tea:big"; do
+	a=${n%%:*} s=${n##*:}
+	[ -f "$OUT/s/$s/dump.bin" ] || { tail -20 "$OUT/s/$s/console.txt"; fail "$s: the session did not end (no dump)"; }
+	[ -f "$OUT/s/$s/$a.cvt" ] || fail "$s: Make application wrote no /VERANDA/APPS/$a.cvt"
+	$PY - "$OUT/s/$s/$a.cvt" "$OUT/pc/$a.cvt" <<'EOF' || fail "$s: the editor's $a.cvt is not vbasic.py app's"
+import sys
+sys.path.insert(0, 'tools')
+import vbapp
+a, b = open(sys.argv[1], 'rb').read(), open(sys.argv[2], 'rb').read()
+if not vbapp.same(a, b):
+    d = [i for i in range(min(len(a), len(b))) if a[i] != b[i]]
+    sys.exit('%d and %d bytes; they differ at %s' % (len(a), len(b), d[:12]))
+EOF
+done
+ok "(V730) the editor's Tea Timer.cvt (ICON DATA) and Sums.cvt (APP ICON, APP ICON16: files on the card) equal"
+ok "  vbasic.py app's, byte for byte but the date, as Bird Watch's (APP ICON, its small icon reduced); (V733)"
+ok "  Big Tea.cvt, $BIGN bytes of text, made at 512 KB (-ram 512) equals vbasic.py app's too"
+grep -a -q '^PANIC' "$OUT/s/big/console.txt" && fail "big: a panic"
+# the shell's Apps with the three: the icon view and the list, pixel for
+# pixel the icons they carry (tests/apps_icons.py)
+for v in icons:- list:name; do
+	R=$OUT/s/view-${v%%:*}
+	rm -rf "$R"
+	mkdir -p "$R/VERANDA/APPS" "$R/VERANDA/.SYSTEM" "$R/DOCUMENTS"
+	cp "$OUT/shsrc/SHELL.cvt" "$R/VERANDA/"
+	cp build/VERANDA.SYS build/VERANDA.PRG "$R/"
+	cp "$OUT/pc/Bird Watch.cvt" "$OUT/pc/Tea Timer.cvt" "$OUT/pc/Sums.cvt" "$R/VERANDA/APPS/"
+	vw=${v##*:}
+	$PY tests/apps_icons.py script "$R" 0 $([ "$vw" = - ] || echo "--view $vw") || fail "tests/apps_icons.py script"
+	(cd "$R" && SDL_VIDEODRIVER=dummy timeout -s INT 120 "$EMU" -rom "$R49" -prg VERANDA.PRG -run \
+		-warp -sound none -echo -dump V > console.txt 2>&1) || true
+	[ -f "$R/dump.bin" ] && grep -a -q "SHELL DONE" "$R/console.txt" || fail "view ${v%%:*}: the session did not end"
+	$PY "$SDK/tools/vram2png.py" --color "$R/dump.bin" "$OUT/${v%%:*}.png" >/dev/null || fail "vram2png ${v%%:*}"
+	if [ "$vw" = - ]; then
+		$PY tests/apps_icons.py pixels "$R/dump.bin" "$R/VERANDA/APPS" plain 0 > "$R/check.txt"
+	else
+		$PY tests/apps_icons.py small "$R/dump.bin" "$R/VERANDA/APPS" > "$R/check.txt"
+	fi || { cat "$R/check.txt"; fail "the made applications' icons in the shell (${v%%:*}): $OUT/${v%%:*}.png"; }
+	grep -q " 3 " "$R/check.txt" || { cat "$R/check.txt"; fail "view ${v%%:*}: not the three programs"; }
+done
+ok "  the shell's Apps with the three (icon view, list): each its own icons, pixel for pixel: $OUT/icons.png,"
+ok "  $OUT/list.png"
 for s in make apps newer help; do
 	[ -f "$OUT/s/$s/dump.bin" ] || { tail -20 "$OUT/s/$s/console.txt"; fail "$s: the session did not end (no dump)"; }
 	grep -a -q '^PANIC' "$OUT/s/$s/console.txt" && fail "$s: a panic"

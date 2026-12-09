@@ -266,8 +266,14 @@ def dock_item(i, n, w=640, h=480):
 
 
 def listing(dirs, files):
-    """the shell's order: folders, then files, each by name (case ignored)"""
-    return sorted(dirs, key=str.lower) + sorted(files, key=str.lower)
+    """the shell's order: folders, then files, each by name (case ignored;
+    '.' just below a space, V783: "Note.txt" before "Note book.txt")"""
+    return sorted(dirs, key=name_key) + sorted(files, key=name_key)
+
+
+def name_key(n):
+    """a name's place in the shell's order (sort.s cmpl)"""
+    return n.lower().replace('.', '\x1f')
 
 
 def write(out, parts):

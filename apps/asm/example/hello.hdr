@@ -1,0 +1,10 @@
+# Hello, Veranda Asm's example: its header (tools/vpack.py's form; Veranda Asm
+# reads <source>.hdr, else app.hdr, next to the source)
+name        = Hello
+class       = HelloAsm
+version     = 1.0
+author      = Veranda Asm
+description = A window and a menu, in 65C02 assembly.
+mode        = 640x480
+api         = 1
+icon3       = hello.icon

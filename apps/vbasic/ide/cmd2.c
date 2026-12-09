@@ -37,8 +37,14 @@ void do_ai(void)
 /* (V600: here, not in LOW) */
 void ide_redraw_menu(void)
 {
+    unsigned int x = mouseXPos, y = mouseYPosW;
     theme_menus();
     DoMenu(ide_menubar, 0);
+    asm("sei");                         /* (V782) the pointer stays where it was: DoMenu */
+    mouseXPos = x;                      /* puts it on the first title, and after Format, */
+    mouseYPosW = y;                     /* Check, Save program or Make application */
+    mouseYPos = y > 255 ? 255 : y;      /* it jumped to the menu bar */
+    asm("cli");
 }
 
 /*---------------------------------------------------------------
@@ -517,7 +523,10 @@ void fmt_answer(void)
         ide_logn(" ", vt_erl);
         break;
     case IA_LOAD:
-        message("The program could not start:", vt_msg);
+        if (vt_err == 3)                /* (V733) the tokenizer's banks: Check, Format, Save program, Make too */
+            message("Not enough memory (RAM banks) for a program", "this big (at 512 KB: about 16 KB of text).");
+        else
+            message("The program could not start:", vt_msg);
         p = tk_put_s(p, vt_msg);
         break;
     case IA_END:

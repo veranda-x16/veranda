@@ -32,12 +32,12 @@ unsigned char vbc_clipput(void)
 }
 
 /* ---- CLIPBOARD PICTURE: an area of the screen to the Photo Scrap ---- */
-static unsigned char px, pw;
+static unsigned char px, pw, rd;
 static unsigned int py;
 
 static void get_row(unsigned int y, unsigned char *row)
 {
-    dispBufferOn = ST_WR_BACK;
+    dispBufferOn = rd;
     ReadRow(vb_inbuf + 16, px, pw, py + y);
     memcpy(row, vb_inbuf + 16, pw);
 }
@@ -53,6 +53,8 @@ unsigned char vbc_photo(void)
     px = vb_inbuf[0];
     pw = vb_inbuf[1];
     py = vb_inbuf[2] | vb_inbuf[3] << 8;
+    rd = keep & ST_WR_BACK ? ST_WR_BACK : ST_WR_FORE;  /* (V780: the back screen, unless a
+                                           window drawn to the front only is on top) */
     for (y = py >> 3; y <= (py + (vb_inbuf[4] | vb_inbuf[5] << 8) - 1) >> 3; ++y)
         for (x = px; x < px + pw; ++x)
             any |= GetCardColor(x, y);

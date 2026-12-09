@@ -56,9 +56,28 @@ extern volatile unsigned int ser_saddr, ser_send, ser_logpos;
 unsigned int __fastcall__ ser_div(unsigned int x, unsigned int baud100);
 /* 1 if a 16C550's scratch register answers at $9F00 + lo */
 unsigned char __fastcall__ ser_at(unsigned char lo);
-/* the first UART in $9F60-$9FF0 by $10 (TexElec's card's DIP switches;
-   its DE9 port is 8 above), or 0 */
+/* (V710-V712, vrprobe.s) the modem's UART ($9F00 + it), or 0: the
+   address the user chose (ser_saved) if a UART answers there, else $9FE0
+   (TexElec's factory address), else the first UART at $9F60-$9FF0 by $10
+   (the card's DIP switches; its DE9 port is 8 above). ser_how says which.
+   A serial MIDI card has the same UART: nothing tells them apart without
+   asking the modem, which vrnet does (V711: with SER_SCAN, the next
+   UART when the modem does not answer, and that one saved) */
 unsigned char ser_probe(void);
+extern unsigned char ser_how;
+#define SER_NONE     0                  /* no UART */
+#define SER_SAVED    1                  /* the address chosen (MODEM.CFG) */
+#define SER_FACTORY  2                  /* $9FE0 */
+#define SER_SCAN     3                  /* the first of $9F60-$9FF0 */
+/* the next UART after $9F00 + lo in that order ($9FE0 first, then the
+   rest from $9F60; lo 0: the first); 0 none */
+unsigned char __fastcall__ ser_next(unsigned char lo);
+/* the address chosen for the modem: MODEM.CFG in the system's data
+   folder (VR_DATAPATH), the line "9FE0" ("9F00": none); 0 none */
+unsigned char ser_saved(void);
+/* lo saved as the modem's address for every program (0: "9F00", none
+   chosen); 0 ok */
+unsigned char __fastcall__ ser_save(unsigned char lo);
 /* the 16C550 at $9F00 + lo, 8N1 at divisor d, FIFOs on, DTR RTS OUT2;
    ier: its own interrupt (0: polled only, the default on TexElec's card,
    V94; 5: receive data and line status); the rings emptied; 0 ok, 1 no

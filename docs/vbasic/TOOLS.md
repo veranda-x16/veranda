@@ -28,7 +28,8 @@ bytes (G3).
 
     python3 -I vbasic.py check FILE.bas...
     python3 -I vbasic.py build FILE.bas -o OUT.cvt
-    python3 -I vbasic.py app FILE.bas [-o OUT.cvt] [--run RUN.cvt]
+    python3 -I vbasic.py app FILE.bas [-o OUT.cvt] [--run RUN.cvt] [--compiled]
+    python3 -I vbasic.py compile FILE.bas -o OUT.cvt [--report]
     python3 -I vbasic.py list FILE.cvt
     python3 -I vbasic.py import FILE.PRG [-o OUT.bas]
     python3 -I vbasic.py doc OUTDIR
@@ -36,7 +37,8 @@ bytes (G3).
     python3 -I vbasic.py dump FILE.bas
     python3 -I vbasic.py run FILE.bas|FILE.cvt [--rom ROM] [--input KEYS] [--log] [--trace] [--replay LOG] [--dir DIR]
 
-It needs `vbtokens.py`, `vbtokens_gen.py` and `vbrom.py` beside it, and
+It needs `vbtokens.py`, `vbtokens_gen.py`, `vbrom.py` and (to compile)
+`vbcomp.py` beside it, and
 for `build` the SDK's `vpack.py` and `vicon.py`. The exit status is 0
 when all went well, 1 on an error in the program, 2 on a wrong command
 line.
@@ -83,6 +85,21 @@ twelve, its info block and tile from the program's `APP` lines
 ([FORMAT.md](FORMAT.md) section 7.3; the manual's chapter 7). The output
 defaults to `<APP NAME>.cvt`; an error in an `APP` line is reported as
 `file:line: message`.
+
+### compile
+
+```
+vbasic.py compile Prog.bas -o Prog.cvt [--report]
+```
+
+A **compiled program document** (DECISIONS V760-V769,
+[COMPILE.md](COMPILE.md)): `build`'s four records and a fifth, native
+6502 code for the integer assignments, `IF`s, loops and `GOTO`s, which
+VeraBASIC Run runs in place of the interpreter; every other statement is
+handed to the interpreter. `--report` prints how many statements are
+native and why each other one is not. `vbasic.py app --compiled` makes a
+compiled application. The same source gives the same bytes (but the
+date in the file's directory entry).
 
 ### import
 
@@ -229,6 +246,7 @@ its canonical form differs from it. Gates `vb_spec` (G1, G2) and
 | `tools/gate_vb_tok.sh` | G3 on 893 programs, the tokenizer's speed, the core programs run from `.bas`, the shell's double clicks, long names | `mktokset.py`, `check_tok.py`, `vb_shell_script.py`, `shell/` |
 | `tools/gate_vb_ui.sh` | the Veranda extensions part 1: 19 programs (12 examples, the tutorial's 7 steps) played with the mouse and the keys, logs against `run --replay`, the events, the screens' goldens, put aside mid-loop, a menu while BASIC runs, the extensions chapter's listings | `ui_mouse.py` (`NAME.ms` to an x16emu `-mousescript`), `check_ui.py` (goldens), `ui/` |
 | `tools/gate_vb_files.sh` | the Veranda extensions part 2: files (63-character names), folders, the kernel's errors under `TRY`, `DIR$`, the dialog boxes and the Open and Save dialog played with the mouse, pictures, icons, sprites, tiles, the clipboard, the four example programs, the chapter's listings; each session's log against `run --replay --dir`, the folder Run left against the reference's, the Text Scrap as Veranda Edit writes it, the Photo Scrap; on the host folder and an SD card image; screenshots | `vb_session.sh` (a session), `vb_compare.sh` (log and folder), `vb_log.py` (the log out of the console: the DOS commands the emulator echoes), `check_files.py`, `ui_mouse.py` (`dialog N`), `files/` |
+| `tools/gate_vb_compile.sh` | the compiler (COMPILE.md): every core program, the manual's listings and the special ones compiled (the same bytes twice) and run by Run's test build against the reference, random programs interpreted and compiled, the speed programs both ways (reported), a compiled application run by the release build | `check_core.py`, `doclistings.py`, `tools/vbfuzz.py` |
 | `tools/gate_vb_sdk.sh` | `vr_tile` in the SDK (`veranda.lib`, `vr.h`, `src/vrtile.c`), the shell compiling it into its tiles' overlay; gates `sdk`, `shell`, `edit` | |
 
 `mktokset.py DIR [--fuzz N] [--big]` writes the programs G3 is checked

@@ -15,7 +15,7 @@ LOWF     := -DVB_CON -DCON_NBANKS=3 $(TFLAGS)
 CONCC    := $(CC65) -I . -I $(VB)/ide
 VBDEPS   := $(VB)/main.c $(VB)/vb.s $(VB)/vb.inc $(VB)/vbcon.s $(VB)/vbdbg.s $(VB)/vbdbg.inc $(VB)/vbexpr.s $(VB)/vbstr.s \
             $(VB)/vbio.s $(VB)/vbload.s $(VB)/vbtok.s $(VB)/vbprep.s $(VB)/vbphelp.s $(VB)/vbfloat.s $(VB)/vbx.s \
-            $(VB)/vbev.s $(VB)/vbui.s $(VB)/vbgfx.s $(VB)/vbdlg.s $(VB)/vbfile.s $(VB)/ide/ideshare.h $(GEN)/tokens.inc
+            $(VB)/vbev.s $(VB)/vbui.s $(VB)/vbgfx.s $(VB)/vbdlg.s $(VB)/vbwz.s $(VB)/vbfile.s $(VB)/ide/ideshare.h $(GEN)/tokens.inc
 LOWC     := scr edit bas util
 LOWO     := $(foreach f,$(LOWC),$(OUT)/c_$(f).o) $(OUT)/c_low.o $(OUT)/c_help.o $(OUT)/c_bas2.o $(OUT)/c_cmd.o $(OUT)/c_run.o $(OUT)/c_dos.o
 HDRS     := con.h $(VB)/ide/ideshare.h

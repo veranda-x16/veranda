@@ -50,7 +50,7 @@ it after `GetFHdrInfo`):
 | 77-96 | 20 | class: 12 characters, `V` and the version (`x.y`), 0 |
 | 97-116 | 20 | author |
 | 117-136 | 20 | the parent application's class (documents) |
-| 137-159 | 23 | application data. **Veranda applications:** 137-140 `VRND`, 141 API level, 142 video mode (`MODE_*`, $FF: keep), 143 flags (bit 0: banked overlays, API 2; bit 1: a tile block; bit 2: `APPF_STAY`, never put aside by the switcher, which asks to quit it instead, API 6, DECISIONS V83; bit 3: a colour icon at the file's end, V133; bit 4: `APPF_PURE`, banked overlays that are never written, below, API 10, V561; else 0), 144-159 the plain files it opens: four slots of 4 bytes, an extension each (upper case, space padded; a slot starting with 0 is empty), which the shell opens with it (`vpack.py`'s `documents`; DECISIONS V48) |
+| 137-159 | 23 | application data. **Veranda applications:** 137-140 `VRND`, 141 API level, 142 video mode (`MODE_*`, $FF: keep), 143 flags (bit 0: banked overlays, API 2; bit 1: a tile block; bit 2: `APPF_STAY`, never put aside by the switcher, which asks to quit it instead, API 6, DECISIONS V83; bit 3: a colour icon at the file's end, V133; bit 4: `APPF_PURE`, banked overlays that are never written, below, API 10, V561; bit 5: a small icon before the colour icon, V715; else 0), 144-159 the plain files it opens: four slots of 4 bytes, an extension each (upper case, space padded; a slot starting with 0 is empty), which the shell opens with it (`vpack.py`'s `documents`; DECISIONS V48) |
 | 160-255 | 96 | description |
 
 ## Applications
@@ -128,6 +128,12 @@ and, in the signature block's padding:
 | 225-226 | 2 | `I3` |
 | 227-229 | 3 | the icon's offset in the file (little-endian): the file's last 658 bytes |
 
+(V715) With bit 5 of the flags too, the file also carries its **small
+icon** (16 x 16) in the 165 bytes just before the colour icon (at the I3
+offset - 165). The I3 offset still points at the colour icon, which is
+still the file's last 658 bytes, so a shell made before V715 reads the
+colour icon as before and never looks at the small one.
+
 The icon (658 bytes):
 
 | Offset | Size | Contents |
@@ -150,10 +156,35 @@ their class from the shell's library (`shell/icons3.txt`, records 13 to
 Calc, Solitaire, the players and the games); else the Look 2 tile.
 
 The small icons (16 x 16: the list, the small icons' view and the
-sidebar; DECISIONS V151) are the shell's own, by the same class: its
-library `shell/icons3s.txt` (record 16 of `SHELL.cvt`, 46 icons; the
-rest, 8 at most, in record 15 from byte 4096: DECISIONS V207; `app` for
-a program not in it). A file carries none.
+sidebar; DECISIONS V151) come from the shell's own library first, by
+the same class: `shell/icons3s.txt` (record 15 of `SHELL.cvt`, 46 icons;
+the rest, 21 at most, after overlay 17's code: DECISIONS V207). (V715)
+A file whose class is not in it may carry its own, with bit 5 of the
+flags, in the 165 bytes before its colour icon, laid out as one record
+of the library:
+
+| Offset | Size | Contents |
+|---|---|---|
+| 0 | 1 | its tiles, n (0-4) |
+| 1-4 | 4 | the map, card by card (2 rows of 2): bits 0-1 the tile, bit 4 h flip, bit 5 v flip, bit 7 none |
+| 5-36 | 32 | the ink: 16 rows of 2 bytes, bit 7 the left pixel |
+| 37-164 | 128 | the tiles, 32 bytes each (as the colour icon's), unused ones 0 |
+
+`vpack.py` writes it from `icon16 = small.txt` in `app.hdr` (16 rows of
+16 of `.`, `K` and `a`-`o`), or adds it to a built file: `vpack.py -o
+out.cvt --icon3 icon.txt --icon16 small.txt file.cvt`; `--icon16
+small.txt` alone replaces the small icon of a file that has a colour
+icon. A file given a colour icon and no small one gets the colour icon
+reduced to 16 x 16 (`tools/mkicons3.py`'s `reduce`: each 2 x 2 block's
+ink or commonest colour, the outline drawn again), so a program of
+another repository that only runs `--icon3` gets a small icon too;
+`icon16 = none` (`--icon16 none`) leaves it out. `vpack.py --list` shows
+it. The shell reads it in the same open as the file's info block when it
+lists the folder, and keeps up to 15 of them (by class, the oldest
+dropped first) in the shell's desk bank; a file whose small icon was
+dropped, a file with none, and any program the library does not know
+show the generic program's small icon (`app`). The library still wins
+for a class it has.
 
 Plain files (not GEOS files) get a library icon by their extension
 (DECISIONS V156, V197, V207): `.cwr` Veranda Write's document, `.prg`

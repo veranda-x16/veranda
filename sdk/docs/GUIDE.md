@@ -1,7 +1,7 @@
 # Programming Veranda
 
 A guide to writing Veranda applications in C. It assumes you know C and
-have built the template (see `README.md` in this folder); it does not
+have built the template (see `QUICKSTART.md` in this folder); it does not
 assume you know GEOS. Every call is listed in `API.md`, the reference
 generated from the API table; this guide explains how the calls fit
 together.
@@ -1039,9 +1039,13 @@ int main(void)
   current folder as the card), or `vrun Name.cvt`.
 - **Testing.** `make test` runs it headless and passes when it logs its
   line.
-- **Checking.** Check the API level you ask for (`api` in `app.hdr`):
-  Veranda refuses an application that needs a newer one, with
-  `TOO_NEW`.
+- **Checking.** `python3 tools/vpack.py --check Name.cvt` (the C
+  template's `make` runs it) reports in plain words what Veranda will
+  find: the header, the program's place in memory (`$0801-$87FF`), the
+  API level you ask for (`api` in `app.hdr`: Veranda refuses an
+  application that needs a newer one, with `TOO_NEW`), the colour and
+  small icons, the tile, the class and version. Errors make it exit
+  with 1.
 
 For the details of every call (its registers, flags and errors), see
 `API.md`. For the network (TCP connections through the Wi-Fi modem of

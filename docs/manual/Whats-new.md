@@ -3,6 +3,79 @@
 What changed in each version of Veranda, newest first. Veranda Update
 brings a card up to date (see [Veranda Update](Veranda-Update.md)).
 
+## Veranda 1.0.8
+
+### New programs
+
+- **[Pixel Editor](Pixel-Editor.md)**, in Programming: draws icons,
+  sprites and tiles. It puts a colour icon, a small icon and a GEOS
+  icon straight into a program, and saves sprites and tiles as VERA
+  data with their palette, or as C arrays and BASIC DATA lines.
+  - A **tile map editor**: maps of 32 to 256 cells each way (up to
+    128 x 128 at 512 KB), with fill, lines, blocks, an eyedropper, copy
+    and paste, flipped tiles, palette rows and 2 x 2 metatiles, and a
+    collision layer (solid, ladder, hurt, water and values of your own)
+    saved beside the map. See [The tile map](Pixel-Editor.md#the-tile-map).
+  - Sprites get an onion skin, named animations (walk, idle and others)
+    and a hitbox. See
+    [Animations and the hitbox](Pixel-Editor.md#animations-and-the-hitbox).
+  - **Try it** (F5) runs the map as a real VERA tile layer with the
+    sprite as a real VERA sprite, moved with the arrow keys or the
+    joystick. See [Try it](Pixel-Editor.md#try-it).
+- **[Veranda Asm](Veranda-Asm.md)**, in Programming: assembles 65C02
+  source in ca65's syntax on the X16 into a Veranda program or a .prg,
+  with Veranda's routines and the X16's registers built in. It lists
+  every error with its line and runs the program it made. The example
+  `hello.s` is in `/DOCUMENTS/Assembly Examples`.
+
+### For developers
+
+- **VeraBASIC programs can be compiled**: `vbasic.py compile` and
+  `vbasic.py app --compiled` add native code for integer assignments,
+  IF, loops and GOTO, which run up to seven times as fast.
+- **VeraBASIC applications get their own icons**: a colour icon and a
+  small icon, from ICON DATA lines or the icon editor's files (APP ICON,
+  APP ICON16). PICTURE$ reads such rows too.
+- VeraBASIC on a 512 KB X16 checks, runs, saves and makes applications
+  of programs up to about 16 KB of text.
+- **The SDK is easier to start with**: a C template with a window,
+  menus, drawing, the Open and Save dialog and its icons; `newapp.py`
+  makes a new program from it in one command; `vpack.py --check` says
+  in plain words what is wrong with a program file; a quick start
+  guide. See [For developers](For-developers.md).
+- **Programs can carry their own small icon** for the list and the
+  small icons view (`vpack.py --icon16`); a program with only a colour
+  icon gets a small one made from it.
+- **veranda-icon.py**, in the SDK, makes a program's three icons from
+  any picture (PNG, JPEG, GIF, BMP, WebP) in Veranda's colours, with a
+  preview; without arguments it opens a small window.
+
+### The network card
+
+- The network programs no longer take a serial MIDI card for the
+  network card: they use the modem's port you chose, else `$9FE0` (the
+  factory's), else the first one found, and remember the one that
+  answers. [About this X16](About-this-X16.md) shows which port is the
+  modem and lists the others; **Choose modem** picks the modem's port
+  for every network program. In [Term](Term.md), the card's address
+  chosen in Settings becomes the modem's port too.
+
+### Fixes
+
+- VeraBASIC programs: closing a window over another gives back the
+  window under it as it was, and drawing into a window under another no
+  longer paints over the one on top.
+- VeraBASIC: after Make application, Save program, Check or Format the
+  pointer stays where it was.
+- The desktop's list and the Open and Save boxes put a name before a
+  longer name it begins: Primes before Primes compiled.
+- Pixel Editor: quick clicks on the tile map all count, a menu closes at
+  once when you move to the next, a file opened takes its own palette
+  row, Try it no longer looks torn while it scrolls, and Export as C and
+  Export as BASIC offer the document's own name.
+- Veranda Asm's example Hello has Veranda's menu bar with the clock and
+  its colours.
+
 ## Veranda 1.0.7
 
 ### The desktop

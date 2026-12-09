@@ -11,6 +11,13 @@ usage: check_about.py <session> <console.txt> <rom.bin> <ram KB> [<sd.img> | <mo
          (its name, size and free space against the image)
   modem  the modem emulator: the UART at $9FE0, the firmware's line from
          ATI; the modem's log: AT and ATI only (nothing that changes it)
+  midife (V712) the emulator's serial MIDI card at $9F60 too: the modem
+         still the one at $9FE0 (the factory address), the MIDI card shown
+         as a serial card and sent nothing (the emulator's console)
+  midi   (V712) the modem at $9F80, the MIDI card at $9F60: $9F60 shown as
+         the first found; Ask the modem asks it, then $9F80, which answers
+         and is saved (MODEM.CFG 9F80, in the run folder given); Choose
+         modem twice: automatic (9F00), then $9F60 saved
 """
 import os
 import re
@@ -167,8 +174,9 @@ def main():
     elif session == 'plain':
         ok('%d KB: %d banks, %d for programs, %d free' % (ram, blocks[0]['TOTAL'], blocks[0]['PROGS'],
                                                           blocks[0]['FREE']))
-    elif session == 'modem':
-        if not vals.get('Card', '').startswith('a UART (16C550) at $9FE0'):
+    elif session in ('modem', 'midife'):
+        want = '$9FE0: the modem (TexElec\'s factory address)' + ('; $9F60: a serial card' if session == 'midife' else '')
+        if vals.get('Card') != want:
             fail('the network card: %r' % vals.get('Card'))
         if vals.get('Modem') != 'ZIMODEM ESP32 FIRMWARE V4.0.2 (x16emu)':
             fail('the modem: %r' % vals.get('Modem'))
@@ -177,6 +185,28 @@ def main():
         if not cmds or any(c not in ('AT', 'ATI') for c in cmds) or cmds[-1] != 'ATI':
             fail('the modem was sent %s' % cmds)
         ok('the modem was sent only %s (nothing that changes it: no ATB, ATZ or profile)' % ', '.join(cmds))
+        if session == 'midife':
+            if 'Serial MIDI' in open(console, 'rb').read().decode('latin-1'):
+                fail('the MIDI card was written to (the emulator\'s console)')
+            ok('the MIDI card at $9F60 got nothing (no word from the emulator\'s MIDI card)')
+    elif session == 'midi':
+        cards = [ln[8:] for ln in lines if ln.startswith('AB Card=')]
+        want = ['$9F60: the modem? (the first found); $9F80: a serial card',
+                '$9F80: the modem (saved); $9F60: a serial card',
+                '$9F60: the modem? (the first found); $9F80: a serial card',
+                '$9F60: the modem (saved); $9F80: a serial card']
+        if cards != want:
+            fail('the network card, in turn: %r' % cards)
+        ok('the network card, in turn: ' + ' / '.join(cards))
+        if vals.get('Modem') != 'ZIMODEM ESP32 FIRMWARE V4.0.2 (x16emu)':
+            fail('the modem: %r' % vals.get('Modem'))
+        ok('Ask the modem: $9F60 silent at the five rates, then $9F80: %s' % vals['Modem'])
+        if 'improper divisor' not in open(console, 'rb').read().decode('latin-1'):
+            fail('AT was not tried at $9F60 (the MIDI card) first')
+        cfg = open(os.path.join(extra, 'VERANDA', '.SYSTEM', 'MODEM.CFG'), 'rb').read()
+        if cfg != b'9F60\n':
+            fail('MODEM.CFG: %r' % cfg)
+        ok('MODEM.CFG: 9F80 saved by Ask the modem, then Choose modem: 9F00 (automatic), 9F60')
     else:
         fail('no such session ' + session)
 

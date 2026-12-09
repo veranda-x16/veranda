@@ -234,6 +234,13 @@ make -s -C apps/vbasic all SDK="$SDK" OUT="$b" >>"$b/build.log" 2>&1 || { tail "
 cp "$b/VBRun.cvt" "$V/APPS/Programming/VeraBASIC Run.cvt"
 # Veranda Console (DECISIONS V400-V409; V422): BASIC lines at once, DOS commands
 app apps/console "$V/APPS/Programming" "Console.cvt=Veranda Console.cvt"
+# Pixel Editor (DECISIONS V740-V749): icons, sprites and tiles for developers
+app apps/pixel "$V/APPS/Programming" "PixelEd.cvt=Pixel Editor.cvt"
+# Veranda Asm (DECISIONS V750-V759): 65C02 assembly (ca65's syntax) on the X16,
+# written as a Veranda program; its example, a window with a menu
+app apps/asm "$V/APPS/Programming" "Asm.cvt=Veranda Asm.cvt"
+mkdir -p "$DEST/DOCUMENTS/Assembly Examples"
+cp apps/asm/example/hello.s apps/asm/example/hello.hdr apps/asm/example/hello.icon "$DEST/DOCUMENTS/Assembly Examples/"
 # its help (VR_HELPDIR) and the example programs
 mkdir -p "$V/HELP" "$DEST/DOCUMENTS/VeraBASIC Examples"
 $PY tools/vbgen.py >/dev/null || die "vbgen.py (the help files)"
@@ -250,13 +257,15 @@ cp docs/vbasic/examples/notes.bas "$X/Notes.bas"
 cp docs/vbasic/examples/dice.bas "$X/Dice.bas"
 cp docs/vbasic/examples/addressbook.bas "$X/Address book.bas"
 cp docs/vbasic/examples/tiles.bas "$X/Tiles.bas"
+cp docs/vbasic/examples/teatimer.bas "$X/Tea Timer.bas"     # (V730: its own icons, ICON DATA)
 for i in 1 2 3 4 5 6 7; do
 	cp "tests/vbasic/ui/bird$i.bas" "$X/Bird Watch - tutorial step $i.bas"
 done
 # a made application (DECISIONS V99): Bird Watch, the tutorial's step 7 with
-# its APP lines and its own tile, made by vbasic.py app as File > Make
+# its APP lines and its own tile and icon, made by vbasic.py app as File > Make
 # application... makes it; Garden.brd, its document, in /DOCUMENTS
 cp docs/vbasic/examples/birdwatch.bas "$X/Bird Watch.bas"
+cp docs/vbasic/examples/birdicon.txt "$X/"                  # (V730: its APP ICON)
 $PY tools/vbasic.py app docs/vbasic/examples/birdwatch.bas --run "$V/APPS/Programming/VeraBASIC Run.cvt" \
 	-o "$V/APPS/Programming/Bird Watch.cvt" || die "Bird Watch, the application (vbasic.py app)"
 printf '42\n' > "$DEST/DOCUMENTS/Garden.brd"
@@ -436,7 +445,8 @@ icon the card's top folder. Double-click a document to open it with its
 application from the folders of /VERANDA/APPS (.X16S .XLSX .ODS .CSV Veranda Calc, .TXT
 Veranda Edit, .MOD MOD Player, .MID .MIDI .ZSM MIDI Player, .VCS Veranda
 Composer, .SID SID Player, .D64 .D71 .D81 Archive, .TEL Term, .GIF .BMP
-Veranda Pictures, .BAS VeraBASIC, .BAT Veranda Console). BASIC (keep
+Veranda Pictures, .BAS VeraBASIC, .BAT Veranda Console, .S .ASM .INC
+Veranda Asm). BASIC (keep
 Veranda): back with SYS
 35328, or LOAD"RBOOT"
 and RUN (in /VERANDA).
@@ -739,6 +749,16 @@ VERANDA CONSOLE
   HELP lists the commands; Up and Down the lines typed before, Tab
   completes a name. Not the ROM's BASIC: that is Options > BASIC (keep
   Veranda) on the desktop.
+
+VERANDA ASM
+  An assembler for 65C02 code, in ca65's syntax (the same source builds
+  with ca65 on a PC), with Veranda's routines and the X16's registers
+  known by name. Open a .s file (or double-click one), Assemble (Ctrl+B)
+  writes a Veranda program (.cvt) or a raw .prg; Run (Ctrl+R) assembles
+  and starts it; the errors are listed with their lines. Edit opens the
+  source in Veranda Edit. The example, a window with a menu, is in
+  /DOCUMENTS/Assembly Examples (hello.s, with hello.hdr: its name, class
+  and icon).
 
 A CARD FROM BEFORE (everything in /VERANDA)
   Copy this package's VERANDA folder over the card's (replace the files)

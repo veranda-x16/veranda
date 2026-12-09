@@ -1,0 +1,13 @@
+# Veranda application header (tools/vpack.py)
+name        = Pixel Editor
+class       = PixelEditor
+version     = 1.0
+author      = Veranda
+description = Icons, sprites and tiles for developers: Look 3 icons into programs, VERA data out.
+mode        = 320x240
+api         = 10
+icon        = icon.pbm
+icon3       = icon.txt
+icon16      = small.txt
+overlays    = banked
+documents   = SPR TIL

@@ -430,6 +430,35 @@ static void free_program(void)
     pbase = sbank = mbank = 0;
 }
 
+#ifndef VB_IDE
+/* a compiled program's native code, record 4 (DECISIONS V760,
+   docs/vbasic/COMPILE.md): into banks of its own (vbnat.s); none, or not
+   loaded: the program is interpreted, as ever */
+extern unsigned char vn_sb, vn_ch, vb_ncb;
+extern unsigned int vn_so, vn_size, vn_r1;
+void vb_nload(void);
+static void nat_load(unsigned int size1)
+{
+    vn_r1 = size1;
+#ifdef VB_APP
+    if (appbank) {                      /* (after the four records: app_recs) */
+        vn_sb = cb;
+        vn_so = co;
+        vn_size = apphdr[14] | (apphdr[15] << 8);
+        vn_ch = 1;
+    } else
+#endif
+    {
+        if (srcmode || (vn_size = rec_read(4)) == 0xFFFF)
+            return;
+        vn_sb = raw;
+        vn_so = 0;
+        vn_ch = 0;
+    }
+    vb_nload();
+}
+#endif
+
 static unsigned char load(const char *name)
 {
     unsigned int nsym, nproc, size, i, off, p, pt, cell, s1, s2, s3;
@@ -529,13 +558,17 @@ made:
         }
         off += 9 + 3 * nslots;
     }
-    /* the BASIC stack and the DATA index (record 3): a bank each */
+    /* the BASIC stack and the DATA index (record 3): a bank each. (V733)
+       From the tokenizer (srcmode) record 1's run first, while the banks
+       the tokenizer gave back are together, and record 3's bank back
+       before the stack's: at 512 KB the editor has 10 or 11 banks for all
+       this, and a run of 2 or 3 found no place after the single banks */
+    pbase = 0;
+    if (srcmode && vt_size[1])
+        pbase = BankAlloc(npb = (vt_size[1] + 7935) / 7936);
     mbank = BankAlloc(1);
-    sbank = BankAlloc(1);
-    if (!mbank || !sbank) {
-        load_error = "Not enough memory (RAM banks).";
-        goto bad;
-    }
+    if (!mbank)
+        goto nomem;
     s3 = rec_read(3);
     if (s3 == 0xFFFF)
         s3 = 0;
@@ -543,14 +576,23 @@ made:
         goto bad;
     if (s3)
         BankCopy((void *)0xA000, (void *)0xA000, s3, raw, mbank);
+    if (srcmode && recb[3]) {
+        BankFree(recb[3]);
+        recb[3] = 0;
+    }
+    sbank = BankAlloc(1);
+    if (!sbank)
+        goto nomem;
     /* record 1: the lines, 7936 bytes a bank, with the next bank's first
        256 bytes after them (no line record crosses a bank) */
     size = rec_read(1);
     if (size == 0xFFFF || size == 0)
         goto bad;
     npb = (size + 7935) / 7936;
-    pbase = BankAlloc(npb);
+    if (!srcmode || !pbase)
+        pbase = BankAlloc(npb);
     if (!pbase) {
+nomem:
         load_error = "Not enough memory (RAM banks).";
         goto bad;
     }
@@ -569,6 +611,9 @@ made:
     vb_relbank = raw;
     vb_reln = s2 / 4;
     vb_rewrite();
+#ifndef VB_IDE
+    nat_load(size);
+#endif
     if (srcmode) {
 #ifdef VB_IDE
         /* (the editor keeps record 0, the names, for the debugger: it
@@ -1246,6 +1291,11 @@ static void next_test(void)
     vb_slices = 0;
     start(name);
     banks_log("VB BANKS ");
+    if (vb_ncb) {                       /* (a compiled program: its code's banks, V760) */
+        out("VB BANKS NATIVE ");
+        outn(vb_ncb);
+        out("\n");
+    }
 }
 
 /* the RAM banks free (and there for programs), from the switcher's summary */

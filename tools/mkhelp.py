@@ -51,6 +51,9 @@ PARTS = [
     # (V650: What's new and the lessons after the first, parts 1 and 4
     # being full: last)
     ('News and lessons', ['News and lessons']),
+    # (V748: Pixel Editor, a programmer's tool, a part of its own, part 2
+    # being full: last)
+    ('Programming', ['Programming']),
 ]
 
 errors = []

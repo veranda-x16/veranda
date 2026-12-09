@@ -982,10 +982,10 @@ group app | The application
   help: class, documents and tile. They do nothing when the program runs.
 
 kw APP | $FF85 | stmt | * | core | - | app
-  syntax: APP NAME n$ [, CLASS c$] [, VERSION v$] [, AUTHOR a$] | APP DESCRIPTION d$ | APP DOCUMENTS e$ | APP TILE colour | APP STAY | APP CLASSIC
+  syntax: APP NAME n$ [, CLASS c$] [, VERSION v$] [, AUTHOR a$] | APP DESCRIPTION d$ | APP DOCUMENTS e$ | APP TILE colour | APP ICON f$ | APP ICON16 f$ | APP STAY | APP CLASSIC
   help: The application's header (its app.hdr): name, GEOS class,
   help: version, author, description, the file extensions it opens, its
-  help: tile and flags.
+  help: tile, its icons (files of rows) and flags.
   example: APP NAME "Bird Watch", CLASS "BirdWatch", VERSION "1.0", AUTHOR "Me"
   example: APP DOCUMENTS "BRD"
   see: NAME, TILE, STAY, CLASSIC
@@ -1289,9 +1289,10 @@ group icons | Icons, tiles and pictures
   help: PICTURE$ from a file or from DATA lines of "#" and ".".
 
 kw ICON | $FFB0 | stmt | i,n,n,s,p | dlg | DoIcons | icons
-  syntax: ICON id, x, y, picture$, procedure   or   ICON OFF id
+  syntax: ICON id, x, y, picture$, procedure   or   ICON OFF id   or   ICON DATA row$, ...
   help: An icon at pixel x, y that calls the SUB when clicked; ICON OFF
-  help: takes it away.
+  help: takes it away. ICON DATA gives a made application's colour icon:
+  help: 32 rows of 32, then maybe 16 rows of 16, of ".", "K" and a-o.
   example: ICON 1, 16, 40, brush$, PickBrush
   example: ICON OFF 1
   see: ICONS, PICTURE$, BITMAP
@@ -1332,7 +1333,8 @@ kw BITMAP | $FFB5 | stmt | n,n,s | gfx | WBitmapUp | icons
 kw PICTURE$ | $FFB6 | func | (x)->s | gfx | - | icons
   syntax: PICTURE$(file$)   or   PICTURE$(DATA)
   help: A picture read from a file, or from the next DATA items: its
-  help: width and height, then rows of "#" (ink) and "." (paper).
+  help: width and height, then rows of "#" (ink) and "." (paper). An
+  help: icon's rows ("K", a-o) are read too: colours as a dither.
   example: brush$ = PICTURE$(DATA)
   example: DATA 8, 2, "#..##..#", ".##..##."
   see: BITMAP, ICON, SPRITE

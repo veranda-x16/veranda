@@ -556,7 +556,11 @@ eol:	INCIP                   ; the next record
 	jmp next
 
 ; a statement: a = its first byte
-stmt:	ldx ip
+stmt:
+.ifndef VB_IDE
+	bit c_stmt              ; (a compiled program: jmp, its native code; vbnat.s)
+.endif
+stmt_i:	ldx ip
 	stx sip
 	ldx ip+1
 	stx sip+1
@@ -4637,7 +4641,11 @@ _vb_free:
 	jsr BankFree
 	bra @a
 @r:	stz _nbanks
+.ifndef VB_IDE
+	jmp nat_free
+.else
 	rts
+.endif
 
 _vb_begin:
 	lda _pbase
@@ -4794,7 +4802,14 @@ st_syn:	ERR E_SYNTAX
 .include "vbui.s"
 .include "vbgfx.s"
 .include "vbdlg.s"
+.include "vbwz.s"               ; (V780: the windows' order, overlay 8)
 .include "vbfile.s"
+.if .defined(VB_IDE) .and (.not .defined(VB_CON))
+.include "vbicon.s"             ; (V730: Make application's icons, overlay 9)
+.endif
+.ifndef VB_IDE
+.include "vbnat.s"              ; (V760: the compiled code's runtime)
+.endif
 .ifdef VB_IDE
 .include "vbdbg.s"
 .endif

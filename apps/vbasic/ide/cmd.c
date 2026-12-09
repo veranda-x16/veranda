@@ -1,7 +1,7 @@
 /* VeraBASIC, the editor (DECISIONS V93): B_FILE, the commands on the
    document (textkit's file.c and scrap.c are in this bank too), the menus'
    layout (Veranda Edit's menus.c), and the text given to the runtime's
-   side: a run of banks the tokenizer reads (vbprep.s compile, _vt_inmem).
+   side: the banks the tokenizer reads (vbprep.s compile, _vt_inmem).
 
    MIT licence (LICENSE). */
 #include <string.h>
@@ -18,35 +18,28 @@ void cmd_cut(void) { m_cut(); }
 void cmd_copy(void) { m_copy(); }
 void cmd_paste(void) { m_paste(); }
 
-/* the text (LF line ends) into a run of banks: vt_src, vt_srclen; the
-   program's name for the run's title */
+/* the text (LF line ends) for the tokenizer: vt_srct, vt_srclen; the
+   program's name for the run's title. (V733) Where it is, not copied: the
+   gap moved to the text's end, so the text is physical [0, len) of the gap
+   buffer's banks (textkit buf.s), gb_bk's first 8 into vt_srct (vt_src 0:
+   no run of its own to give back). A copy took a bank for each 8 KB
+   beside the editor's own, and at 512 KB those were the banks a program
+   of 5 KB or more needed (Check, Run, Save program, Make application:
+   "Line 0: Program too big") */
 void cmd_export(void)
 {
-    unsigned long len = gb_len, at;
-    unsigned int k;
-    unsigned char n, b;
+    unsigned long len = gb_len;
+    unsigned char i;
     export_ok = 0;
     if (len >= 0xFF00) {
         message("The program is too big for VeraBASIC", "(64 KB of text at most).");
         return;
     }
-    n = (unsigned char)((len + 8191) >> 13);
-    if (!n)
-        n = 1;
-    b = BankAlloc(n);
-    if (!b) {
-        message("There is not enough memory", "to check the program (RAM banks).");
-        return;
-    }
-    for (at = 0; at < len; at += k) {   /* (TK_IOBUF divides a bank) */
-        k = len - at > TK_IOBUF ? TK_IOBUF : (unsigned int)(len - at);
-        gb_a = at;
-        gb_n = k;
-        gb_lp = iobuf;
-        gb_read();
-        BankCopy(iobuf, (void *)(0xA000 + ((unsigned int)at & 0x1FFF)), k, 0, b + (unsigned char)(at >> 13));
-    }
-    vt_src = b;
+    gb_a = len;
+    gb_moveto();
+    for (i = 0; i < 8; ++i)
+        vt_srct[i] = gb_bk[i];
+    vt_src = 0;
     vt_srclen = (unsigned int)len;
     strcpy(vb_docname, docname[0] ? docname : TK_UNTITLED);
     export_ok = 1;

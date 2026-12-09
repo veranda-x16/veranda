@@ -73,7 +73,7 @@ IDEKW_SCOPE const char kw_syn[] =
     ">=\0a >= b\0"
     "ABS\0ABS(x)\0"
     "AND\0a AND b\0"
-    "APP\0APP NAME n$ [, CLASS c$] [, VERSION v$] [, AUTHOR a$] | APP DESCRIPTION d$ | APP DOCUMENTS e$ | APP TILE colour | APP STAY | APP CLASSIC\0"
+    "APP\0APP NAME n$ [, CLASS c$] [, VERSION v$] [, AUTHOR a$] | APP DESCRIPTION d$ | APP DOCUMENTS e$ | APP TILE colour | APP ICON f$ | APP ICON16 f$ | APP STAY | APP CLASSIC\0"
     "APPS\0APPS = 2 (a constant)\0"
     "ARROW\0ARROW = 0 (a constant)\0"
     "AS\0NAME old$ AS new$\0"

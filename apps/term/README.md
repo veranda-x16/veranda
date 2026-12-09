@@ -136,7 +136,7 @@ second parser), UTF-8, XMODEM upload, ZMODEM.
 
 ## The serial port
 
-The driver is the SDK's (`vrser.h`: `vrser.s` and `vrserc.c` in
+The driver is the SDK's (`vrser.h`: `vrser.s` and `vrserc.s` in
 `veranda.lib`, the modem's rate `vrsync.c` compiled into overlay 2;
 DECISIONS V98: Term's own `ser.s` and `ser_*` functions moved there, and
 vrnet shares them). Its `SerIrq` is Veranda's `intFirstVector` (DECISIONS V41): every interrupt
@@ -177,7 +177,7 @@ the baud rate, the crystal or the interrupt changed).
 
 | Key | Setting | Default |
 |---|---|---|
-| A, P | the UART's address ($9F60, $9F68 ... $9FF8); P probes $9F60-$9FF0 by $10 (the scratch register; a card's second port is 8 above) | $9FE0, else the first that answers at start |
+| A, P | the UART's address ($9F60, $9F68 ... $9FF8); P the next UART answering (the scratch register) at $9FE0, then $9F60-$9FF0 by $10 (a card's second port is 8 above); leaving the page after a change saves it as every program's modem (MODEM.CFG, V713) | the modem's address chosen (MODEM.CFG), else TERM.CFG's, else the probe's (V710) |
 | B | baud rate 300-115200, 8N1 | 9600 |
 | C | the UART's crystal: 1.8432, 3.6864, 7.3728, 8.0, 14.7456, 16.0 MHz | 14.7456 (TexElec's card) |
 | I | the UART's own interrupt (V94: off, polled only, as Packet16) | off |

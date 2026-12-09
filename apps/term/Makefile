@@ -13,7 +13,7 @@ TEST_SRC ?= ../../tests/term_play.s
 # resident program, which has no room for it (DECISIONS V71)
 SCRAP    := $(OUT)/scrapio.o $(OUT)/scraptbeg.o
 # the modem's rate: the SDK's vrsync.c compiled into overlay 2 with
-# sync.c (V94, V98); the serial driver (vrser.s, vrserc.c) from
+# sync.c (V94, V98); the serial driver (vrser.s, vrserc.s, vrprobe.s) from
 # veranda.lib, resident
 SYNC     := $(OUT)/vrsync.o
 # the status bar (V149) is hosts.c's o_status in overlay 3, drawn as the

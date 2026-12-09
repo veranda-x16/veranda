@@ -219,6 +219,16 @@ def subjects():
     ic.s(L(21, 12, 18.5, 14.8, 3.4), 'metal')
     ic.s(P((17, 13.2), (20.2, 16.4), (14.5, 19.5)), 'dark')
 
+    # (V740) Pixel Editor: a sprite of fat pixels on a grid sheet, a pencil
+    ic = new('Pixel Editor', 'PixelEditor', 'app:pixel')
+    ic.s(RR(1, 4, 26, 26, 1), 'pale')
+    for y, row in enumerate(('.GG.', 'GBGG', 'GGRG', 'G..G')):
+        for x, c in enumerate(row):
+            ic.d(R(3 + 6 * x, 6 + 6 * y, 5, 5), {'G': 'green', 'B': 'navy', 'R': 'red', '.': 'paper'}[c])
+    ic.s(L(30.5, 2, 23, 13, 3.4), 'yellow')
+    ic.s(L(23, 13, 21, 16, 3.6), 'wood')
+    ic.s(P((19.4, 14.4), (22.6, 16.8), (18.2, 19.5)), 'dark')
+
     ic = new('Veranda Write', 'CmdrWrite', 'lib')
     ic.s(RR(5, 3, 19, 26, 1.2), 'paper')
     ic.d(R(8, 7, 11, 2), 'navy')
@@ -1536,6 +1546,38 @@ def pack(grid):
         return out + bytes(SM_LEN - len(out)), len(tiles)
     out = bytes([len(tiles), 3]) + bytes(mp) + bytes(ink) + bytes(td)
     return out + bytes(ICON_LEN - len(out)), len(tiles)
+
+
+def reduce(grid):
+    """(V715) a 32 x 32 icon's grid -> a 16 x 16 one, for a file that
+    carries a colour icon but no small one of its own (vpack.py): each
+    2 x 2 block the ink when two of its pixels are, none when three are
+    none, else its commonest colour (the first of a tie, row by row); then
+    the silhouette's edge (a pixel with none or the border beside it)
+    the ink, so the small one keeps its outline. Not as good as one drawn
+    for 16 pixels (small_subjects), better than the generic program's"""
+    g = [[0] * NS for _ in range(NS)]
+    for y in range(NS):
+        for x in range(NS):
+            px = [grid[2 * y + j][2 * x + i] for j in (0, 1) for i in (0, 1)]
+            if px.count('K') >= 2:
+                g[y][x] = 'K'
+            elif px.count(0) >= 3:
+                g[y][x] = 0
+            else:
+                cs = [c for c in px if c not in (0, 'K')]
+                g[y][x] = max(cs, key=lambda c: (cs.count(c), -cs.index(c))) if cs else 'K'
+    out = [r[:] for r in g]
+    for y in range(NS):
+        for x in range(NS):
+            if g[y][x] in (0, 'K'):
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                u, v = x + dx, y + dy
+                if not (0 <= u < NS and 0 <= v < NS) or g[v][u] == 0:
+                    out[y][x] = 'K'
+                    break
+    return out
 
 
 def key(what):

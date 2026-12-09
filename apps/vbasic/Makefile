@@ -22,7 +22,7 @@ GEN      ?= ../../vbasic/gen
 CC65     := cl65 -t none --cpu 65C02 -O -I $(SDK)/include --asm-include-dir $(SDK)/include --asm-include-dir $(GEN)
 .DEFAULT_GOAL := all
 SRC      := main.c vb.s
-DEPS     := vb.inc vbdbg.s vbdbg.inc vbexpr.s vbstr.s vbio.s vbload.s vbtok.s vbprep.s vbphelp.s vbfloat.s vbx.s vbev.s vbui.s vbgfx.s vbdlg.s vbfile.s $(GEN)/tokens.inc
+DEPS     := vb.inc vbdbg.s vbdbg.inc vbicon.s vbui4.s vbexpr.s vbstr.s vbio.s vbload.s vbtok.s vbprep.s vbphelp.s vbfloat.s vbx.s vbev.s vbui.s vbgfx.s vbdlg.s vbwz.s vbfile.s vbnat.s $(GEN)/tokens.inc
 # the window chrome: the SDK's source compiled into overlay 7 (main RAM is
 # the interpreter's)
 VRWIN    := $(OUT)/vrwin.o

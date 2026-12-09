@@ -2063,9 +2063,9 @@ APP lines describe the program for Make application: its name, class, documents 
 
 ### APP
 
-`APP NAME n$ [, CLASS c$] [, VERSION v$] [, AUTHOR a$] | APP DESCRIPTION d$ | APP DOCUMENTS e$ | APP TILE colour | APP STAY | APP CLASSIC`
+`APP NAME n$ [, CLASS c$] [, VERSION v$] [, AUTHOR a$] | APP DESCRIPTION d$ | APP DOCUMENTS e$ | APP TILE colour | APP ICON f$ | APP ICON16 f$ | APP STAY | APP CLASSIC`
 
-The application's header (its app.hdr): name, GEOS class, version, author, description, the file extensions it opens, its tile and flags.
+The application's header (its app.hdr): name, GEOS class, version, author, description, the file extensions it opens, its tile, its icons (files of rows) and flags.
 
 ```basic
 APP NAME "Bird Watch", CLASS "BirdWatch", VERSION "1.0", AUTHOR "Me"
@@ -2784,9 +2784,9 @@ Pictures are strings in GEOS's compacted bitmap form, made by PICTURE$ from a fi
 
 ### ICON
 
-`ICON id, x, y, picture$, procedure   or   ICON OFF id`
+`ICON id, x, y, picture$, procedure   or   ICON OFF id   or   ICON DATA row$, ...`
 
-An icon at pixel x, y that calls the SUB when clicked; ICON OFF takes it away.
+An icon at pixel x, y that calls the SUB when clicked; ICON OFF takes it away. ICON DATA gives a made application's colour icon: 32 rows of 32, then maybe 16 rows of 16, of ".", "K" and a-o.
 
 ```basic
 ICON 1, 16, 40, brush$, PickBrush
@@ -2884,7 +2884,7 @@ See also: [PICTURE$](#kw-picture-s), [ICON](#kw-icon).
 
 `PICTURE$(file$)   or   PICTURE$(DATA)`
 
-A picture read from a file, or from the next DATA items: its width and height, then rows of "#" (ink) and "." (paper).
+A picture read from a file, or from the next DATA items: its width and height, then rows of "#" (ink) and "." (paper). An icon's rows ("K", a-o) are read too: colours as a dither.
 
 ```basic
 brush$ = PICTURE$(DATA)

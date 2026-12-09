@@ -105,6 +105,7 @@ ill8:	ERR E_ILLQ
 ; a program starts, ends
 ;---------------------------------------------------------------
 d_reset:
+	jsr wz_reset
 	stz dnum
 	stz dres
 	stz _vx_dlg
@@ -877,8 +878,7 @@ iinvert:
 	dec r12+1
 @e:	dec r12
 	jsr WInvertRectangle
-	lda #ST_WR_FORE | ST_WR_BACK
-	sta dispBufferOn
+	jsr wz_idb              ; (V780)
 	plx
 	rts
 
@@ -1630,7 +1630,7 @@ pdraw:	lda r1L
 	lda r1L                 ; (kept: the kernel's call changes them)
 	sta pcx
 	MoveW r11, pcy
-	lda #ST_WR_FORE | ST_WR_BACK
+	lda _vx_db              ; (V780)
 	sta dispBufferOn
 	LoadW r0, sbufb+2
 	lda pw
@@ -1705,7 +1705,7 @@ ioff:	lda ich,x
 	stx t0
 	stz t2
 	O1CALL o1_icon
-	lda #ST_WR_FORE | ST_WR_BACK
+	lda _vx_db              ; (V780)
 	sta dispBufferOn
 	ldx qb
 	lda icx,x

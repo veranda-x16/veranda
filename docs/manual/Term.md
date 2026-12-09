@@ -104,7 +104,7 @@ back.
 
 | Key | Setting | Default |
 |---|---|---|
-| A, P | the card's address; P looks for the card | `$9FE0` |
+| A, P | the modem's address for all programs (P: the next card) | `$9FE0` |
 | B | the baud rate (300 to 115200) | 9600 |
 | C | the card's crystal | 14.7456 MHz (TexElec's card) |
 | I | the card's own interrupt | off |

@@ -72,7 +72,7 @@ SLEEP frames: Waits that many frames (1/60 s);
 WHEEL   or   ON WHEEL CALL procedure ->i: The wheel's movement since the last read (signed;
 TIMER n, frames CALL procedure   or   TIMER n ON|OFF|STOP: Timer n (1-8) calls the SUB every so many frames.
 # The application
-APP NAME n$ [, CLASS c$] [, VERSION v$] [, AUTHOR a$] | APP DESCRIPTION d$ | APP DOCUMENTS e$ | APP TILE colour | APP STAY | APP CLASSIC: The application's header (its app.hdr):
+APP NAME n$ [, CLASS c$] [, VERSION v$] [, AUTHOR a$] | APP DESCRIPTION d$ | APP DOCUMENTS e$ | APP TILE colour | APP ICON f$ | APP ICON16 f$ | APP STAY | APP CLASSIC: The application's header (its app.hdr):
 APP NAME n$   or   NAME old$ AS new$: In APP:
 # Windows
 WINDOW #w, x, y, wc, hc, title$ [, TOOL n] [, STATUS n] [, CLOSE] [, FRAME] [, SHADOW]   or   WINDOW TITLE|STATUS|USE|BACK|FRONT|CLOSE #w ...: Opens window w (1-4) at card x, y, wc cards wide and hc high, with a title and options:
@@ -99,7 +99,7 @@ LABEL x, y, text$: In a DIALOG:
 FIELD x, y, string-variable, length: In a DIALOG:
 BUTTON OK | CANCEL: In a DIALOG:
 # Icons, tiles and pictures
-ICON id, x, y, picture$, procedure   or   ICON OFF id: An icon at pixel x, y that calls the SUB when clicked;
+ICON id, x, y, picture$, procedure   or   ICON OFF id   or   ICON DATA row$, ...: An icon at pixel x, y that calls the SUB when clicked;
 ICONS CLEAR: Takes all icons away.
 TILE x, y, name$ [, colour]   or   APP TILE colour   or   TILE DATA row$, ...: Draws a program's tile at cards x, y (as the shell does).
 BITMAP x, y, picture$: Draws a picture at pixel x, y.

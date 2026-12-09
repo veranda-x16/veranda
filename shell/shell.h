@@ -350,6 +350,19 @@ void ic3_colour(unsigned char cx, unsigned char cy, unsigned char w, unsigned ch
                                                   /* gui_icon, or a colour icon's tiles */
 unsigned char ic3_small(unsigned char cx, unsigned int y, unsigned char w, unsigned char t, unsigned char ink);
 void ic3_idle(void);                              /* (V161, bars.c) main.c's idle: ic3Want set */
+/* (V715) the files' own small icons (16 x 16, docs/APPFORMAT.md: 165 bytes
+   before the colour icon, flags bit 5) of classes the small library has
+   not: a ring of NOWN in the desk bank, their classes (12 bytes each) from
+   SO_KEYS, the icons (a library record's 165 bytes each) from SO_ICONS;
+   sort.s's ic3_own16 (overlay 19) reads one in dir_info's open (ic3H);
+   look3.c shows record j as small icon NSM + NOVF + j */
+extern unsigned char ic3H;
+#define SO_KEYS  5152           /* (DT_AT + (MAXPINS + TASK_MAX) * TILELEN = 5138) */
+#define SO_ICONS 5332           /* (SO_KEYS + NOWN * 12; to 7807) */
+#define NOWN     15
+#define SO_BUF   (buf + 512)    /* ic3_own16's read: the class, then the icon from SO_BUF + 12 */
+unsigned char ic3_own16(void);                    /* (sort.s, overlay 19) the file ic3H's (fileHeader's) into record j: j, + $80 when
+                                                     the record was another class's; $FF none */
 void ic3_flush(void);                             /* (V161) the tiles ran out: the cache started again */
                                                   /* (V151) E's small icon (w 2: tile t's): its ink or colours; 0 none */
 typedef unsigned char (*FSMALL)(unsigned char, unsigned int, unsigned char, unsigned char, unsigned char);

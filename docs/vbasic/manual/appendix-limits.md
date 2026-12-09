@@ -12,7 +12,7 @@ for everything else, and the screen.
 | a source line | 255 characters | *Line too long* |
 | a string | 255 characters | error 14, *String too long* |
 | the tokens (record 1) | 64 KB, in 8 banks of 7.75 KB | *Program too big* |
-| names | 512, with 7.9 KB of spellings (the X16's tokenizer); in main RAM 8 bytes each at run time, about 290 under VeraBASIC Run, an application or the editor | *Too many names*; *Too many names for main RAM* |
+| names | 512, with 7.9 KB of spellings (the X16's tokenizer); in main RAM 8 bytes each at run time, about 280 under VeraBASIC Run, an application or the editor | *Too many names*; *Too many names for main RAM* |
 | procedures | 128, each with 100 parameters and `{LOCAL}`s | *Program too big* |
 | blocks open at once | 24 (`{FOR}`, `{IF}`, `{WHILE}` ... nested in one place) | *Program too big* |
 | numbered lines | 2,048 | *Program too big* |
@@ -37,6 +37,9 @@ kernel has its own (fewer with fonts loaded or the wallpaper's picture).
 | an application made by VeraBASIC | 13, and one more for each 8 KB of its program | about 22 |
 | VeraBASIC, the editor | 32 (its records, the text's 2, undo's 2) | about 40; the editor's screen is kept in 6 more when 16 are free |
 
+At 512 KB the editor takes programs of up to about 16 KB of text (2 MB:
+64 KB); past that, *Not enough memory (RAM banks)*.
+
 The switcher keeps 18 banks free for the desktop, so VeraBASIC Run and
 a small application can be put aside at 512 KB; the editor can be at
 2 MB, and at 512 KB its switcher box offers to quit it instead.
@@ -44,7 +47,7 @@ a small application can be put aside at 512 KB; the editor can be at
 ## Main RAM
 
 A program's names take 8 bytes each in main RAM, with its procedures'
-tables. The room is 2,436 bytes in the editor and 3,052 under
+tables. The room is 2,436 bytes in the editor and 2,270 under
 VeraBASIC Run and in an application. `{POKE}` and `{PEEK}` reach main
 RAM below `$A000`; `$7F00`-`$7FFF` is safe for a program's own bytes
 when it has few names.

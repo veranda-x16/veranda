@@ -18,13 +18,20 @@ for a look or for a bug report.
   free.
 - **The SD card**: its name, the size of its FAT32 partition and of the
   whole card, the free space.
-- **The network card**: a UART where TexElec's Serial & ESP32 Network
-  Card puts one (`$9FE0` from the factory), or none. Nothing is sent to
-  the modem unless you press **Ask the modem**: then it says `AT` at each
-  rate Zimodem may be at (115200 down to 9600) and `ATI` at the one that
-  answered, and shows the firmware's line (Zimodem's version: Veranda
-  Claude and Veranda Ask need one with `ATCS`). Nothing that changes the
-  modem is sent (no `ATB`, `ATZ` or profile). Esc stops it.
+- **The network card**: the UART every network program takes for the
+  modem (the SDK's `ser_probe`, DECISIONS V710: the address chosen,
+  `MODEM.CFG`, else `$9FE0`, TexElec's factory address, else the first
+  found) and why, then every other UART found ("a serial card": a serial
+  MIDI card has the same chip), or none. **Choose modem** (View > Choose
+  the modem's UART) saves the next UART as every program's modem, after
+  the last none (automatic; V712). Nothing is sent to the modem unless
+  you press **Ask the modem**: then it says `AT` at each rate Zimodem may
+  be at (115200 down to 9600) and `ATI` at the one that answered, and
+  shows the firmware's line (Zimodem's version: Veranda Claude and
+  Veranda Ask need one with `ATCS`); when the UART was only the first
+  found and nothing answers, the next one is asked, and one that answers
+  is saved. Nothing that changes the modem is sent (no `ATB`, `ATZ` or
+  profile). Esc stops it.
 - **The clock**: the date and time, and the time since the last reset.
 
 The clock, the memory and the time since reset are drawn again every
@@ -41,6 +48,7 @@ then is dropped ("interrupted"), the UART turned off.
     make test SDK=../../build/sdk     # the gate's test build
 
 The gate: `tools/gate_about.sh` (R49: 512 KB and 2 MB, the host folder
-and an SD card image, the modem emulator).
+and an SD card image, the modem emulator, the emulator's serial MIDI
+card beside it).
 
 MIT licence (see LICENSE).

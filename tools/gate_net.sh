@@ -30,7 +30,14 @@
 #    frames, the busy pointer's 1/3 s), the modem asked again until it
 #    answers; a closed port: NET_ERR; the echo again
 # 3. main with the modem at 115200 (its rate at power-on: ATB57600), and
-#    (V272) at 57600, the rate wanted: AT answered at once, no ATB
+#    (V272) at 57600, the rate wanted: AT answered at once, no ATB; and
+#    (V711) midi: the modem at $9F80 behind the emulator's serial MIDI
+#    card at $9F60 (-midicard: the same 16C550, its scratch register too;
+#    SF2: a SoundFont, default FluidR3_GM's): the probe takes $9F60 (the
+#    first UART found, nothing saved), the modem does not answer there,
+#    vrnet moves on to $9F80, saves it (VERANDA/.SYSTEM/MODEM.CFG "9F80"),
+#    and the whole session runs there; the MIDI card never got a byte at
+#    its divisor 32 (31250 baud)
 # 4. nomodem: nothing on the line (-uart 9FE0 file:): the five rates
 #    tried, NET_FAULT with NET_ENOMODEM, the main loop running
 # 5. nocard: no UART: net_start returns NET_ENOCARD
@@ -119,14 +126,16 @@ val() { sed -n "s/^$2 //p" "$1/log.txt" | head -1; }
 
 # 2, 3. the main session
 main_session() {
-	local name=$1 rate=$2 mrate=$3
-	echo "== $name: two sockets at $rate baud (the modem left at $mrate), Alt+Tab, a host that never answers"
+	local name=$1 rate=$2 mrate=$3 addr=${4:-9FE0}
+	shift 3
+	[ $# -gt 0 ] && shift
+	echo "== $name: two sockets at $rate baud (the modem left at $mrate, at \$$addr), Alt+Tab, a host that never answers"
 	local R=$OUT/$name
 	servers "$R/srv"
 	local STALL
 	STALL=$(freeport)
 	run "$R" "main $EPORT $FPORT $STALL $((rate / 100))" 400 \
-		-uartclock 14.7456 -uart 9FE0 "modem:baud=$mrate,stall=$STALL,ctimeout=20,log=$TOP/$R/modem.log"
+		-uartclock 14.7456 -uart "$addr" "modem:baud=$mrate,stall=$STALL,ctimeout=20,log=$TOP/$R/modem.log" "$@"
 	servers_end
 	[ -f "$R/dump.bin" ] || { tail -12 "$R/log.txt"; fail "$name: the session did not end"; }
 	grep -q "^NET END$" "$R/log.txt" || { grep "^NET" "$R/log.txt" | tail -12; fail "$name: the test application failed"; }
@@ -212,6 +221,22 @@ main_session main 57600 38400
 $PY tools/vram2png.py --color "$OUT/main/dump.bin" "$OUT/net.png" 2>/dev/null || true
 main_session main2 57600 115200
 main_session main3 57600 57600
+SF2=${SF2:-/usr/share/soundfonts/FluidR3_GM.sf2}
+if [ -f "$SF2" ]; then
+	mkdir -p "$OUT/midi/VERANDA/.SYSTEM"   # (MODEM.CFG's folder; with a /VERANDA
+	cp "$A/SHELL.cvt" "$OUT/midi/VERANDA/" # the switcher looks for the desktop there)
+	main_session midi 57600 57600 9F80 -midicard 9F60 -sf2 "$SF2"
+	R=$OUT/midi
+	# (net_start's port: the probe's first UART; the session itself ran at
+	# $9F80: the modem there saw every connection, checked above)
+	[ "$(val "$R" "NET PORT")" = 96 ] || fail "midi: net_start took \$9F$(printf %X "$(val "$R" "NET PORT")"), not \$9F60 (the first found)"
+	[ "$(head -c 4 "$R/VERANDA/.SYSTEM/MODEM.CFG" 2>/dev/null)" = 9F80 ] || fail "midi: MODEM.CFG is not 9F80"
+	grep -q "Serial MIDI: Warning: improper divisor" "$R/console.txt" || fail "midi: AT was not tried at \$9F60 first"
+	N=$(grep -c "^@57600 AT$" "$R/modem.log")
+	ok "midi: the MIDI card at \$9F60 asked first (its bytes at a divisor not 32: the emulator's card dropped them), then the modem at \$9F80, saved in MODEM.CFG ($N AT at 57600 there)"
+else
+	echo "skip  midi: no SoundFont (SF2=$SF2) for the emulator's -midicard"
+fi
 
 echo "== nomodem: nothing on the line"
 R=$OUT/nomodem

@@ -277,7 +277,8 @@ blanks, comment alignment, and the digit count of `$` and `%` numbers.
 
 ## 7. The program document's records
 
-The prepared program is four records.
+The prepared program is four records; a compiled program has a fifth,
+its native code (record 4, [COMPILE.md](COMPILE.md), DECISIONS V760-V769).
 
 **Record 0: header, symbol table, procedure table**
 
@@ -342,10 +343,12 @@ Where its memory ends, it reports an error the PC would not:
 | 512 names, 7.9 KB of their spellings | *Too many names* |
 | 128 procedures, 100 frame entries (parameters and locals) a procedure, 24 blocks open at once, 48 `EXIT`s waiting for their block's end, 16 one-line `IF`s a line, 128 statements a line | *Program too big* |
 | record 1 in 8 banks (64 KB), 2,048 numbered lines, 4,096 `DATA` items | *Program too big* |
+| (V733) the RAM banks free: the work's 7 and record 1's run (the text's size and a half and 1 KB, fewer when the banks run short), then record 0's | *Not enough memory* (the editor: *Not enough memory (RAM banks) for a program this big*) |
 
 The PC's checks of names and line numbers in use (*Undefined line*,
 *Undefined label*, *Undefined SUB*) cover the first 2,730 uses on the
-X16; a program with more is still checked by Run when it runs.
+X16 (1,280 when the banks are short, V733); a program with more is still
+checked by Run when it runs.
 
 ### 7.3 A made application
 
@@ -360,14 +363,16 @@ overlays) with these changes.
 | CVT 96, 97-224 | the tile: `APP TILE`'s colour, `TILE DATA`'s 32 rows (else Run's) |
 | info 77-96 | the class: `APP CLASS` (default: the name's first 12 characters) padded to 12, `V`, `APP VERSION` (`1.0`) |
 | info 97-116 | `APP AUTHOR` |
-| info 143 | flags: 1 (banked) + 2 (a tile) + 4 with `APP STAY` |
+| info 143 | flags: 1 (banked) + 2 (a tile) + 4 with `APP STAY`; (V730) + 8 + 32 with a colour icon of its own (`ICON DATA` or `APP ICON`) and the small one |
 | info 144-159 | `APP DOCUMENTS`: four slots of 4, upper case, blank padded |
 | info 160-255 | `APP DESCRIPTION` |
 | records 0-11 | VeraBASIC Run's, as they are |
 | records 12 on | the program, 8191 bytes a record (a banked overlay's most) |
+| CVT 225-229, the file's end | (V730) with its own icons: `I3` and the colour icon's offset; the small icon (165 bytes, `APP ICON16` or 16-row `ICON DATA`, else reduced from the colour icon) and the colour icon (658 bytes) after the program's records, as `vpack.py` lays them out (docs/APPFORMAT.md, V133, V715) |
 
 The program's bytes, cut into those records, are an 80-byte header and
-the program document's four records one after the other:
+the program document's four records one after the other (five for a
+compiled program):
 
 | Offset | Bytes | |
 |---|---|---|
@@ -375,7 +380,7 @@ the program document's four records one after the other:
 | 4 | 1 | the form of these records (1); a later one: *Made by a newer VeraBASIC* |
 | 5 | 1 | the token format (record 0's byte 2) |
 | 6 | 8 | the sizes of records 0-3 |
-| 14 | 2 | 0 |
+| 14 | 2 | the size of record 4, the native code of a compiled program ([COMPILE.md](COMPILE.md)); 0 if none |
 | 16 | 64 | the name (`APP NAME`), 0-terminated |
 
 VeraBASIC Run, started, looks for record 12 (`LoadOverlay`): with `VBAP`

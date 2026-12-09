@@ -438,11 +438,25 @@ def own_icon(path):
     return blk if len(blk) == 658 and blk[1] == 3 and blk[0] <= 16 else b''
 
 
+def own_small(path):
+    """(V715) a file's own small icon (165 bytes before its I3 block,
+    flags bit 5) as bytes, else None"""
+    b = open(path, 'rb').read()
+    info = b[254:508]
+    if not (info[135:139] == b'VRND' and info[141] & 0x28 == 0x28 and b[225:227] == b'I3'):
+        return None
+    o = int.from_bytes(b[227:230], 'little') - 165
+    blk = b[o:o + 165]
+    return blk if o >= 508 and len(blk) == 165 and blk[0] <= 4 else None
+
+
 def want(path, big, small=False, sm=None):
     """the icon the shell should show for a file: (grid, where) or (None, why)"""
     b = open(path, 'rb').read()
     cls = b[254 + 75:254 + 87]
     if small:
+        if cls not in sm and own_small(path):   # (V715: its own, when the library has not its class)
+            return decode(own_small(path), 16), 'its own small icon'
         k = cls if cls in sm else b'*App        '
         return decode(sm[k], 16), 'small library'
     if cls in big:
@@ -629,7 +643,7 @@ def files(apps):
             bad.append('%s: %s' % (nm, why))
         elif o is not None and (not o or decode(o, 32) is None):
             bad.append('%s: a broken I3 block (the library has its class)' % nm)
-        elif cls not in sm:         # (V207: MIDI Player's list icon was the generic program's)
+        elif cls not in sm and not own_small(os.path.join(apps, nm)):  # (V207; V715: or its own)
             bad.append('%s: no small icon of its own (class %r not in shell/icons3s.txt)' % (nm, cls.decode('latin-1')))
     print('      %d programs, each with a colour icon and a small one of its own' % (len(names(apps)) - 1 - len(bad)))
     if bad:

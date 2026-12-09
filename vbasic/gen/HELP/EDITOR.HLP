@@ -228,6 +228,7 @@ names (about 300 names; under VeraBASIC Run and in an application 3,052).
 The editor keeps the text in RAM banks (64 KB at most for a program), two
 banks for undo, and while a program runs six banks for its screen when there
 are banks to spare; otherwise it draws its window again when you come back.
+At 512 KB a program can have about 16 KB of text (Appendix C).
 
 See also: @Contents
 

@@ -115,7 +115,11 @@ VERANDA/APPS/Programming/VeraBASIC.cvt
 VERANDA/APPS/Programming/VeraBASIC Run.cvt
 # Veranda Console (apps/console, DECISIONS V400; V422): Veranda's own, MIT
 VERANDA/APPS/Programming/Veranda Console.cvt
+# Veranda Asm (apps/asm, DECISIONS V750): Veranda's own, MIT
+VERANDA/APPS/Programming/Veranda Asm.cvt
 VERANDA/APPS/Programming/Bird Watch.cvt
+# Pixel Editor (apps/pixel, DECISIONS V740): Veranda's own, MIT
+VERANDA/APPS/Programming/Pixel Editor.cvt
 
 # the user's sibling repositories, MIT (their LICENSE read: Marcin Spoczynski)
 VERANDA/APPS/Office/Veranda Calc.cvt
@@ -165,6 +169,7 @@ VERANDA/HELP/Veranda manual 6 - Writing and numbers.txt
 VERANDA/HELP/Veranda manual 7 - Desk accessories.txt
 VERANDA/HELP/Veranda manual 8 - Maps.txt
 VERANDA/HELP/Veranda manual 9 - News and lessons.txt
+VERANDA/HELP/Veranda manual 10 - Programming.txt
 
 # the PC helpers (this repository's tools/)
 PC/claude_bridge.py
@@ -187,6 +192,11 @@ DOCUMENTS/VeraBASIC Examples/Bird Watch - tutorial step 4.bas
 DOCUMENTS/VeraBASIC Examples/Bird Watch - tutorial step 5.bas
 DOCUMENTS/VeraBASIC Examples/Bird Watch - tutorial step 6.bas
 DOCUMENTS/VeraBASIC Examples/Bird Watch - tutorial step 7.bas
+DOCUMENTS/VeraBASIC Examples/Tea Timer.bas
+DOCUMENTS/VeraBASIC Examples/birdicon.txt
+DOCUMENTS/Assembly Examples/hello.s
+DOCUMENTS/Assembly Examples/hello.hdr
+DOCUMENTS/Assembly Examples/hello.icon
 
 # the games and players (sibling repositories, published under veranda-x16)
 VERANDA/APPS/Music and Video/MOD Player.cvt

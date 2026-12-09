@@ -84,7 +84,7 @@ static void settings_draw(void)
     *p++ = hexd[cfg.port >> 4];
     *p++ = hexd[cfg.port & 15];
     row1(put_str(p, ser_at(cfg.port) ? "   (a 16C550 answers)" : "   (no UART answers here)"));
-    row1(put_str(row0('P', "Probe"), "$9F60-$9FF0 by $10 (a second port: +8)"));
+    row1(put_str(row0('P', "Probe"), "next UART, $9FE0 first; saved for all network programs"));
     p = put_str(put_num(row0('B', "Baud rate"), bauds[cfg.baud]), "00 8N1, divisor ");
     row1(put_num(p, ser_divisor()));
     row1(put_str(put_str(row0('C', "UART crystal"), xtaltxt[cfg.xtal]), " MHz"));
@@ -231,8 +231,10 @@ unsigned char o_settings_key(unsigned char k)
             cfg.port = 0x60;
         restart = 1;
         break;
-    case 'P':
-        i = ser_probe();
+    case 'P':                           /* (V713) the next UART, $9FE0 first */
+        i = ser_next(cfg.port);
+        if (!i)
+            i = ser_next(0);
         if (i) {
             cfg.port = i;
             restart = 1;
@@ -257,6 +259,8 @@ unsigned char o_settings_key(unsigned char k)
     case 'U': cfg.autoclock ^= 1; break;
     case 'W': o_save_settings(); break;
     case 13: case 27:
+        if (restart)
+            ser_save(cfg.port);         /* (V713) every program's modem */
         return 1;
     default:
         return 0;

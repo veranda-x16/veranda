@@ -80,6 +80,7 @@ static unsigned char gst;
 static signed char gerr;
 static unsigned int want;
 static unsigned char setup_i;
+static unsigned char hunt;              /* (V711) 1: the port is the probe's first UART; 2: moved on */
 
 /* the operation under way: one at a time, as the modem takes them */
 #define OP_NONE    0
@@ -684,6 +685,13 @@ static void schedule(void)
     }
 }
 
+/* the UART at $9F00 + port at the rate wanted, the modem's rate looked for */
+static void __fastcall__ uart_on(unsigned char port)
+{
+    ser_open(port, ser_div(net_xtal, want), 0);
+    ser_sync(net_xtal, want);
+}
+
 #pragma static-locals(push, on)       /* (V630: smaller) */
 static void step(void)
 {
@@ -703,10 +711,19 @@ static void step(void)
             llen = 0;
         }
         if (n == 1) {
+            if (hunt == 2)
+                ser_save(ser_lo);       /* (V711) the next program goes there at once */
             gst = NET_SETUP;
             setup_i = 0;
-        } else if (n == 2)
-            fault(NET_ENOMODEM);
+        } else if (n == 2) {
+            /* (V711) the probe's first UART may be a MIDI card's: the
+               next one (never at 31250 baud: vrsync's rates) */
+            if (hunt && (n = ser_next(ser_lo)) != 0) {
+                hunt = 2;
+                uart_on(n);
+            } else
+                fault(NET_ENOMODEM);
+        }
     }
     /* (V211) a deadline only when the ring has been read to its end:
        bytes still waiting there are the answer. After a long pass of the
@@ -750,8 +767,11 @@ signed char __fastcall__ net_start(unsigned char port, unsigned int baud100)
     unsigned char b;
     if (gst != NET_OFF)
         net_stop();
-    if (!port)
+    hunt = 0;
+    if (!port) {
         port = ser_probe();
+        hunt = ser_how == SER_SCAN;
+    }
     if (!port || !ser_at(port))
         return NET_ENOCARD;
     rbank = BankAlloc(2);
@@ -773,8 +793,7 @@ signed char __fastcall__ net_start(unsigned char port, unsigned int baud100)
     ser_fast = 1;
     intFirstVector = VR_FN(SerIrq);
     asideVector = VR_FN(net_aside);
-    ser_open(port, ser_div(net_xtal, want), 0);
-    ser_sync(net_xtal, want);
+    uart_on(port);
     gst = NET_SYNC;
     return NET_OK;
 }

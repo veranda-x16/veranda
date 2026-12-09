@@ -54,8 +54,10 @@
    TexElec card's 14.7456 MHz, the default) */
 extern unsigned int net_xtal;
 
-/* start: the UART at $9F00 + port (0: the first found, vrser.h's
-   ser_probe), its banks, its interrupt; then (in net_poll) the modem's
+/* start: the UART at $9F00 + port (0: vrser.h's ser_probe, the address
+   chosen, else $9FE0, else the first UART found; from a first UART found,
+   V711, the next ones while the modem does not answer, and the one that
+   answers saved as the address chosen), its banks, its interrupt; then (in net_poll) the modem's
    rate found and moved to baud / 100 (576: 57600, the default when 0;
    Packet16's rate on the real card), the profile sent. Returns NET_OK or
    NET_ENOCARD, NET_ENOBANKS; then watch net_state(). */
