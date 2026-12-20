@@ -125,3 +125,19 @@ PC on the same network as the X16 and run them there.
 ## When it does not work
 
 See [Troubleshooting](Troubleshooting.md#the-modem-does-not-answer).
+
+## The K2 (experimental)
+
+The K2 X16 core has a **WizFi360** Wi-Fi chip built in, at the same
+address `$9FE0`. It does not run Zimodem, so the usual programs cannot
+use it. A separate build of the network programs can: it is not in the
+package, and you make it from Veranda's source with `WIZFI360=1`. The
+steps, the first connection and its limits are in
+[NET.md](https://github.com/veranda-x16/veranda/blob/main/docs/NET.md#optional-wizfi360-backend).
+
+- One network program at a time.
+- Secure connections are made without checking the certificate.
+- Radio's internet stations, File Share, pictures sent by the modem
+  and chip music need Veranda Zimodem, so they do not work there.
+- Veranda Update puts the usual programs back: run the K2 build again
+  after an update.

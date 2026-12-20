@@ -1,0 +1,6 @@
+# Veranda 1.1.1: what is new since 1.1.0.
+# One "- " line a point; the part before the first "; " goes into
+# Veranda Update's short list (UPDATE.LST). Plain words, no testing claims.
+- A program set aside with Alt+Tab while data was arriving from the modem no longer gets more before it is ready; the line stays paused until it has room again
+- New for developers (experimental): a separate build for the Wi-Fi chip built into the K2 X16 core (WizFi360); build it with WIZFI360=1, see NET.md; by Matthias Brukner
+- The K2 build: Term, About, Web, FTP, Gopher, Chat, Gemini, Update and the Shop go online through the WizFi360; Radio's stations and File Share need Veranda Zimodem

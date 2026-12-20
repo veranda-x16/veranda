@@ -11,10 +11,10 @@ Veranda.
 
 ![The Veranda desktop](img/desktop-icons.png)
 
-New in Veranda 1.1.0: Veranda File Share (the SD card on your home
-network), internet radio in Veranda Radio, the FujiNet games, Veranda
-Edit for every UTF-8 text and a Game Kit for developers. In 1.0.8:
-Pixel Editor and Veranda Asm. See [What's new](Whats-new.md).
+New in Veranda 1.1.1: a fix for programs set aside while data
+arrives, and an experimental build for the K2's Wi-Fi chip. In 1.1.0:
+Veranda File Share (the SD card on your home network), internet radio,
+the FujiNet games and a Game Kit. See [What's new](Whats-new.md).
 
 ## Start here
 
@@ -87,7 +87,7 @@ Veranda can go online through TexElec's Serial & ESP32 Network Card
 
 ## About this manual
 
-This manual describes **Veranda 1.1.0**, with the
+This manual describes **Veranda 1.1.1**, with the
 **Sunroom** look (the default style).
 
 Veranda is MIT-licensed. Copyright (c) 2026 Marcin Spoczynski.

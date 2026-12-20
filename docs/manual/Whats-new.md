@@ -3,6 +3,18 @@
 What changed in each version of Veranda, newest first. Veranda Update
 brings a card up to date (see [Veranda Update](Veranda-Update.md)).
 
+## Veranda 1.1.1
+
+- A program set aside with Alt+Tab while data was arriving from the
+  modem no longer gets more before it is ready. The serial line stays
+  paused until the program has room again.
+- **For developers (experimental): the K2 build.** The K2 X16 core has
+  a WizFi360 Wi-Fi chip built in. A separate build of Veranda's network
+  programs talks to it instead of the Wi-Fi card. It is not in the
+  package: you build it yourself with `WIZFI360=1`. See
+  [Network setup](Network-setup.md#the-k2-experimental). Contributed by
+  Matthias Brukner.
+
 ## Veranda 1.1.0
 
 Veranda 1.0.9 was not released on its own: its changes are in 1.1.0
