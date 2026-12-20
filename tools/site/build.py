@@ -300,70 +300,38 @@ def page(title, body, here, depth=0, desc=''):
 
 
 FEATURES = [
-    # (title, picture, manual page, text)
+    # (title, picture, manual page, text): a few of the programs, one sentence each
     ('Veranda Write', 'img/veranda-write.png', 'Veranda-Write',
-     'A word processor: fonts and sizes, paragraph styles, pages with headers and footers, tables, templates, '
-     'spelling in English and Polish, export as PDF, and Word (.DOCX) and OpenDocument (.ODT) files; optional AI help '
-     'through Veranda Ask.'),
+     'A word processor with fonts, styles, tables and spelling; it opens and saves Word and OpenDocument files.'),
     ('Veranda Calc', 'img/calc.png', 'Veranda-Calc',
-     'A spreadsheet: 16 worksheets, formulas, bar, line and pie charts; it reads and writes Excel (.XLSX) and CSV '
-     'files and reads LibreOffice (.ODS) files.'),
-    ('Gemini, web pages and Wikipedia', 'manual/img/gemini-wiki.png', 'Veranda-Gemini',
-     'A browser for Gemini capsules; web pages as text through a proxy, PNG pictures, and Wikipedia. '
-     'From Veranda Shop.'),
+     'A spreadsheet with formulas and charts; it reads and writes Excel and CSV files.'),
     ('Veranda Web', 'manual/img/web.png', 'Web',
-     'Simple web pages through the Wi-Fi modem, over http and https: their text in Veranda\'s fonts, links, '
-     'forms and GIF, JPEG and PNG pictures; FrogFind for searching and for reading big pages simplified, '
-     'bookmarks, Find, and Save as text.'),
-    ('Veranda Maps', 'manual/img/maps.png', 'Maps',
-     'OpenStreetMap\'s maps through the Wi-Fi modem, in colour: move with the arrows or the mouse, zoom, search '
-     'for places by name with Nominatim, go to a latitude and longitude, keep places; OpenStreetMap or '
-     'OpenTopoMap, the tiles kept on the SD card.'),
-    ('Claude and Ask', 'manual/img/claude.png', 'Veranda-Claude',
-     'Chat with Anthropic\'s Claude (or your own Claude Code on a PC) and with OpenAI\'s models '
-     '(Veranda Ask), through the Wi-Fi modem. From Veranda Shop.'),
-    ('Paint', 'img/paint.png', 'Paint',
-     'Pictures of 592 x 464 with colour by 8 x 8 blocks: the drawing tools, 24 patterns, text in the fonts of '
-     '/VERANDA/FONTS, cut and paste, export to BMP and print to PDF.'),
+     'Web pages over the Wi-Fi modem, with their pictures, links and forms.'),
     ('Colour Paint', 'manual/img/cpaint.png', 'Colour-Paint',
-     'Pictures of 320 x 240 in 256 colours: pencil, brush, spray, lines, shapes, fill, text, cut and paste, '
-     'a palette editor; it opens Paint pictures and exports pictures for Paint.'),
-    ('Desktop pictures', 'manual/img/wallpapers.png', 'The-desktop',
-     'Four pictures for the desktop: Still Water, Low Hills, Sunroom Tiles and Dusk; Still Water and Low Hills '
-     'turn to night in dark mode. Or a plain colour, or a pattern. Choose one in Preferences.'),
+     'Pictures in 256 colours, with brushes, shapes, fill and text.'),
     ('VeraBASIC', 'img/verabasic.png', 'VeraBASIC',
-     'A structured BASIC with Veranda\'s windows, menus, dialog boxes, graphics and sound. The editor colours '
-     'the program and gives help on any keyword with F1; a debugger with breakpoints; File > Make application '
-     'turns a program into a program of its own on the desktop. From Veranda Shop.'),
-    ('Bird Watch, made with VeraBASIC', 'img/birdwatch.png', 'VeraBASIC',
-     'The tutorial\'s example, made into an application with File > Make application: its own window, menus '
-     'and icon.'),
-    ('Veranda Console', 'manual/img/console.png', 'Console',
-     'A command line in a window: lines of VeraBASIC run at once, and files are handled with MS-DOS\'s commands '
-     '(DIR, CD, COPY ...) or the X16\'s DOS command; scripts, history and name completion.'),
-    ('Veranda Radio', 'manual/img/radio.png', 'Radio',
-     'Stations of music for the X16\'s own chips from the web: arcade and computer chip music (VGM and '
-     'vgmrips.net\'s packs, for the YM2151 and the SN76489) made ready by the Wi-Fi card\'s optional Veranda '
-     'Zimodem firmware, ZSM songs, and MIDI files played by Melodius; a meter for every voice.'),
-    ('Music and video', [('manual/img/modplayer.png', 'MOD-Player', 'MOD Player'),
-                         ('manual/img/sidplayer.png', 'SID-Player', 'SID Player'),
-                         ('manual/img/midi-player.png', 'MIDI-Player', 'MIDI Player'),
-                         ('manual/img/vidkit-player.png', 'VIDKIT-Player', 'VIDKIT Player')], 'MOD-Player',
-     'MOD Player for Amiga modules, SID Player for C64 tunes on a SID card, MIDI Player for MIDI and ZSM songs on '
-     'the YM2151 (a keyboard lit in each voice\'s colour, a meter a voice, the lyrics as they come), and VIDKIT '
-     'Player for SPV videos and WAV and ZCM audio from the SD card. From Veranda Shop.',
-     'MIDI Player plays with Melodius and ZSMKit by MooingLemur; VIDKIT Player is by Anthony W. Henry.'),
+     'A structured BASIC with Veranda\'s windows and menus, for programs and games of your own.'),
     ('Games', [('img/game-pinball.png', 'Lighthouse-Pinball', 'Lighthouse Pinball'),
                ('img/game-harbour-walls.png', 'Harbour-Walls', 'Harbour Walls'),
                ('img/game-solitaire.png', 'Solitaire', 'Solitaire'),
                ('img/game-geochess.png', 'geoChess', 'geoChess')], 'Lighthouse-Pinball',
-     'Lighthouse Pinball, Harbour Walls, Solitaire (Klondike, FreeCell, Spider and more) and geoChess. '
-     'From Veranda Shop.'),
-    ('Veranda Shop', 'manual/img/shop.png', 'Shop',
-     'The optional programs, free: games, the music and video players and Veranda Composer, chat and AI '
-     'programs, Gemini and Gopher, VeraBASIC. Install, update and remove them one by one; each file checked '
-     'before it is put in place.'),
+     'Lighthouse Pinball, Harbour Walls, Solitaire and geoChess, from Veranda Shop.'),
 ]
+# the newest things, at the top of the page: (title, picture, manual page, text)
+NEW = [
+    ('FujiNet games (beta)', 'manual/img/games-seabattle.png', 'Games-Lobby',
+     'Sea Battle, FujiBarrage, poker, Blackjack and more, with players on Atari, Apple II, CoCo and other '
+     '8-bit computers.'),
+    ('Veranda File Share', 'manual/img/share.png', 'Veranda-File-Share',
+     'The SD card in any web browser on your home network: copy files both ways without taking the card out.'),
+    ('Internet radio', 'manual/img/radio-find.png', 'Radio',
+     'MP3 stations on the X16\'s own sound; find stations by name, country or genre.'),
+]
+# the rest, as one line of links (manual page, name)
+MORE = [('Maps', 'Maps'), ('Veranda-Gemini', 'Gemini'), ('Veranda-Gopher', 'Gopher'), ('Veranda-Chat', 'Chat'),
+        ('Veranda-Claude', 'Claude'), ('Veranda-Ask', 'Ask'), ('Paint', 'Paint'), ('Console', 'Console'),
+        ('MOD-Player', 'MOD Player'), ('SID-Player', 'SID Player'), ('MIDI-Player', 'MIDI Player'),
+        ('VIDKIT-Player', 'VIDKIT Player'), ('Veranda-Composer', 'Composer'), ('Shop', 'Veranda Shop')]
 # under the games' card (the gallery's geoChess is Scott Hutter's)
 GAMES_CREDIT = ('geoChess is by Scott Hutter and the authors in its history (github.com/geos64128/geochess); '
                 'its engine is derived from BMCP by Maksim Korzh, after micro-Max by H.G. Muller.')
@@ -440,13 +408,16 @@ def build(a):
     else:
         dl = '<p>No release is published yet. <a href="https://github.com/%s/releases">The releases</a></p>' % a.repo
     install = Md(link=lambda t: mlink(t, pages, a.repo)).render(INSTALL)
+    news = ['<article class="card"><a href="manual/%s.html"><img src="%s" alt="%s" loading="lazy" width="640" '
+            'height="480"></a><div><h3><a href="manual/%s.html">%s</a></h3><p>%s</p></div></article>'
+            % (mp, img, html.escape(t), mp, html.escape(t), html.escape(text)) for t, img, mp, text in NEW]
+    more = ', '.join('<a href="manual/%s.html">%s</a>' % (mp, html.escape(t)) for mp, t in MORE if mp in pages)
     home = '''<div class="sage"><section class="hero">
   <div class="intro">
     <h1>A desktop for the Commander X16</h1>
-    <p class="lead">Veranda is a graphical desktop and a set of programs for the Commander X16, written for the
-    machine: 640 x 480 in colour, windows, menus, icons, a dock and Alt+Tab, long file names on the SD card,
-    and a network through a Wi-Fi modem. Programs use the GEOS programming interface, with a modern layer on top.</p>
-    <p class="lead">It is free software, MIT licensed, and runs on a stock X16 with 512 KB of RAM.</p>
+    <p class="lead">Veranda is a graphical desktop and a set of programs for the Commander X16: 640 x 480 in
+    colour, windows, menus and icons, long file names, and a network through a Wi-Fi modem.</p>
+    <p>Free software, MIT licensed, for a stock X16 with 512 KB of RAM.</p>
     <div class="download" id="download">
       <h2>Download</h2>
       %s
@@ -458,19 +429,33 @@ def build(a):
 </section></div>
 <main>
 <section>
-  <h2>The programs</h2>
-  <p>About forty programs: a word processor, a spreadsheet, a paint program, a text editor, network programs, music
-  players, games and a BASIC. The desktop and the everyday programs come in the main package; Veranda Shop adds the
-  others, one by one. A few of them:</p>
+  <h2>New in 1.1</h2>
   <div class="cards">%s</div>
-  <p>All of them, and the rest, are in the <a href="manual/index.html">manual</a>.</p>
+  <p class="small">File Share and internet radio need the free Veranda Zimodem firmware on the Wi-Fi card
+  (<a href="#modem">the Wi-Fi modem</a>).</p>
+</section>
+<section>
+  <h2>The programs</h2>
+  <p>About forty programs. A few of them:</p>
+  <div class="cards">%s</div>
+  <p class="more">And more: %s. All of them are in the <a href="manual/index.html">manual</a>.</p>
+</section>
+<section class="install" id="modem">
+  <h2>The Wi-Fi modem</h2>
+  <p>Veranda goes online through TexElec's Serial &amp; ESP32 Network Card, a Wi-Fi modem for the X16's
+  expansion slot. It works with the card as it comes. The optional <strong>Veranda Zimodem</strong> firmware,
+  free and open source, adds File Share, internet radio, certificate checks for secure sites, faster pictures
+  and chip music.</p>
+  <p><a href="manual/Network-setup.html">Network setup</a> &middot;
+  <a href="manual/Veranda-Zimodem.html">Veranda Zimodem</a> &middot;
+  <a href="manual/Flashing-the-modem.html">Flashing the modem</a>, step by step from a PC</p>
 </section>
 <section class="install" id="install">
   <h2>Install it on the SD card</h2>
   %s
   <p>More in the manual: <a href="manual/Installing.html">Installing Veranda</a>.</p>
 </section>
-</main>''' % (dl, ''.join(feats), install)
+</main>''' % (dl, ''.join(news), ''.join(feats), more, install)
     with open(os.path.join(out, 'index.html'), 'w', encoding='utf-8') as f:
         f.write(page('Veranda: a desktop for the Commander X16', home, 'index.html', 0,
                      'Veranda, a GEOS-style graphical desktop and programs for the Commander X16.'))
@@ -522,6 +507,8 @@ banked RAM, FAT32 with long names, a network through a Wi-Fi modem.</p>
 <li><strong>Zimodem</strong> by Bo Zimmerman, the Wi-Fi modem's firmware the network programs talk to.</li>
 <li><strong>geoChess</strong> by Scott Hutter and the authors in its history; its engine is derived from BMCP by
 Maksim Korzh, after micro-Max by H.G. Muller.</li>
+<li><strong>The FujiNet Game System</strong> and its game servers, by the FujiNet community
+(<a href="https://fujinet.online">fujinet.online</a>): the games of Veranda Games Lobby.</li>
 <li><strong>PySolFC</strong> and PySol (Markus F.X.J. Oberhumer, Skomoroh and its contributors): Solitaire's rules.</li>
 <li><strong>micromod</strong> by Martin Cameron (BSD 3-Clause): MOD Player's test reference.</li>
 <li><strong>NewsWaffle</strong> and <strong>Gemipedia</strong> by Acidus (gemi.dev): web pages and Wikipedia in

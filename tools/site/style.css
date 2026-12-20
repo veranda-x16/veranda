@@ -109,6 +109,7 @@ figcaption { font-size: 0.85em; color: #fff; margin-top: 0.4em; text-shadow: 0 1
   border-bottom: 1px solid var(--grey); }
 .gallery img { display: block; width: 100%; border: 0; border-radius: 0; box-shadow: none; }
 .credit { color: var(--muted); font-size: 0.85em; }
+.more { line-height: 1.7; }
 .install { background: var(--paper); border: 1px solid var(--grey); border-radius: 6px; padding: 0.2em 1.2em 0.6em;
   margin-top: 2em; }
 
